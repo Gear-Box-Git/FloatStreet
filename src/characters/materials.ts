@@ -13,7 +13,7 @@ export function peopleMaterial(s: PeopleSurface): Material {
   const m = new MeshStandardMaterial({ vertexColors: true, name: `people-${s}` });
   if (s === 'skin') { m.roughness = 0.56; m.envMapIntensity = 0.75; glow(m, [0.22, 0.12, 0.08]); }
   if (s === 'eyes') { m.roughness = 0.22; m.envMapIntensity = 0.35; }
-  if (s === 'hair') { m.roughness = 0.58; m.envMapIntensity = 0.4; m.normalMap = strands(); m.normalScale = new Vector2(0.55, 0.55); m.side = DoubleSide; glow(m, [0.15, 0.12, 0.1]); }
+  if (s === 'hair') { m.roughness = 0.58; m.envMapIntensity = 0.4; m.normalMap = strands(); m.normalScale = new Vector2(0.34, 0.34); m.side = DoubleSide; glow(m, [0.15, 0.12, 0.1]); }
   if (s === 'curl') { m.roughness = 0.75; m.envMapIntensity = 0.45; m.normalMap = coils(); m.normalScale = new Vector2(1.1, 1.1); glow(m, [0.18, 0.14, 0.12]); }
   if (s === 'plait') { const t = braiding(); m.roughness = 0.62; m.envMapIntensity = 0.4; m.normalMap = t.normal; m.map = t.shade; m.normalScale = new Vector2(1, 1); glow(m, [0.16, 0.13, 0.11]); }
   made.set(s, m);

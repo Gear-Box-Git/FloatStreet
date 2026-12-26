@@ -5,7 +5,7 @@ import { Buf, rgb, tint, type RGB, type W } from './buf';
 import { B } from './rig';
 import { hairline } from './hairline';
 import { rng } from '@/core/util';
-import { add, bell, cross, dot, len, mad, mix, mul, norm, num, path, sat, step, sub, type V3 } from './vec';
+import { add, cross, dot, len, mad, mix, mul, norm, num, path, sat, step, sub, type V3 } from './vec';
 
 /**
  * Grows hair in head centimetres (chin at 0, crown at 24). Most styles are pelts: one smooth sheet that follows
@@ -68,13 +68,17 @@ export class Barber {
     }
     return (this.field = F);
   }
-  /** Lays hair on the chest or the back instead of letting it sink in. */
-  clear(p: V3, gap = 0.4): V3 {
-    if (p[1] > 4) return p; const F = this.torso(); if (!F) return p;
-    let f = 0, b = 0, w = 0; const x = p[0] + 30, y = p[1] + 36, i = Math.floor(x), j = Math.floor(y);
+  /** How far a point must move to be out of the body at some height, 0 if it is clear. */
+  private sunk(F: Float64Array, p: V3, drop: number, gap: number): number {
+    let f = 0, b = 0, w = 0; const x = p[0] + 30, y = p[1] - drop + 36, i = Math.floor(x), j = Math.floor(y);
     for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { if (i + a < 0 || i + a > 60 || j + c < 0 || j + c > 40) continue; const n = ((j + c) * 61 + i + a) * 2, s = (a ? x - i : 1 - x + i) * (c ? y - j : 1 - y + j) + 1e-6; if (Number.isNaN(F[n])) continue; f += F[n] * s; b += F[n + 1] * s; w += s; }
-    if (w < 0.02) return p; f = f / w + gap + this.under!.pad; b = b / w - gap - this.under!.pad;
-    return p[2] >= f || p[2] <= b ? p : [p[0], p[1], p[2] > -1.8 ? num(p[2], f, sat(w * 1.5)) : num(p[2], b, sat(w * 1.5))];
+    if (w < 0.02) return 0; f = f / w + gap; b = b / w - gap; return p[2] >= f || p[2] <= b ? 0 : (p[2] > -1.8 ? f : b) - p[2];
+  }
+  /** Lays hair on the chest or the back instead of letting it sink in. It starts to give way a little above the shoulder. */
+  clear(p: V3, gap = 0.4): V3 {
+    if (p[1] > 4) return p; const F = this.torso(); if (!F) return p; let m = 0;
+    for (const [drop, k] of [[0, 1], [1.2, 0.9], [2.4, 0.62], [3.6, 0.3]]) { const d = this.sunk(F, p, drop, gap + this.under!.pad) * k; if (Math.abs(d) > Math.abs(m)) m = d; }
+    return m ? [p[0], p[1], p[2] + m] : p;
   }
 
   private press(p: V3): V3 {
@@ -112,7 +116,7 @@ export class Barber {
     for (let i = 1; i < ss.length; i++) us.push(us[i - 1] + len(sub(wide[i], wide[i - 1])) * 0.01);
     // Braided and matted sheets are drawn one strand to a repeat.
     const fine = mat === 'plaited' ? 62 : 1; if (mat === 'plaited') { let n = 0; ss.forEach((s, i) => { us[i] = s.h ? n + 0.5 : n++ ? n - 1 : 0; }); }
-    if (o.tuck) { const e = P.at(-1)!, b = P.at(-2)!; P.push(e.map((p, i) => { const l = Math.hypot(p[0], p[2] + 1) || 1, up = norm(sub(b[i], p)); return [p[0] * (1 - o.tuck! / l) + up[0] * 0.2, p[1] + up[1] * 0.35, p[2] - ((p[2] + 1) / l) * o.tuck! + up[2] * 0.2] as V3; })); }
+    if (o.tuck) { const e = P.at(-1)!, b = P.at(-2)!; P.push(e.map((p, i) => { const l = Math.hypot(p[0], p[2] + 1) || 1, up = norm(sub(b[i], p)), k = o.tuck! * Math.min(1, Math.min(i, e.length - 1 - i) * 0.15); return [p[0] * (1 - k / l) + up[0] * 0.2, p[1] + up[1] * 0.35, p[2] - ((p[2] + 1) / l) * k + up[2] * 0.2] as V3; })); }
     if (o.close) { const m = P[0].reduce<V3>((s, p) => mad(s, p, 1 / ss.length), [0, 0, 0]); P.unshift(ss.map(() => add(m, [0, 0.06, 0]))); }
     P.forEach((row, r) => {
       const k = r - (o.close ? 1 : 0), t = k < 0 ? 0 : T[Math.min(k, T.length - 1)], inside = k >= T.length;
@@ -124,10 +128,10 @@ export class Barber {
   /** Colour along a strand: darker at the root and in the grooves, tips in their own colour. `fade` lets skin show through at the root. */
   hue(t: number, s: Strand, shade = 0.45, fade = 0): RGB {
     const c = tint(tint(this.root, this.main, step(-0.1, 0.22, t)), this.tip, step(0.45, 0.95, t)), tone = (s.r - 0.5) * 0.2, lit = tone > 0 ? tint(c, [1, 0.94, 0.86], tone * 0.35) : tint(c, [0, 0, 0], -tone);
-    const d = tint(lit, [0, 0, 0], shade * (1 - s.h) * step(0, 0.15, t)); return fade ? tint(this.skin, d, num(1 - fade, 1, step(0, 0.045, t))) : d;
+    const d = tint(lit, [0, 0, 0], shade * (1 - s.h) * step(0, 0.15, t)); return fade ? tint(this.skin, d, num(1 - fade, 1, step(0, 0.012, t))) : d;
   }
   /** A round, closed length of hair. `out` keeps its flat side turned away from the head, `r` is the radius along it. */
-  rope(pts: V3[], r: number | ((t: number) => number), o: Paint & { sides?: number; seg?: number; /** Depth against width. */ flat?: number; bump?: (t: number, g: number) => number; out?: (p: V3) => V3; ends?: boolean; uv?: [number, number]; gap?: number } = {}): void {
+  rope(pts: V3[], r: number | ((t: number) => number), o: Paint & { sides?: number; seg?: number; /** Depth against width. */ flat?: number; bump?: (t: number, g: number) => number; out?: (p: V3) => V3; /** `tip` rounds off the far end only. */ ends?: boolean | 'tip'; uv?: [number, number]; gap?: number } = {}): void {
     const n = o.seg ?? 8, m = o.sides ?? 6, R = typeof r === 'number' ? () => r : r, mat = o.mat ?? 'straight', P: V3[][] = [], C: V3[] = [], rows: number[][] = [], V: number[] = [], T: number[] = [];
     const cen = Array.from({ length: n + 1 }, (_, i) => { const p = path(pts, i / n).p; return this.clear(p, R(i / n) * (o.flat ?? 1) + (o.gap ?? 0.1)); }); let l = 0;
     const ring = (c: V3, i: number, k: number, t: number) => {
@@ -136,7 +140,7 @@ export class Barber {
     };
     for (let i = 0; i <= n; i++) {
       const c = cen[i], t = i / n; if (i) l += len(sub(c, cen[i - 1])) * 0.01;
-      if (o.ends !== false && i === 0) ring(mad(c, norm(sub(cen[1], c)), -R(0) * 0.55), 0, 0.02, 0);
+      if (o.ends !== false && o.ends !== 'tip' && i === 0) ring(mad(c, norm(sub(cen[1], c)), -R(0) * 0.55), 0, 0.02, 0);
       ring(c, i, 1, t);
       if (o.ends !== false && i === n) { l += R(1) * 0.006; ring(mad(c, norm(sub(c, cen[n - 1])), R(1) * 0.6), n, 0.02, 1); }
     }
@@ -146,7 +150,7 @@ export class Barber {
   }
   /** Three strands over and under each other. `r` is half the width of the whole plait. */
   plait(pts: V3[], r: number | ((t: number) => number), o: Paint & { out?: (p: V3) => V3; sides?: number; /** Samples for each crossing. */ fine?: number; gap?: number; turns?: number } = {}): void {
-    const R = typeof r === 'number' ? () => r : r, cm = pts.slice(1).reduce((s, p, i) => s + len(sub(p, pts[i])), 0), turns = o.turns ?? Math.max(1, Math.round(cm / (R(0.4) * 3.1))), n = Math.round(turns * (o.fine ?? 7)), face = o.out ?? ((p: V3): V3 => sub(p, [0, Math.min(13, p[1]), -1.5]));
+    const R = typeof r === 'number' ? () => r : r, cm = pts.slice(1).reduce((s, p, i) => s + len(sub(p, pts[i])), 0), turns = o.turns ?? Math.max(1, Math.round(cm / (R(0.4) * 3.6))), n = Math.round(turns * (o.fine ?? 7)), face = o.out ?? ((p: V3): V3 => sub(p, [0, Math.min(13, p[1]), -1.5]));
     const spine = Array.from({ length: n + 1 }, (_, i) => { const { p, d } = path(pts, i / n), c = this.clear(p, R(i / n) * 0.75 + (o.gap ?? 0.1)), f = face(c), out = norm(sub(f, mul(d, dot(f, d)))); return { c, d, out, side: cross(d, out) }; });
     for (let k = 0; k < 3; k++) {
       const ph = (k / 3) * Math.PI * 2, line = spine.map((s, i) => { const a = (i / n) * turns * Math.PI * 2 + ph, q = R(i / n); return add(mad(s.c, s.side, Math.sin(a) * q * 0.52), mul(s.out, Math.sin(a * 2) * q * 0.33)); });
@@ -157,9 +161,9 @@ export class Barber {
     }
   }
   /** A ring round a tail or a bun, in the colour of the tie. */
-  band(c: V3, axis: V3, R: number, r: number, colour: RGB = this.tie, n = 14, flat = 1): void {
+  band(c: V3, axis: V3, R: number, r: number, colour: RGB = this.tie, n = 14, flat = 1, w?: (p: V3) => W): void {
     const d = norm(axis), x = norm(cross(d, Math.abs(d[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x), P = Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2, o = add(mul(x, Math.cos(a)), mul(y, Math.sin(a))); return Array.from({ length: 6 }, (_, j) => { const e = (j / 5) * Math.PI * 2; return add(mad(c, o, R + Math.cos(e) * r), mul(d, Math.sin(e) * r * flat)); }); });
-    this.lay('straight', P.map((row, i) => row.map((p, j) => this.lay1('straight', p, tint(colour, [0, 0, 0], j === 2 || j === 3 ? 0.35 : 0), [i * 0.004, j * 0.002]))), P, (i) => { const a = (i / n) * Math.PI * 2; return add(c, mul(add(mul(x, Math.cos(a)), mul(y, Math.sin(a))), R)); });
+    this.lay('straight', P.map((row, i) => row.map((p, j) => this.lay1('straight', p, tint(colour, [0, 0, 0], j === 2 || j === 3 ? 0.35 : 0), [i * 0.004, j * 0.002], w))), P, (i) => { const a = (i / n) * Math.PI * 2; return add(c, mul(add(mul(x, Math.cos(a)), mul(y, Math.sin(a))), R)); });
   }
   /** A coiled bun: a squashed ball whose grooves wind in to the middle. */
   bun(c: V3, axis: V3, R: number, o: { deep?: number; arms?: number; wind?: number; cols?: number; rows?: number; tall?: number } = {}): void {
@@ -177,7 +181,7 @@ export class Barber {
   /** A round cloud of curls. */
   puff(c: V3, R: V3, size = 2.6, cols = 26, nr = 15, fold = 1.5): void {
     const P: V3[][] = [], rows: number[][] = [];
-    for (let j = 0; j <= nr; j++) { const th = (j / nr) * Math.PI, row = around(cols).map((a): V3 => { const n: V3 = [Math.sin(th) * Math.sin(a), Math.cos(th), Math.sin(th) * Math.cos(a)], p: V3 = [c[0] + n[0] * R[0], c[1] + n[1] * R[1], c[2] + n[2] * R[2]]; return mad(p, n, (curls(p, size) - 0.5) * fold); }); P.push(row); rows.push(row.map((p) => { const q = curls(p, size), t = Math.max(0, p[1] - c[1]) / R[1], l = len(sub(p, c)) || 1; return this.lay1('curly', p, tint(tint(this.main, this.tip, 0.5 * sat(t)), [0, 0, 0], 0.6 - 0.6 * q), [((p[0] - c[0]) / l) * R[0] * 0.012 + p[2] * 0.004, ((p[1] - c[1]) / l) * R[1] * 0.012]); })); }
+    for (let j = 0; j <= nr; j++) { const th = (j / nr) * Math.PI, row = around(cols).map((a): V3 => { const n: V3 = [Math.sin(th) * Math.sin(a), Math.cos(th), Math.sin(th) * Math.cos(a)], p: V3 = [c[0] + n[0] * R[0], c[1] + n[1] * R[1], c[2] + n[2] * R[2]]; return mad(p, n, (curls(p, size) - 0.5) * fold); }); P.push(row); rows.push(row.map((p) => { const q = curls(p, size), t = Math.max(0, p[1] - c[1]) / R[1], h = Math.hypot(p[0] - c[0], p[2] - c[2]) || 1, k = (th * R[0] * 0.01) / h; return this.lay1('curly', p, tint(tint(this.main, this.tip, 0.5 * sat(t)), [0, 0, 0], 0.6 - 0.6 * q), [(p[0] - c[0]) * k, (p[2] - c[2]) * k]); })); }
     this.lay('curly', rows, P, () => c);
   }
 
@@ -216,8 +220,8 @@ export const fromFront = (a: number): number => Math.abs(((((a + Math.PI) % TAU)
 export const aim = (az: number, el: number): V3 => [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
 /** Direction by how far to the side and how far over the top from the front: lines run straight back over the head. */
 export const lane = (side: number, over: number): V3 => [Math.sin(side), Math.cos(side) * Math.sin(over), Math.cos(side) * Math.cos(over)];
-/** The hairline without sideburns, for hair that is pulled back. */
-export const tidy = (a: number): number => { const x = fromFront(a); return Math.max(hairline(a), 13.9 * bell(x - 1.28, 0.5) ** 0.12 * (Math.abs(x - 1.28) < 0.5 ? 1 : 0)); };
+/** The hairline without sideburns, for hair that is pulled back over the tops of the ears. */
+export const tidy = (a: number): number => { const x = fromFront(a); return x > 1.02 && x < 1.5 ? Math.max(hairline(a), 12.7 + 14 * (x - 1.16) ** 2) : hairline(a); };
 /** Columns for a pelt: n strands of uneven width, each with a groove on either side. */
 export function strands(n: number, seed: number, per = 3, from = 0, to = 1): Strand[] {
   const r = rng(seed), w = Array.from({ length: n }, () => 0.72 + r() * 0.56), sum = w.reduce((a, b) => a + b), out: Strand[] = [], shape = per === 2 ? [[0, 0], [0.5, 1]] : per === 3 ? [[0, 0], [0.3, 0.9], [0.7, 0.9]] : [[0, 0], [0.2, 0.75], [0.5, 1], [0.8, 0.75]]; let u = 0;
@@ -246,9 +250,9 @@ export function comb(b: Barber, o: Comb): (s: Strand, t: number) => V3 {
   };
 }
 /** Hair pulled from a closed line to one spot, as for a tail or a bun. */
-export function gather(b: Barber, line: (u: number) => V3, knot: V3, o: { n: number; seed: number; thick: (t: number, s: Strand) => number; by?: V3; stop?: number; ts?: number[]; mat?: Mat; per?: number; fade?: number; deep?: number; from?: number; to?: number }): void {
+export function gather(b: Barber, line: (u: number) => V3, knot: V3, o: { n: number; seed: number; thick: (t: number, s: Strand) => number; by?: V3; /** `by` only matters to strands that start in front. */ stop?: number; ts?: number[]; mat?: Mat; per?: number; fade?: number; deep?: number; from?: number; to?: number }): void {
   const stop = (o.stop ?? 1.3) / 10.5, k = norm(knot);
-  b.pelt(strands(o.n, o.seed, o.per ?? 3, o.from, o.to), o.ts ?? [0, 0.05, 0.12, 0.25, 0.42, 0.6, 0.8, 1], (s, t) => { const p = line(s.u), a = Math.acos(Math.max(-1, Math.min(1, dot(p, k)))); return b.on(bend(p, k, t * Math.max(0.05, 1 - stop / Math.max(stop, a)), o.by), 0.04 + (o.thick(t, s) - (o.deep ?? 0.22) * (1 - s.h)) * step(-0.02, 0.1, t)); }, { mat: o.mat, fade: o.fade ?? 0.6 });
+  b.pelt(strands(o.n, o.seed, o.per ?? 3, o.from, o.to), o.ts ?? [0, 0.025, 0.1, 0.25, 0.42, 0.6, 0.8, 1], (s, t) => { const p = line(s.u), a = Math.acos(Math.max(-1, Math.min(1, dot(p, k)))), m = o.by && mix(mul(add(p, k), 1 / Math.max(0.35, 1 + dot(p, k))), o.by, step(-0.55, 0.45, p[2])); return b.on(bend(p, k, t * Math.max(0.05, 1 - stop / Math.max(stop, a)), m), 0.07 + (o.thick(t, s) - (o.deep ?? 0.22) * (1 - s.h)) * step(-0.02, 0.1, t)); }, { mat: o.mat, fade: o.fade ?? 0.6 });
 }
 /** Close, faded cover from the hairline to the crown. `dark` is how much hair shows over skin, by height and angle. */
 export function cap(b: Barber, o: { thick?: (a: number, y: number) => number; dark?: (a: number, y: number) => number; line?: (a: number) => number; cols?: number; rows?: number; mat?: 'hair' | 'curl'; soft?: number }): void {
@@ -261,4 +265,9 @@ export function fringe(b: Barber, o: { from: V3; arc: [number, number]; end: (a:
   b.pelt(strands(o.n, o.seed, o.per ?? 3, a0, a1), o.nt ?? 8, (s, t) => { const j = 1 - (o.jag ?? 0.05) * (0.6 * (1 - s.h) + 0.7 * s.r), side = Math.min(1, Math.min(s.u - a0, a1 - s.u) / 0.12), k = t * j; return b.on(bend(o.from, b.to(s.u + (o.lean ?? 0) * k * k, o.end(s.u)), k), o.out(k, s.u) - 0.2 * (1 - s.h) * step(0, 0.3, t) - (o.edge ?? 0.5) * (1 - step(0, 1, side))); }, { tuck: o.tuck ?? 0.35 });
 }
 /** What shows under hair that is pulled back: full cover, thinning to a soft shadow where sideburns would be. */
-export const under = (b: Barber, thick = 0.1): void => cap(b, { cols: 44, rows: 7, thick: () => thick, dark: (a, y) => num(0.22, 0.9, step(tidy(a) - 1.2, tidy(a) + 0.5, y)) });
+export const under = (b: Barber, thick = 0): void => cap(b, { cols: 38, rows: 5, thick: () => thick, dark: (a, y) => num(0.12, 0.9, step(tidy(a) - 1.2, tidy(a) + 0.5, y)) });
+/** Edge of one half of the head: up a middle parting from the nape, then round the hairline and back. */
+export const half = (b: Barber, side: number) => (u: number): V3 => {
+  if (u < 0.42) { const p = bend(b.to(Math.PI, 4.4), b.to(0, hairline(0) + 0.1), u / 0.42, [0, 1.9, -0.45]); return [side * 0.012, p[1], p[2]]; }
+  const a = num(0.02, Math.PI - 0.02, (u - 0.42) / 0.58) * side; return b.to(a, tidy(a) + 0.15);
+};

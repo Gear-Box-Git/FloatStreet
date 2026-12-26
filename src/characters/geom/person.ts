@@ -67,7 +67,7 @@ export function buildPerson(r: Resident): Built {
   const eyes = new Buf(); buildEyes(eyes, r.body, m); parts.push({ key: 'people:eyes', geometry: eyes.geometry() });
 
   /* Hair */
-  const hair = new Buf(), curl = new Buf(), plait = new Buf(), under = { p: bs.p, quads: bs.quads, pad: out.coat ? 2.2 : out.top || out.dress ? 0.9 : 0.2 };
+  const hair = new Buf(), curl = new Buf(), plait = new Buf(), under = { p: bs.p, quads: bs.quads, pad: out.coat ? 3.2 : out.top ? 1.4 : out.dress ? 0.6 : 0.2 };
   for (const [h, tag] of [[hat === 'hide' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
     if (!h || !hairStyles.has(h.def)) continue;
     const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null, under); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly); plait.append(b.plaited);
