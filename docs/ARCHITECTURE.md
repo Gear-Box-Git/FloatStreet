@@ -29,13 +29,27 @@ Metres. In a house, x runs right, z runs towards the front, y is up from the dec
 
 `deriveLayout(house)` turns rooms into walls, doorways and floors. The renderer, the nav grid and the tools all read that one result, so what you see is what people can walk through.
 
+## Building rules
+`build/rules.ts` answers "may this go here?" with null or one plain sentence, `build/aim.ts` turns a finger into a place, and `build/tools` draws the crane and handles. All commands go through the same rules.
+- Rooms may reach three edges of the raft. A metre along the front and the deck by the gangway stay clear.
+- Furniture never blocks a doorway or the stairs. Joining doorways pick a clear stretch of wall by themselves.
+- Moving a room carries its furniture, its people and its steps. Deck things in the way step aside, or go to storage if the deck is full. The command's `value.notes` says so.
+- You can change only your own house, or one with the fact `lend.<house id>`. Lent houses cost nothing, and their things cannot be packed away.
+- A wheelchair needs 1 in 10 or gentler, 0.9 m of width, and 0.9 m of clear deck at the bottom (`build/wayUp.ts`).
+
 ## Drawing
 A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per surface with colours in the vertices, and prints are a mask with an ink colour in the vertices. A room's furniture is merged again by surface, so a full house is tens of draw calls. UVs are in metres.
 
 Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k triangles on screen, most furniture under 3k triangles, a resident under 14k, 2048 shadow map. The house you are in is full detail. Others use `setCut('closed')` and simple residents.
 
+## Starting, saving, stopping
+`index.html` draws the loading screen by itself. `app/boot.ts` loads `app/main.ts`, and if that fails at any point `app/rescue.ts` lets the player keep their save and get back in. A system with a slow `init` can emit `boot.progress` and `await breathe()` from `app/loading.ts`.
+
+`save/slots.ts` keeps two copies of each slot, written in turn, and a restore point. Autosave follows every command. `save.before` fires when the app is closing: copy anything live into the state then. `app.hidden` fires when it goes out of sight and comes back: stop sound and timers. Android's back button calls `window.floatStreetBack()`.
+
 ## Testing
 - `npm test`: rules, sim, quests and content, with no screen. Systems must run in Node when the view is absent.
 - `lab.html`: one thing at a time. Areas add views in `src/<area>/lab.ts`.
+- `ui.html`: every interface screen alone with pretend services, for example `/ui.html?screen=decorate`. Options are listed in `src/ui/dev/main.ts`.
 - `tools/shot.mjs`: pictures at tablet and phone size. `/?freeze` stops the clock so a script can step it with `game.tick(dt)`. `window.game` is the running game.
 - `tests/play/`: scripts that play the game through the real interface.

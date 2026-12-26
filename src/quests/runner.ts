@@ -1,0 +1,315 @@
+import type { Game, ModeId } from '@/core/game';
+import type { GameState, Id, QuestState } from '@/core/types';
+import { quests, scenes, type Choice, type Effect, type Line, type QuestDef, type QuestService, type QuestStep, type SceneTools, type TalkNode } from './contracts';
+
+type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string; node: TalkNode; line: number; /** Things to do once the talk is over. */ later: Effect[] };
+const HOLD = 'talk';
+/** Game minutes of peace between one favour and the next. */
+const PEACE = 240;
+
+/** Runs every quest from its data. The save holds where each one has got to, so nothing here needs saving. */
+export class Runner implements QuestService {
+  private now: Talk | null = null;
+  private walking: { quest: string; with: Id; me: Id; for: number } | null = null;
+  private listeners = new Set<() => void>();
+  private off: (() => void)[] = [];
+  private stale = true; private since = 0; private life = 0; private cheered = '';
+  private scene: { quest: string; id: string; over: boolean; age: number } | null = null;
+  private waits: { left: number; done: () => void }[] = [];
+  private status = new Map<string, { done: boolean; progress?: number; hint?: string }>();
+
+  constructor(private game: Game) {
+    this.off.push(
+      game.store.subscribe((_, ch) => {
+        if (ch.type === 'replace') { this.dropTalk(); if (this.scene) this.scene.over = true; this.scene = null; this.waits = []; this.status.clear(); this.life = 0; this.changed(); }
+        if (ch.type !== 'sim.write') this.stale = true;
+      }),
+      game.bus.on('mode.changed', () => { this.stale = true; }),
+      game.bus.on('hour.passed', () => { this.stale = true; }),
+    );
+  }
+  dispose(): void { this.off.forEach((f) => f()); this.listeners.clear(); }
+  private get s(): Readonly<GameState> { return this.game.store.state; }
+  onChange(fn: () => void): () => void { this.listeners.add(fn); return () => void this.listeners.delete(fn); }
+  private changed(): void { for (const f of [...this.listeners]) f(); }
+
+  /* ---------- Offering and starting ---------- */
+  offer(id: string): void { if (this.game.store.dispatch('quest.offer', { quest: id }).ok) this.announce(id); }
+  begin(id: string): void { if (this.game.store.dispatch('quest.begin', { quest: id }).ok) this.announce(id); }
+  private announce(id: string): void {
+    const q = this.s.quests[id];
+    this.stale = true;
+    this.game.bus.emit('quest.changed', { quest: id, step: q.step, status: q.status });
+    this.changed();
+  }
+  /** One new favour at a time, after a rest. An offer that is left alone never goes away, but a second may join it. */
+  private offerNext(): void {
+    const s = this.s, open = Object.entries(s.quests).filter(([, q]) => q.status !== 'done'), now = s.clock.day * 1440 + s.clock.minute;
+    if (open.some(([, q]) => q.status === 'active') || open.length >= 3 || open.some(([, q]) => s.clock.day - q.startedDay < 2)) return;
+    if (now - Number(s.facts['quests.last'] ?? -9999) < PEACE || s.clock.minute < 480 || s.clock.minute > 1140) return;
+    const next = quests.all().filter((d) => !s.quests[d.id] && (!d.when || d.when(s))).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))[0];
+    if (next) this.offer(next.id);
+  }
+
+  /* ---------- Every frame ---------- */
+  update(dt: number): void {
+    this.life += dt; this.since += dt;
+    for (const w of [...this.waits]) if ((w.left -= dt) <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.done(); }
+    if (this.scene) { this.scene.age += dt; if (this.scene.age > 90) this.endScene(this.scene); }
+    if (this.walking && (this.walking.for += dt) > 40) this.arrive();
+    if (this.since < 0.4) return;
+    this.since = 0;
+    if (this.stale) { this.stale = false; this.checkGoals(); }
+    if (this.game.mode.id !== 'live' || this.now || this.walking) return;
+    this.resume();
+    if (this.life > 6) this.offerNext();
+  }
+  /** Pick up scenes and talks that should start by themselves, including after a reload. */
+  private resume(): void {
+    if (this.scene) return;
+    for (const [id, q] of this.active()) {
+      if (typeof q.vars.scene === 'string') return this.playScene(id, q.vars.scene);
+      const t = this.step(id)?.talk;
+      if (t?.auto) return void this.open(id, t.with, t.start);
+    }
+  }
+  private active(): [string, QuestState][] { return Object.entries(this.s.quests).filter(([id, q]) => q.status === 'active' && quests.has(id)); }
+  private step(id: string): QuestStep | undefined {
+    const def = quests.find(id), at = this.s.quests[id]?.step;
+    // A save from an older version may name a step that has gone. Start that quest's steps again.
+    return def?.steps.find((s) => s.id === at) ?? def?.steps[0];
+  }
+  private checkGoals(): void {
+    let news = false;
+    for (const [id] of this.active()) {
+      const def = quests.get(id), step = this.step(id);
+      if (!step?.goal) { news = this.status.delete(id) || news; continue; }
+      const is = step.goal(this.game), was = this.status.get(id);
+      if (!was || was.done !== is.done || was.progress !== is.progress || was.hint !== is.hint) { this.status.set(id, is); news = true; }
+      if (!is.done || this.now) continue;
+      const mode = this.game.mode.id;
+      if (mode !== 'live' && mode !== 'harbour') {
+        // Never whisk the player away from something they are still making.
+        if (this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Carry on, or tap the tick when you like it.', icon: 'tick' }); }
+        continue;
+      }
+      this.status.delete(id);
+      const at = def.steps.indexOf(step), next = def.steps[at + 1];
+      const then: Effect[] = [...(step.then ?? [])];
+      if (!then.some((e) => e.do === 'step') && next) then.push({ do: 'step', step: next.id });
+      this.run(id, `goal.${step.id}`, then);
+      if (!next && this.s.quests[id].status === 'active' && this.s.quests[id].step === step.id) this.finish(id);
+      news = true; this.stale = true;
+    }
+    if (news) this.changed();
+  }
+
+  /* ---------- Effects ---------- */
+  /** Save changes land together in one command; the rest happens after, or once the talk is over. */
+  private run(id: string, key: string, effects: Effect[]): void {
+    if (!effects.length) return;
+    const before = this.s.quests[id]?.step;
+    this.game.store.dispatch('quest.apply', { quest: id, key, effects: effects.filter((e) => e.do !== 'run' && e.do !== 'mode') });
+    for (const e of effects) if (e.do === 'run') e.fn(this.game);
+    const live = effects.filter((e) => e.do === 'mode');
+    if (this.now) this.now.later.push(...live); else this.outside(id, live);
+    if (this.s.quests[id]?.step !== before) this.announce(id);
+  }
+  private outside(id: string, effects: Effect[]): void {
+    for (const e of effects) if (e.do === 'mode') {
+      const to = e.mode === 'tool' ? this.step(id)?.tool?.(this.s) : { mode: e.mode as ModeId, args: e.args };
+      if (to) this.game.setMode(to.mode, to.args);
+    }
+  }
+  private finish(id: string): void {
+    const def = quests.get(id);
+    if (!this.game.store.dispatch('quest.finish', { quest: id }).ok) return;
+    for (const e of def.rewards) if (e.do === 'run') e.fn(this.game);
+    this.game.bus.emit('toast', { text: def.rewardText, icon: 'shell' });
+    this.announce(id);
+  }
+
+  /* ---------- Scenes ---------- */
+  private playScene(quest: string, id: string): void {
+    const def = scenes.find(id), mine = { quest, id, over: false, age: 0 };
+    this.scene = mine;
+    if (!def || !this.game.services.find('sim')) return this.endScene(mine);
+    const tools: SceneTools = {
+      game: this.game,
+      wait: (seconds) => new Promise((done) => { if (mine.over) done(); else this.waits.push({ left: seconds, done }); }),
+      says: (who, text, mood) => { if (!mine.over) this.game.bus.emit('resident.says', { resident: who, text, ...(mood ? { mood } : {}) }); },
+      get over() { return mine.over; },
+    };
+    def.play(tools).catch((err) => console.error(`scene ${id} stopped early`, err)).finally(() => this.endScene(mine));
+  }
+  private endScene(mine: NonNullable<Runner['scene']>): void {
+    if (mine.over || this.scene !== mine) return;
+    mine.over = true; this.scene = null;
+    for (const w of this.waits.splice(0)) w.done();
+    scenes.find(mine.id)?.settle(this.game);
+    this.game.store.dispatch('quest.apply', { quest: mine.quest, key: `scene.${mine.id}`, effects: [{ do: 'set', key: `seen.${mine.id}`, value: true }, { do: 'set', key: 'scene', value: false }] });
+    this.stale = true; this.since = 1;
+  }
+
+  /* ---------- Talking ---------- */
+  /** The conversation someone would have with the player right now. */
+  private topicFor(who: Id): { quest: string; start: string } | null {
+    const pinned = this.pinnedId(), order = Object.keys(this.s.quests).sort((a, b) => Number(b === pinned) - Number(a === pinned));
+    for (const id of order) {
+      const q = this.s.quests[id], t = q.status !== 'done' ? this.step(id)?.talk : undefined;
+      if (quests.has(id) && t?.with === who) return { quest: id, start: t.start };
+    }
+    return null;
+  }
+  startTalk(who: Id): boolean {
+    if (this.now || this.scene) return this.now?.with === who;
+    const topic = this.topicFor(who), me = this.s.player.active;
+    if (!topic || !this.s.residents[me] || who === me) return this.swapAndTalk(who, topic);
+    // Asked twice: they would rather get on with it.
+    if (this.walking) { if (this.walking.with === who) this.arrive(); return true; }
+    const sim = this.game.services.find('sim');
+    if (!sim) { this.open(topic.quest, who, topic.start); return true; }
+    const trip = { quest: topic.quest, with: who, me, for: 0 };
+    this.walking = trip;
+    this.changed();
+    void sim.meet(me, who).then(() => { if (this.walking === trip) this.arrive(); });
+    return true;
+  }
+  /** Someone cannot ask a favour of themselves, so a housemate steps in to listen. */
+  private swapAndTalk(who: Id, topic: { quest: string; start: string } | null): boolean {
+    const other = topic && Object.values(this.s.residents).find((r) => r.id !== who && r.home === this.s.player.house);
+    if (!other || who !== this.s.player.active) return false;
+    if (!this.game.store.dispatch('player.active', { resident: other.id }).ok) return false;
+    return this.startTalk(who);
+  }
+  private arrive(): void {
+    const w = this.walking;
+    this.walking = null;
+    if (!w) return;
+    const topic = this.topicFor(w.with), sim = this.game.services.find('sim');
+    if (!topic) return;
+    // If the walk was cut short, put them side by side rather than let them shout across the harbour.
+    const a = this.game.actors.get(w.me), b = this.game.actors.get(w.with);
+    if (sim && b?.house && (!a || a.house !== b.house || Math.hypot(a.x - b.x, a.z - b.z) > 2.4)) this.beside(w.me, w.with);
+    this.open(topic.quest, w.with, topic.start);
+  }
+  private beside(me: Id, who: Id): void {
+    const sim = this.game.services.get('sim'), b = this.game.actors.get(who)!, house = this.s.houses[b.house!];
+    for (let k = 0; k < 8; k++) {
+      const turn = b.heading + (k * Math.PI) / 4, p = { x: b.x + Math.sin(turn) * 1.2, z: b.z + Math.cos(turn) * 1.2, y: b.y }, way = sim.path(house, b, p, { wheels: false }), end = way?.at(-1);
+      if (!end || Math.hypot(end.x - p.x, end.z - p.z) > 0.3) continue;
+      sim.place(me, b.house, end, Math.atan2(b.x - end.x, b.z - end.z));
+      return;
+    }
+  }
+  private open(quest: string, who: Id, start: string): void {
+    if (this.s.quests[quest]?.status === 'offered') this.begin(quest);
+    const sim = this.game.services.find('sim');
+    for (const id of [this.s.player.active, who]) sim?.hold(id, HOLD);
+    this.now = { quest, with: who, step: this.step(quest)!.id, node: { id: '', lines: [] }, line: 0, later: [] };
+    this.game.setMode('talk', { resident: who, quest });
+    this.enter(start);
+  }
+  private enter(id: string): void {
+    const t = this.now!, def = quests.get(t.quest);
+    for (let i = 0; i < 20; i++) {
+      const node = def.talk.find((n) => n.id === id);
+      if (!node) { console.error(`${def.id}: no talk node "${id}"`); return this.end(); }
+      t.node = node; t.line = 0;
+      if (node.lines.length || node.choices?.length) { this.act(); return this.changed(); }
+      this.run(t.quest, `talk.${node.id}`, node.effects ?? []);
+      const next = node.go?.(this.s) ?? node.to;
+      if (!next) return this.end();
+      id = next;
+    }
+    this.end();
+  }
+  private fill(text: string): string {
+    const q = this.s.quests[this.now!.quest];
+    return text.replace(/\{(\w[\w.]*)\}/g, (_, k: string) => (k === 'me' ? this.s.residents[this.s.player.active]?.name ?? 'you' : String(q?.vars[k] ?? this.s.facts[k] ?? '')));
+  }
+  private choices(): Choice[] {
+    const t = this.now;
+    if (!t?.node.choices || t.line < t.node.lines.length - 1) return [];
+    return t.node.choices.filter((c) => !c.when || c.when(this.s)).map((c) => ({ ...c, text: this.fill(c.text) }));
+  }
+  talk(): ReturnType<QuestService['talk']> {
+    const t = this.now;
+    if (!t) return null;
+    const line = t.node.lines[t.line] ?? { who: t.with, text: '' }, choices = this.choices();
+    return { quest: t.quest, with: t.with, line: { ...line, text: this.fill(line.text) }, choices, more: t.line < t.node.lines.length - 1 || (!choices.length && !!(t.node.to || t.node.go)) };
+  }
+  /** Put the speaker's gestures on, and have the other one listen. */
+  private act(): void {
+    const t = this.now!, line: Line | undefined = t.node.lines[t.line], me = this.s.player.active, who = !line || line.who === 'player' ? me : line.who;
+    for (const id of new Set([me, t.with, who])) {
+      const a = this.game.actors.get(id);
+      if (a && a.held === HOLD) a.anim = line && id === who ? line.anim ?? 'talk' : 'listen';
+    }
+  }
+  next(): void {
+    const t = this.now;
+    if (!t) return;
+    if (t.line < t.node.lines.length - 1) { t.line++; this.act(); return this.changed(); }
+    if (this.choices().length) return;
+    this.run(t.quest, `talk.${t.node.id}`, t.node.effects ?? []);
+    this.move(t.node.go?.(this.s) ?? t.node.to);
+  }
+  choose(id: string): void {
+    const t = this.now, c = this.choices().find((q) => q.id === id);
+    if (!t || !c) return;
+    this.run(t.quest, `talk.${t.node.id}`, t.node.effects ?? []);
+    if (c.answer) this.game.store.dispatch('quest.answer', { quest: t.quest, answer: c.answer });
+    this.run(t.quest, `pick.${t.node.id}.${c.id}`, c.effects ?? []);
+    this.move(c.to);
+  }
+  private move(to: string | undefined): void { if (to) this.enter(to); else this.end(); }
+  private dropTalk(): void {
+    const t = this.now;
+    this.now = null; this.walking = null;
+    if (!t) return;
+    const sim = this.game.services.find('sim');
+    for (const [id, a] of this.game.actors) if (a.held === HOLD) sim?.hold(id, null);
+  }
+  private end(): void {
+    const t = this.now;
+    this.dropTalk();
+    if (!t) return;
+    const def = quests.get(t.quest), q = this.s.quests[t.quest];
+    if (this.game.mode.id === 'talk') this.game.setMode('live');
+    // The last step of a quest is its goodbye: once that has been said, it is over.
+    const last = def.steps.at(-1)!;
+    if (q?.status === 'active' && q.step === last.id && t.step === last.id && !last.goal) this.finish(def.id);
+    this.outside(t.quest, t.later);
+    this.stale = true; this.since = 1;
+    this.changed();
+  }
+
+  /* ---------- The card ---------- */
+  private pinnedId(): string | null {
+    const open = Object.entries(this.s.quests).filter(([id, q]) => q.status !== 'done' && quests.has(id));
+    return (open.filter(([, q]) => q.status === 'active').at(-1) ?? open.at(-1))?.[0] ?? null;
+  }
+  pinned(): ReturnType<QuestService['pinned']> {
+    const id = this.pinnedId();
+    if (!id) return this.afterwards();
+    const def: QuestDef = quests.get(id), q = this.s.quests[id], step = this.step(id)!, total = Math.max(...def.steps.map((x) => x.phase)) + 1;
+    const done = q.status === 'offered' ? 0 : step.phase, is = this.status.get(id);
+    const task = q.status === 'offered' ? def.summary : typeof step.task === 'function' ? step.task(this.s) : step.task;
+    const hint = this.walking?.quest === id ? 'On the way over' : is?.done ? 'That works. Tap the tick when you like it.' : is?.hint;
+    return { id, title: def.title, task, progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
+  }
+  private afterwards(): ReturnType<QuestService['pinned']> {
+    const now = this.s.clock.day * 1440 + this.s.clock.minute, last = this.s.facts['quests.last'];
+    if (typeof last !== 'number' || now - last > PEACE * 3) return null;
+    const recent = Object.entries(this.s.quests).filter(([id, q]) => q.status === 'done' && quests.find(id)?.after && this.s.clock.day - (q.doneDay ?? 0) < 2).at(-1);
+    return recent ? { id: recent[0], ...quests.get(recent[0]).after!, progress: 1, dots: { done: 1, total: 1 } } : null;
+  }
+  follow(): boolean {
+    const id = this.pinnedId(), step = id ? this.step(id) : undefined;
+    if (!id || !step || this.now) return false;
+    const tool = this.s.quests[id].status === 'active' ? step.tool?.(this.s) : undefined;
+    if (tool) { this.game.setMode(tool.mode, tool.args); return true; }
+    return step.talk ? this.startTalk(step.talk.with) : false;
+  }
+}

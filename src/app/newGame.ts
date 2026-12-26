@@ -4,9 +4,10 @@ import { cloneLook, items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
+import { SAVE_VERSION } from '@/save/migrate';
 import '@/content';
 
-export const SAVE_VERSION = 1;
+export { SAVE_VERSION };
 
 export const exterior = (e: Partial<Exterior> = {}): Exterior => ({
   roof: 'roof-gable', roofLook: look('ink', 'white', 'brick'), porch: 'porch-lean', porchLook: look('ink', 'white', 'white'),
@@ -26,7 +27,7 @@ function starterHouse(): House {
   addRoom(h, makeRoom('bathroom', { x: 5, z: 1 }, true, 'home.bath'));
   addRoom(h, makeRoom('living', { x: 1, z: 5 }, true, 'home.living'));
   addRoom(h, makeRoom('kitchen', { x: 6, z: 5 }, true, 'home.kitchen'));
-  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.5, 9.4, 0, look('fern', 'bottle', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
+  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.5, 9.4, 0, look('#2f9a5e', '#2b8048', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
   deckItem(h, 'rug-check', 2.6, 10.8); deckItem(h, 'coffee-table', 2.6, 10.9);
   return h;
 }

@@ -1,0 +1,11 @@
+{
+  "appId": "com.gearboxgit.floatstreet",
+  "appName": "Float Street",
+  "webDir": "dist",
+  "backgroundColor": "#1b7f9e",
+  "loggingBehavior": "debug",
+  "zoomEnabled": false,
+  "server": { "androidScheme": "https", "hostname": "localhost", "errorPath": "old-webview.html" },
+  "android": { "minWebViewVersion": 111, "allowMixedContent": false },
+  "plugins": { "SystemBars": { "hidden": true, "style": "DARK", "insetsHandling": "native", "initialViewportFitValueHint": "cover" } }
+}

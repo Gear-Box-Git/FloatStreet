@@ -8,9 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # Not in package.json: only the play scripts and picture tools need it.
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run play -- --dist
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures, path: shots/play, if-no-files-found: ignore, retention-days: 7 }

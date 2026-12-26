@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by tools/icon.mjs. Change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#FF1B7F9E"/>
+    <path android:pathData="M12,84c4,-2 8,-2 12,0s8,2 12,0M62,88c4,-2 8,-2 12,0s8,2 12,0M34,95c4,-2 8,-2 12,0s8,2 12,0" android:strokeColor="#FF4FB0C6" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M0,60c4,-2 8,-2 12,0s6,1.6 9,0.6M88,66c4,-2 8,-2 12,0s6,1.6 9,0.6M80,20c4,-2 8,-2 12,0s8,2 12,0M8,26c4,-2 8,-2 12,0s8,2 12,0" android:strokeColor="#FF2D93B1" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>
