@@ -37,7 +37,18 @@ export class Runner implements QuestService {
   private changed(): void { for (const f of [...this.listeners]) f(); }
 
   /* ---------- Offering and starting ---------- */
-  offer(id: string): void { if (this.game.store.dispatch('quest.offer', { quest: id }).ok) this.announce(id); }
+  offer(id: string): void {
+    if (!this.game.store.dispatch('quest.offer', { quest: id }).ok) return;
+    for (const who of quests.find(id)?.visitors ?? []) this.stepAboard(who);
+    this.announce(id);
+  }
+  /** The card says they are on the deck, so they had better be, not half way down the jetty. */
+  private stepAboard(who: Id): void {
+    const home = this.s.player.house, sim = this.game.services.find('sim'), a = this.game.actors.get(who);
+    if (!sim || !a || a.house === home) return;
+    const nav = navOf(this.s.houses[home]);
+    sim.place(who, home, nav.nearest(nav.gangway, false, 2.5) ?? nav.gangway);
+  }
   begin(id: string): void { if (this.game.store.dispatch('quest.begin', { quest: id }).ok) this.announce(id); }
   private announce(id: string): void {
     const q = this.s.quests[id];
@@ -92,8 +103,8 @@ export class Runner implements QuestService {
       if (!is.done || this.now) continue;
       const mode = this.game.mode.id;
       if (mode !== 'live' && mode !== 'harbour') {
-        // Never whisk the player away from something they are still making.
-        if (this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Finish whenever you like the look of it.', icon: 'tick' }); }
+        // Never whisk the player away from something they are still making. The other tools keep a note in view that says as much.
+        if (mode === 'build' && this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Finish whenever you like the look of it.', icon: 'tick' }); }
         continue;
       }
       this.status.delete(id);
@@ -327,7 +338,7 @@ export class Runner implements QuestService {
     const hint = this.walking?.quest === id ? 'On the way over' : is?.done ? DONE_HINT : is?.hint;
     const tool = q.status === 'active' ? step.tool?.(this.s) : undefined, who = step.talk && this.s.residents[step.talk.with]?.name;
     const acting = this.scene?.quest === id, action = acting ? { text: 'Skip ahead', icon: 'fast' } : step.talk?.auto ? null : this.walking?.quest === id ? { text: 'Hurry along', icon: 'fast' } : tool ? TOOLS[tool.mode] ?? null : who ? { text: `Talk to ${who}`, icon: 'chat' } : null;
-    return { id, title: def.title, task, ...(action ? { action } : {}), ...(acting ? { acting } : {}), progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
+    return { id, title: def.title, task, ...(action ? { action } : {}), ...(acting ? { acting } : {}), ...(tool ? { tool: tool.mode, met: !!is?.done } : {}), progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
   }
   private afterwards(): ReturnType<QuestService['pinned']> {
     const now = this.s.clock.day * 1440 + this.s.clock.minute, last = this.s.facts['quests.last'];

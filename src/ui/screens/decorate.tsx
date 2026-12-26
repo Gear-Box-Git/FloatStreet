@@ -10,7 +10,7 @@ import { Icon } from '../icons';
 import { variants } from '../lib/customise';
 import { targetOf, type Target } from '../lib/targets';
 import { frameHouse, frameRoom, layout, useCover } from '../stage';
-import { CATEGORIES, DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
+import { CATEGORIES, DragCard, EditBar, FavourNote, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
 import { dockEdge, leave, StyleTile, subject, useFreshHistory } from './build';
 
 type Shelf = ItemCategory | 'chest';
@@ -42,6 +42,7 @@ export function Decorate() {
   ] : [{ icon: 'brush', label: 'Colours', on: painting.value, run: () => { painting.value = !painting.value; } }];
   return <>
     <EditBar icon="armchair" title={title} onDone={leave} menu={(close) => <><MenuRow name="Whole house" on={!here} onClick={() => { go(null); close(); }} />{Object.values(h.rooms).map((r) => <MenuRow key={r.id} name={rooms.get(r.def).name} on={here === r.id} onClick={() => { go(r.id); close(); }} />)}</>} />
+    <FavourNote />
     <SelectionFrame tools={tools} />
     {target && painting.value ? <Paint t={target} /> : <Shelves house={h} here={here} />}
     <DragCard />

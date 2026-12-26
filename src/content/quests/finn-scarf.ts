@@ -19,7 +19,9 @@ const wearScarf = (who: Id | null) => (game: Game): void => {
     },
   });
 };
-const matching = (a?: WornPiece, b?: WornPiece): string | null => (a && b ? a.look.c.find((c) => b.look.c.includes(c)) ?? null : null);
+/** Coral is near enough to that orange to count, on anyone’s eyes but Oda’s. */
+const near = (c: string) => (c === 'coral' ? 'orange' : c);
+const matching = (a?: WornPiece, b?: WornPiece): string | null => (a && b ? a.look.c.map(near).find((c) => b.look.c.map(near).includes(c)) ?? null : null);
 const wearer = (s: Readonly<GameState>): Id | undefined => Object.values(s.residents).find((r) => r.home === homeOf(s).id && outfitOf(s, r.id).scarf)?.id;
 
 quests.add({
@@ -36,10 +38,10 @@ quests.add({
     { id: 'ask', phase: 0, task: 'See what Finn is hiding', talk: { with: 'finn', start: 'hello' }, marker: () => ({ resident: 'finn' }) },
     {
       id: 'hat', phase: 1, task: 'Find Finn a hat that goes with the scarf', talk: { with: 'finn', start: 'again' },
-      tool: () => ({ mode: 'dress', args: { resident: 'finn' } }),
+      tool: () => ({ mode: 'dress', args: { resident: 'finn', tab: 'hat' } }),
       goal: (game) => {
         const o = outfitOf(game.store.state, 'finn');
-        return checklist([[!!o.scarf, 'He has to wear the scarf. That’s the whole point.'], [!!o.hat, 'Pick Finn a hat.'], [!!matching(o.hat, o.scarf), 'Give the hat one of the scarf’s colours.']]);
+        return checklist([[!!o.scarf, 'He has to wear the scarf. That’s the whole point.'], [!!o.hat, 'Pick Finn a hat.'], [!!matching(o.hat, o.scarf), 'Now give the hat some of the scarf’s lilac, orange or lemon.']]);
       },
       then: [{ do: 'run', fn: (game) => { const o = outfitOf(game.store.state, 'finn'); setVars(game, ID, { colour: colourWord(matching(o.hat, o.scarf) ?? 'orange'), printed: !!o.hat?.look.print }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'finn' }),
@@ -49,7 +51,7 @@ quests.add({
       tool: (s) => ({ mode: 'dress', args: { resident: wearer(s) ?? s.player.active } }),
       goal: (game) => {
         const s = game.store.state, id = wearer(s), o = id ? outfitOf(s, id) : {}, others = Object.entries(o).filter(([k]) => k !== 'scarf').map(([, p]) => p);
-        return checklist([[!!id, 'Put the scarf on somebody at home.'], [others.some((p) => matching(p, o.scarf)), 'Now something else in one of its colours, so it looks deliberate.']]);
+        return checklist([[!!id, 'Put the scarf on somebody at home.'], [others.some((p) => matching(p, o.scarf)), 'Now something else in lilac, orange or lemon, so it looks deliberate.']]);
       },
       then: [{ do: 'run', fn: (game) => { const id = wearer(game.store.state); if (id) setVars(game, ID, { wearer: game.store.state.residents[id].name }); } }, { do: 'step', step: 'end' }],
     },
