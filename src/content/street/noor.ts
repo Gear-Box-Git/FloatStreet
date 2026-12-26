@@ -36,6 +36,8 @@ export function noorHouse(): House {
         ['cooking-pot', 2.2, 0.35, 0, dye(look('cream', 'cream', 'brick'), { on: 'o1' })], ['kettle', 3.4, 0.33, 0.4, dye(look('cream', 'oak', 'oak'), { on: 'o2' })], ['cooking-pot', 0.42, 0.34, 0.4, dye(look('white', 'sun', 'brick', null, { height: 1 }), { on: 'a' })],
         hang(bakery, 'wall-shelf', 'n', 0.45, 1.5, look('oak', 'white', 'brick', null, { width: 0, things: 1 })), hang(bakery, 'wall-shelf', 'n', 3.45, 1.5, look('oak', 'white', 'sun', null, { width: 0.1, things: 1 })),
         hang(bakery, 'coat-hooks', 'e', 1.9, 1.45, look('oak', 'ink', 'brick')), ['bookshelf', 0.24, 1.35, RIGHT, dye(look('oak', 'cream', 'brick', null, { books: 0.2, width: 0.1 }))], ['potting-table', 0.38, 3.35, RIGHT, dye(look('oak', 'cream', '#5aa04a', null, { width: 0 }))],
+        // Where the loaves cool, and where they are counted, twice.
+        ['dining-table', 2.05, 2.6, 0, dye(look('oak', 'cream', 'white', null, { length: 0.3, width: 0.1 }), { key: 'cool' })], ['cooking-pot', 1.6, 2.55, 0, dye(look('brick', 'cream', 'sun', null, { height: 0 }), { on: 'cool' })], ['flower-pot', 2.05, 2.55, 0, dye(look('sun', 'white', '#57993f'), { on: 'cool' })], ['cooking-pot', 2.45, 2.62, 0.5, dye(look('cream', 'sun', 'brick', null, { height: 0 }), { on: 'cool' })],
         ['rug-plain', 2.4, 1.4, 0, dye(look('brick', 'cream', 'cream', 'check', { width: 0.35, depth: 0 }))],
       ],
     })
@@ -74,9 +76,9 @@ export function noorHouse(): House {
       ],
     })
     .deck([
-      ['planter-box', 5.4, 9.36, 0, dye(look('white', 'sun', '#4f9a48', null, { length: 0.6 }))], ['planter-box', 7.6, 9.36, 0, dye(look('white', 'brick', '#4f9a48', null, { length: 0.6 }))],
+      ['planter-box', 5.4, 9.36, 0, dye(look('white', 'sun', '#4f9a48', null, { length: 0.6, flowers: 1 }))], ['planter-box', 7.6, 9.36, 0, dye(look('white', 'brick', '#4f9a48', null, { length: 0.6, flowers: 1 }))],
       ['coffee-table', 8.9, 10.4, 0, dye(look('white', 'white', 'white', null, { length: 0.2 }), { key: 'tea' })], ['stool', 8.1, 10.4, 0, dye(look('brick', 'white', 'white'))], ['stool', 9.75, 10.4, 0, dye(look('sun', 'white', 'white'))], ['flower-pot', 8.9, 10.4, 0, dye(look('brick', 'white', '#57993f'), { on: 'tea' })],
-      ['tree-pot', 10.2, 8.2, 0, dye(look('#5aa34a', 'walnut', 'brick', null, { height: 0.2, crown: 0.4 }))], ['planter-box', 9.4, 5.4, RIGHT, dye(look('white', 'coral', '#4f9a48', null, { length: 0.8 }))], ['planter-box', 9.4, 3, RIGHT, dye(look('white', 'sun', '#4f9a48', null, { length: 0.8 }))],
-      ['potting-table', 10.6, 3.2, LEFT, dye(look('oak', 'brick', '#5aa04a'))], ['planter-box', 1.6, 6.8, RIGHT, dye(look('white', 'sun', '#4f9a48', null, { length: 0.8 }))], ['bench', 1.0, 10.2, RIGHT, dye(look('oak', 'white', 'brick'))],
+      ['tree-pot', 10.2, 8.2, 0, dye(look('#5aa34a', 'walnut', 'brick', null, { height: 0.2, crown: 0.4 }))], ['planter-box', 9.4, 5.4, RIGHT, dye(look('white', 'coral', '#4f9a48', null, { length: 0.8, flowers: 1 }))], ['planter-box', 9.4, 3, RIGHT, dye(look('white', 'sun', '#4f9a48', null, { length: 0.8, flowers: 1 }))],
+      ['potting-table', 10.6, 3.2, LEFT, dye(look('oak', 'brick', '#5aa04a'))], ['planter-box', 1.6, 6.8, RIGHT, dye(look('white', 'sun', '#4f9a48', null, { length: 0.8, flowers: 1 }))], ['bench', 1.0, 10.2, RIGHT, dye(look('oak', 'white', 'brick'))],
     ]).house;
 }

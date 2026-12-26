@@ -7,7 +7,7 @@ import { BACK, Builder, dye, hang, LEFT, RIGHT } from './builder';
  * the gangway to the kettle most days. The lemon tree has the best view.
  */
 const live = { w: 5, d: 4 }, eat = { w: 4, d: 4 }, bath = { w: 3, d: 4 }, pip = { w: 3, d: 4 };
-const shut = look('white', 'ink', 'harbour'), LEAF = '#4f9a48', unit = look('fern', 'oak', 'sun'), pot = (c: string, f: string, s: Record<string, number> = {}) => look(c, f, '#57993f', null, s), box = (c: string, f: string, length = 0.5) => look(c, f, LEAF, null, { length });
+const shut = look('white', 'ink', 'harbour'), LEAF = '#4f9a48', unit = look('fern', 'oak', 'sun'), pot = (c: string, f: string, s: Record<string, number> = {}) => look(c, f, '#57993f', null, s), box = (c: string, f: string, length = 0.5) => look(c, f, LEAF, null, { length, flowers: 1, height: 0.6 });
 /** The harbour's first lemon tree. It leaves home when Theo gives it away. */
 export const LEMON = 'theo-house.deck.lemon';
 export function theoHouse(): House {
@@ -40,6 +40,9 @@ export function theoHouse(): House {
         ['counter', 0.95, 0.34, 0, dye(unit, { key: 'a' })], ['counter-sink', 1.85, 0.34, 0, dye(unit, { key: 's' })], ['cooker', 2.75, 0.35, 0, dye(look('sun', 'soot', 'white'), { key: 'o' })], ['counter', 3.65, 0.34, 0, dye(unit, { key: 'b' })], ['fridge', 4.53, 0.38, 0, dye(look('mint', 'white', 'sun', null, { height: 0.5 }))],
         ['kettle', 2.95, 0.33, 0.4, dye(look('sun', 'oak', 'oak'), { on: 'o' })], ['flower-pot', 0.75, 0.32, 0, dye(pot('white', 'lemon'), { on: 'a' })], ['cooking-pot', 1.1, 0.36, 0, dye(look('brick', 'brick', 'sun'), { on: 'a' })], ['flower-pot', 3.5, 0.32, 0, dye(pot('brick', 'rose'), { on: 'b' })], ['flower-pot', 3.8, 0.32, 0, dye(pot('sun', 'white', { height: 0 }), { on: 'b' })],
         hang(live, 'wall-shelf', 'n', 3.75, 1.5, look('oak', 'ink', 'fern', null, { things: 1 })),
+        // The island. It was for chopping. It is for seedlings.
+        ['counter', 2.0, 2.15, 0, dye(unit, { key: 'i1' })], ['counter', 2.9, 2.15, 0, dye(unit, { key: 'i2' })], ['flower-pot', 1.75, 2.1, 0, dye(pot('brick', 'sun', { flowers: 1 }), { on: 'i1' })], ['flower-pot', 2.05, 2.2, 0, dye(pot('white', 'rose', { height: 0 }), { on: 'i1' })], ['flower-pot', 2.3, 2.08, 0, dye(pot('brick', 'white', { height: 1 }), { on: 'i1' })], ['cooking-pot', 2.8, 2.15, 0.4, dye(look('sun', 'sun', 'brick'), { on: 'i2' })], ['flower-pot', 3.18, 2.12, 0, dye(pot('harbour', 'lemon'), { on: 'i2' })],
+        ['bookshelf', 0.24, 1.55, RIGHT, dye(look('oak', 'mint', 'brick', null, { books: 0.6, width: 0.1 }))],
       ],
     })
     .room('bath', 'bathroom', 2, 1, {
@@ -61,8 +64,8 @@ export function theoHouse(): House {
       // Forty-one things, all labelled, and a bed somewhere among them.
       level: 1, wall: look('lilac', 'white', 'white'), wallStyle: 'panel', floor: look('oak'), holes: [['s', 'win-shutter', 1.5, shut], ['e', 'win-shutter', 1.9, shut]],
       things: [
-        ['cot', 0.5, 0.78, 0, dye(look('white', 'rose', 'sun', 'boats', { height: 0 }))], ['bookshelf', 1.5, 0.24, 0, dye(look('sun', 'lagoon', 'rose', null, { books: 0, width: 0.2 }))], ['bookshelf', 2.45, 0.24, 0, dye(look('coral', 'white', 'sun', null, { books: 0.1, width: 0.2 }))],
-        hang(pip, 'wall-shelf', 'e', 3.1, 1.5, look('sky', 'ink', 'coral', null, { things: 1 })), hang(pip, 'wall-shelf', 'e', 3.1, 1.0, look('rose', 'ink', 'sun', null, { things: 1, width: 0.2 })),
+        ['cot', 0.5, 0.78, 0, dye(look('white', 'rose', 'sun', 'boats', { height: 0 }))], ['bookshelf', 1.45, 0.24, 0, dye(look('sun', 'lagoon', 'rose', null, { books: 0, width: 0.1 }))], ['toy-box', 2.42, 0.32, 0, dye(look('coral', 'sun', 'lagoon', null, { toys: 1 }))],
+        hang(pip, 'wall-shelf', 'n', 2.42, 1.0, look('sky', 'ink', 'coral', null, { things: 1 })), hang(pip, 'wall-shelf', 'n', 2.42, 1.42, look('rose', 'ink', 'sun', null, { things: 1 })), hang(pip, 'wall-shelf', 'n', 2.42, 1.84, look('sun', 'ink', 'sky', null, { things: 1 })),
         ['toy-box', 0.35, 3.4, RIGHT, dye(look('sky', 'sun', 'red', null, { toys: 1 }))], ['desk', 1.6, 3.6, BACK, dye(look('white', 'sky', 'sun', null, { length: 0.1 }), { key: 'd' })], ['flower-pot', 1.25, 3.62, 0, dye(pot('rose', 'sky', { flowers: 0.1 }), { on: 'd' })], ['book-mug', 1.75, 3.6, 0.3, dye(look('sun', 'rose', 'cream'), { on: 'd' })], ['stool', 1.6, 3.0, 0, dye(look('rose', 'white', 'white'))],
         ['rug-plain', 1.7, 1.8, 0, dye(look('sky', 'white', 'white', 'gulls', { width: 0, depth: 0.3 }))],
       ],
@@ -81,6 +84,7 @@ export function theoHouse(): House {
       ['planter-box', 1.2, 12.55, BACK, dye(box('#8a5c34', 'red', 1))], ['planter-box', 3.0, 12.55, BACK, dye(box('#8a5c34', 'peach', 1))], ['planter-box', 4.8, 12.55, BACK, dye(box('#8a5c34', 'lilac', 1))], ['potting-table', 0.45, 11.0, RIGHT, dye(look('oak', 'brick', '#5aa04a', null, { pots: 1 }))],
       ['plant-bigleaf', 10.7, 5.75, 0, dye(look('#2f9a5e', '#2b8048', 'brick'))], ['plant-spiky', 13.9, 5.8, 0, dye(look('#3aa45c', '#5cbf72', 'white'))], ['plant-bigleaf', 9.6, 12.4, BACK, dye(look('#4f9a48', '#3f7f3c', 'sun'))], ['plant-spiky', 10.7, 12.45, BACK, dye(look('#3aa45c', '#5cbf72', 'brick', null, { spread: 0.2 }))],
       ['tree-pot', 0.5, 9.75, 0, dye(look('#5aa34a', 'walnut', 'brick', null, { crown: 0 }))], ['planter-box', 11.6, 12.6, BACK, dye(box('white', 'lemon', 0.2))],
+      ['planter-box', 2.3, 10.95, 0, dye(box('#8a5c34', 'sun', 1))], ['planter-box', 4.2, 10.95, 0, dye(box('#8a5c34', 'coral', 1))], ['planter-box', 10.4, 9.4, 0, dye(box('white', 'rose', 0.4))], ['tree-pot', 13.9, 9.2, 0, dye(look('#5aa34a', 'walnut', 'brick', null, { height: 0.1, crown: 0 }))], ['plant-bigleaf', 8.5, 12.4, BACK, dye(look('#2f9a5e', '#2b8048', 'brick', null, { spread: 0.1 }))],
       ['coffee-table', 6.6, 11.6, 0, dye(look('oak', 'oak', 'white'), { key: 't' })], ['kettle', 6.6, 11.6, 0.4, dye(look('fern', 'oak', 'oak'), { on: 't' })], ['stool', 5.75, 11.5, 0, dye(look('fern', 'oak', 'oak'))], ['stool', 7.5, 11.6, 0, dye(look('rose', 'oak', 'oak'))],
     ]).house;
 }

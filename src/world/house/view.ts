@@ -130,6 +130,8 @@ export class BuiltHouse implements HouseView {
       need('access', [house.access], (m) => buildAccess(m, house));
       need('deck', sorted.deck, deck);
       if (!open || level === 1) need(open ? 'shell under' : 'shell', [house.rooms, house.raft, house.access, x], (m) => buildShell(m, this.art, house, layout, open ? 'ground' : 'roof'));
+      const low = sorted.roof.filter((it) => !t.upper.has(Math.floor(it.x), Math.floor(it.z)));
+      if (level === 1 && low.length) need('low terrace', [...low, house.rooms], (m) => { for (const it of low) this.item(m, it, null, top(it)); });
       if (!open && sorted.roof.length) need('roof items', [...sorted.roof, house.rooms], roof);
     }
     if (open) {

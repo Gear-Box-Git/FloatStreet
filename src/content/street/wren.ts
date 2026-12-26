@@ -68,13 +68,13 @@ export function wrenHouse(): House {
     .roof([
       ['rug-check', 3.4, 2.9, 0, dye(look('white', 'rose', 'rose', null, { width: 0.8, depth: 0.6 }))], ['sofa-three', 3.3, 1.62, 0, dye(look('white', 'red', 'oak'))], ['coffee-table', 3.4, 2.85, 0, dye(look('oak', 'oak', 'white'), { key: 'low' })], ['flower-pot', 3.4, 2.85, 0, dye(look('sun', 'red', '#57993f'), { on: 'low' })],
       ['plant-bigleaf', 1.6, 1.6, 0, dye(look('#2f9a5e', '#2b8048', 'red'))], ['plant-spiky', 1.6, 4.4, 0, dye(look('#3aa45c', '#5cbf72', 'white'))], ['floor-lamp', 5.2, 1.5, 0, dye(look('sun', 'ink', 'ink'))],
-      ['plant-bigleaf', 7.3, 8.2, 0, dye(look('#2f9a5e', '#2b8048', 'brick', null, { height: 0.8 }))], ['plant-spiky', 11.9, 8.2, 0, dye(look('#3aa45c', '#5cbf72', 'white', null, { height: 0.9 }))], ['planter-box', 9.5, 8.6, 0, dye(look('white', 'red', '#4f9a48', null, { length: 1 }))], ['bench', 9.5, 6.4, 0, dye(look('oak', 'white', 'red', null, { width: 0.6 }))],
+      ['plant-bigleaf', 7.3, 8.2, 0, dye(look('#2f9a5e', '#2b8048', 'brick', null, { height: 0.8 }))], ['plant-spiky', 11.9, 8.2, 0, dye(look('#3aa45c', '#5cbf72', 'white', null, { height: 0.9 }))], ['planter-box', 9.5, 8.6, 0, dye(look('white', 'red', '#4f9a48', null, { length: 1, flowers: 1 }))], ['bench', 9.5, 6.4, 0, dye(look('oak', 'white', 'red', null, { width: 0.6 }))],
     ])
     .deck([
       // The dance floor. Two sofas, one rug, and a clear run to the kitchen.
       ['rug-check', 3.1, 8.6, 0, dye(look('white', 'red', 'sun', null, { width: 1, depth: 1, squares: 0.2 }))], ['sofa-three', 0.62, 8.6, RIGHT, dye(look('sun', 'red', 'oak'))], ['armchair', 5.1, 6.6, -2.3, dye(look('rose', 'white', 'oak'))], ['armchair', 5.42, 9.9, LEFT - 0.5, dye(look('lagoon', 'sun', 'oak'))],
       ['floor-lamp', 0.5, 6.9, 0, dye(look('red', 'sun', 'sun', null, { height: 1, shade: 0.8 }))], ['floor-lamp', 0.5, 10.4, 0, dye(look('sun', 'red', 'red', null, { height: 1, shade: 0.8 }))], ['tree-pot', 0.62, 5.6, 0, dye(look('#4f9a48', 'walnut', 'red', null, { crown: 0.4 }))],
       ['side-table', 1.0, 10.9, 0, dye(look('white', 'sun', 'sun'), { key: 'drinks' })], ['kettle', 1.0, 10.9, 0.3, dye(look('sun', 'red', 'red'), { on: 'drinks' })],
-      ['planter-box', 7.6, 9.4, 0, dye(look('white', 'red', '#4f9a48', null, { length: 0.8 }))], ['planter-box', 10.0, 9.4, 0, dye(look('white', 'red', '#4f9a48', null, { length: 0.6 }))], ['plant-spiky', 13.4, 9.6, 0, dye(look('#3aa45c', '#5cbf72', 'sun', null, { spread: 0.2 }))], ['bench', 9.6, 10.9, BACK, dye(look('white', 'ink', 'red'))],
+      ['planter-box', 7.6, 9.4, 0, dye(look('white', 'red', '#4f9a48', null, { length: 0.8, flowers: 1 }))], ['planter-box', 10.0, 9.4, 0, dye(look('white', 'red', '#4f9a48', null, { length: 0.6, flowers: 1 }))], ['plant-spiky', 13.4, 9.6, 0, dye(look('#3aa45c', '#5cbf72', 'sun', null, { spread: 0.2 }))], ['bench', 9.6, 10.9, BACK, dye(look('white', 'ink', 'red'))],
     ]).house;
 }
