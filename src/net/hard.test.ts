@@ -230,13 +230,13 @@ it('choosing what is already chosen does not freeze the view of a friend’s hou
   expect(seen(bo, ann).exterior.hullLook).toEqual(red);
 });
 it('redo does not hand out things that cannot be paid for', async () => {
-  const w = new World(), ann = await w.player('Ann'), id = newId('item'), price = items.all()[0].price; expect(price).toBeGreaterThan(0);
+  const w = new World(), ann = await w.player('Ann'), id = newId('item'), price = items.get(pot('any').def).price; expect(price).toBeGreaterThan(0);
   ann.game.store.dispatch('item.add', { house: 'home', item: pot(id) }); ann.game.store.undo();
   write(ann, (s) => { s.shells = 0; }); ann.game.store.redo();
   expect(item(ann, id)).toBeUndefined();
 });
 it('with a friend spending', async () => {
-  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const price = items.all()[0].price, id = newId('item'), b = newId('item');
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const price = items.get(pot('any').def).price, id = newId('item'), b = newId('item');
   write(ann, (s) => { s.shells = price; });
   ann.game.store.dispatch('item.add', { house: 'home', item: pot(id) }); ann.game.store.undo();
   bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b, spot) }); await w.run(0.5);
