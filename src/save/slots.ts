@@ -54,7 +54,7 @@ export class Slots {
    * Opens the newest copy that `open` accepts, trying older ones and then damaged ones.
    * `recovered` says a newer copy was no good. Rethrows the first refusal if every copy fails.
    */
-  async read<T>(open: (raw: unknown, h: Header) => T, opts: { slot?: string; earlier?: boolean } = {}): Promise<{ value: T; header: Header; recovered: boolean } | null> {
+  async read<T>(open: (raw: unknown, h: Header) => T, opts: { slot?: string; earlier?: boolean } = {}): Promise<{ value: T; header: Header; copy: Found['copy']; recovered: boolean } | null> {
     let copies = await this.copies(opts.slot);
     if (opts.earlier && copies.length) {
       // From before the trouble: the restore point of the newest slot, else whichever copy is oldest.
@@ -63,7 +63,7 @@ export class Slots {
     }
     let refusal: unknown = null;
     for (const c of copies) {
-      try { return { value: open(decode(c.text, !c.intact).raw, c.header), header: c.header, recovered: !c.intact || copies.some((o) => o.header.seq > c.header.seq) }; }
+      try { return { value: open(decode(c.text, !c.intact).raw, c.header), header: c.header, copy: c.copy, recovered: !c.intact || copies.some((o) => o.header.seq > c.header.seq) }; }
       catch (e) { refusal ??= e; }
     }
     if (refusal) throw refusal;

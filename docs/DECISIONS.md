@@ -11,3 +11,5 @@ Newest last. Each says what, why, and what would change our mind.
 7. **Friends connect directly, device to device, with a join code.** No server holds anyone's house. A host keeps the shared jetty, and each house stays under its owner's control.
 8. **No licence file yet.** The repo is public but all rights are reserved until the owner picks a licence, so a paid release stays possible.
 9. **Ellis, Wren and Pip are our names** for the three people the concept shows but does not name.
+10. **Android 8 and WebView 111 are the floor.** Capacitor 9 needs Android 8. WebView updates through the Play Store on its own, and 111 brings ES2022, WebGL 2 and `color-mix`. An older one gets a page that says how to update. *Revisit if* real tablets turn up stuck below it.
+11. **No cloud backup of saves.** The save lives on the device. Players move it with a file, or with Android's device-to-device transfer.

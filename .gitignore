@@ -9,3 +9,5 @@ shots
 *.aab
 android/local.properties
 .DS_Store
+builds
+android/keystore.properties

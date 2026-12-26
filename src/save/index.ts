@@ -24,7 +24,8 @@ export async function loadLatest(opts: { slot?: string; earlier?: boolean } = {}
   const got = await (await deviceSlots()).read(readState, opts);
   if (!got) return null;
   const slot = opts.earlier ? newId('slot') : got.header.slot;
-  playing = { slot, clean: !opts.earlier && !got.recovered };
+  // A slot opened by name is saved at once, which makes it the newest and so the one to open next time.
+  playing = { slot, clean: !opts.slot && !opts.earlier && !got.recovered && got.copy !== 'note' };
   return { state: got.value, slot, recovered: got.recovered };
 }
 /** Say that a new game is about to start, and where to keep it. */

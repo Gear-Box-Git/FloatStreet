@@ -6,6 +6,7 @@ export default defineConfig({
   base: './',
   plugins: [preact()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { target: 'es2022', chunkSizeWarningLimit: 2500 },
+  // The oldest Android WebView we support. capacitor.config.json has the same number.
+  build: { target: 'chrome111', chunkSizeWarningLimit: 2500 },
   test: { include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'tests/**/*.test.ts'], environment: 'node' },
 });

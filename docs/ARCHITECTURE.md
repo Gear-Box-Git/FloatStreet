@@ -34,6 +34,11 @@ A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per sur
 
 Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k triangles on screen, most furniture under 3k triangles, a resident under 14k, 2048 shadow map. The house you are in is full detail. Others use `setCut('closed')` and simple residents.
 
+## Starting, saving, stopping
+`index.html` draws the loading screen by itself. `app/boot.ts` loads `app/main.ts`, and if that fails at any point `app/rescue.ts` lets the player keep their save and get back in. A system with a slow `init` can emit `boot.progress` and `await breathe()` from `app/loading.ts`.
+
+`save/slots.ts` keeps two copies of each slot, written in turn, and a restore point. Autosave follows every command. `save.before` fires when the app is closing: copy anything live into the state then. `app.hidden` fires when it goes out of sight and comes back: stop sound and timers. Android's back button calls `window.floatStreetBack()`.
+
 ## Testing
 - `npm test`: rules, sim, quests and content, with no screen. Systems must run in Node when the view is absent.
 - `lab.html`: one thing at a time. Areas add views in `src/<area>/lab.ts`.
