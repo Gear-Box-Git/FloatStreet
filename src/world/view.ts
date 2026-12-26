@@ -55,6 +55,7 @@ export class WorldView implements WorldService {
     this.rig.camera.layers.enable(EYE_ONLY); this.sun.shadow.camera.layers.enable(SHADOW_ONLY);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps, this.sky.group, this.water.mesh, this.harbour.group);
+    this.scene.matrixWorldAutoUpdate = false;
     this.rig.bounds = HARBOUR;
     this.gestures = new Gestures(this.rig, (x, y) => this.pick(x, y), () => this.handlers);
     this.unlisten = listen(el, this.gestures, this.rig);
@@ -310,9 +311,12 @@ export class WorldView implements WorldService {
     for (const { view } of this.houses.values()) view.update(dt, cam, this.night);
     const size = r.getDrawingBufferSize(buffer);
     this.frame++;
-    this.water.reflect(r, this.scene, cam, size.x, size.y, this.quality === 'high' || dt === 0);
-    // Below high, shadows are redrawn every other frame; nobody walks fast enough to show it.
-    r.shadowMap.autoUpdate = this.quality === 'high' || this.frozen; r.shadowMap.needsUpdate = this.frame % 2 === 0 || dt === 0;
+    // Once for every pass, instead of once each: people have a lot of joints.
+    this.scene.updateMatrixWorld();
+    // Below high, shadows and reflections take turns; nobody walks fast enough to show it.
+    const every = this.quality === 'high' || dt === 0;
+    r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = every || this.frame % 2 === 0;
+    if (every || this.frame % 2) this.water.reflect(r, this.scene, cam, size.x, size.y);
     if (this.occlusion) this.occlusion.render(r, this.scene, cam, size.x, size.y); else r.render(this.scene, cam);
   }
   dispose(): void {
