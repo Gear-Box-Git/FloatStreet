@@ -240,7 +240,7 @@ export class BuildTools implements BuildService {
     const near = this.roomInHand(), level = this.viewLevel();
     if (what.kind === 'room') {
       if (Object.keys(h.rooms).length >= h.raft.maxRooms) { report(this.bench, this.game.store.dispatch('room.add', { house: h.id, def: what.def, furnished: what.furnished, x: 0, z: 0, rot: 0, level: 0, raised: false })); return true; }
-      const spot = findRoomSpot(h, what.def);
+      const spot = findRoomSpot(h, what.def, what.furnished);
       if (!spot) return false;
       new RoomDrag(this.bench, what.def, what.furnished, null, null, spot).drop();
       return true;

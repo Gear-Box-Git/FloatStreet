@@ -60,6 +60,11 @@ describe('the crane', () => {
     expect(b.placeForMe({ kind: 'item', def: 'armchair' })).toBe(true); wait(0.5); expect(home().items[(b.selection() as { id: string }).id].def).toBe('armchair'); clean();
     expect(b.placeForMe({ kind: 'opening', def: 'win-small' })).toBe(true); expect(b.selection()!.kind).toBe('opening');
   });
+  it('makes a doorway by shifting a shelf, never the kitchen sink', () => {
+    game.store.dispatch('sim.write', { apply: (s) => { s.houses.home.raft = { w: 13, d: 12, maxRooms: 9 }; } });
+    const sink = Object.values(home().items).find((i) => i.def === 'counter-sink')!;
+    b.placeForMe({ kind: 'room', def: 'studio', furnished: true }); expect(home().items[sink.id]).toEqual(sink); expect(toasts.join()).not.toMatch(/sink/);
+  });
   it('sets a raised room on the deck when it is put down on its own', () => {
     game.setMode('build', { house: 'oda-house', task: 'move' });
     const on = { kind: 'floor' as const, house: 'oda-house', id: 'oda.bed', room: 'oda.bed' };

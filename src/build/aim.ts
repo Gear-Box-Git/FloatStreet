@@ -196,7 +196,7 @@ export function fitOpening(house: House, def: string, id: Id, room: Id, side: Si
 }
 
 /* ---------- Put it somewhere for me ---------- */
-export function findRoomSpot(house: House, def: string): RoomSpot | null {
+export function findRoomSpot(house: House, def: string, furnished = true): RoomSpot | null {
   const doors = doorsBlocked(house);
   for (const level of [0, 1] as const) {
     let best: { spot: RoomSpot; score: number } | undefined;
@@ -212,7 +212,7 @@ export function findRoomSpot(house: House, def: string): RoomSpot | null {
         const spot: RoomSpot = { x, z, rot, level, raised };
         if (roomProblem(house, { ...spot, def })) continue;
         // Leave the kitchen counter alone if there is somewhere else to join on.
-        const joined: House = { ...house, rooms: { ...house.rooms, '?': makeRoom(def, spot, false, '?').room } }, real = score - 6 * Math.max(0, doorsBlocked(joined) - doors);
+        const made = makeRoom(def, spot, furnished, '?'), joined: House = { ...house, rooms: { ...house.rooms, '?': made.room }, items: { ...house.items, ...Object.fromEntries(made.items.map((i) => [i.id, i])) } }, real = score - 6 * Math.max(0, doorsBlocked(joined) - doors);
         if (!best || real > best.score) best = { spot, score: real };
       }
     }

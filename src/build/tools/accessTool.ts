@@ -38,7 +38,7 @@ export class AccessTool {
       for (const l of legs) if (l.kind === 'slope') wanted.push({ kind: 'leg', leg: n++, at: new Vector3(l.b.x, l.b.y + 0.12, l.b.z), dir: { x: DIR[l.dir][0], z: DIR[l.dir][1] } });
       // On the side the ramp does not bend towards, clear of the other handles.
       const f = legs[0], [sx, sz] = DIR[turnSide(f.dir, a.legs?.[1]?.turn === -1 ? 1 : -1)];
-      wanted.push({ kind: 'width', leg: 0, at: new Vector3((f.a.x + f.b.x) / 2 + (sx * a.width) / 2, (f.a.y + f.b.y) / 2 + 0.05, (f.a.z + f.b.z) / 2 + (sz * a.width) / 2), dir: { x: sx, z: sz } });
+      wanted.push({ kind: 'width', leg: 0, at: new Vector3(f.a.x + (f.b.x - f.a.x) * 0.25 + (sx * a.width) / 2, f.a.y + (f.b.y - f.a.y) * 0.25 + 0.05, f.a.z + (f.b.z - f.a.z) * 0.25 + (sz * a.width) / 2), dir: { x: sx, z: sz } });
     } else if (a.kind === 'hoist') {
       const l = legs[0];
       wanted.push({ kind: 'slide', leg: 0, at: new Vector3((l.a.x + l.b.x) / 2, 0.95, (l.a.z + l.b.z) / 2), dir: { x: Math.abs(DIR[a.dir][1]), z: Math.abs(DIR[a.dir][0]) } });
@@ -63,7 +63,7 @@ export class AccessTool {
     if (!w) return;
     for (const k of this.knobs) {
       const p = w.toWorld(this.bench.house.id, k.at.x, k.at.y, k.at.z), a = w.toScreen(p), b = w.toScreen(p.clone().setY(p.y + 0.5)), perMetre = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y) / 0.5);
-      k.grip.at(k.at, k.dir, 15 / perMetre, k === this.held);
+      k.grip.at(k.at, k.dir, 13 / perMetre, k === this.held);
     }
   }
   /** Start pulling a handle if one is under the finger; a hoist can be taken anywhere on its body. */
@@ -111,7 +111,8 @@ export class AccessDrag implements Drag {
     if (!world || !a || !k) return null;
     const r = judgeAccess(house, a), p = world.toScreen(world.toWorld(house.id, k.at.x, k.at.y, k.at.z));
     const length = accessLegs(house, a).filter((l) => l.kind === 'slope')[this.leg], metres = length && Math.abs(length.b.x - length.a.x) + Math.abs(length.b.z - length.a.z);
-    return { title: this.kind === 'width' ? `${a.width.toFixed(1)} m wide` : this.kind === 'slide' ? 'Hoist' : `${metres?.toFixed(1)} m long`, text: r.text, ok: r.ok, x: p.x + 34, y: p.y - 20 };
+    // Above the finger, where it covers the house and not the ramp being drawn.
+    return { title: this.kind === 'width' ? `${a.width.toFixed(1)} m wide` : this.kind === 'slide' ? 'Hoist' : `${metres?.toFixed(1)} m long`, text: r.text, ok: r.ok, x: p.x - 40, y: p.y - 120 };
   }
   drop(): void { this.tool.held = null; this.bench.changed(); }
   /** A lost finger puts the ramp back how it was. */
