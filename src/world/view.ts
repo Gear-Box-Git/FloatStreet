@@ -21,7 +21,7 @@ import { Water, type Hull } from './water';
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
 interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number; loose?: { x: number; z: number; rot: number } }
 const STEP_KEY = 'float-street.quality-step', LAMPS = 3, SHADOW_SIZES = { low: 1024, medium: 2048, high: 2048 } as const;
-const WARM = new Color('#ffbd7c');
+const WARM = new Color('#ff9a48');
 
 export class WorldView implements WorldService {
   readonly scene = new Scene();

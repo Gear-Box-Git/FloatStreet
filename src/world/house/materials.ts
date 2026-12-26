@@ -64,7 +64,7 @@ const PANE_COLOUR = `
   vec3 paneIn = mix(vec3(0.66, 0.79, 0.87), vColor.rgb, 0.04);
   vec3 paneGlow = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.74, 0.42), clamp(vPane.y, 0.0, 1.0)) * (0.85 + 0.35 * vInk.y);
   vec3 paneDark = vec3(0.012, 0.02, 0.05) + paneSky * 0.03;
-  vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 3.0, vInk.x), houseNight);
+  vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 4.2, vInk.x), houseNight);
   diffuseColor.rgb = mix(vec3(0.05), paneOut * 0.4, vInk.x) * (1.0 - houseNight * 0.8);`;
 
 function finishMaterial(id: string, u: CutUniforms | null, cut: boolean): Material {

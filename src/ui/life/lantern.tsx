@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Group } from 'three';
 import { bend, fold } from '@/life/lantern/paperwork';
 import { lanternShapes, type EveningService } from '@/life/lantern/contracts';
@@ -18,10 +18,10 @@ import { layout } from '../stage';
 import { EditBar, MenuRow, Scroll, Tile } from '../tray';
 import './lantern.css';
 
-/** Redraw whenever the evening changes. */
+/** Redraw whenever the evening changes. Each part asks for itself: the service is always the same object, so a parent's redraw does not reach it. */
 function useEvening(): EveningService | undefined {
   const ev = game.services.find('evening'), [, turn] = useState(0);
-  useEffect(() => ev?.onChange(() => turn((n) => n + 1)), [ev]);
+  useLayoutEffect(() => ev?.onChange(() => turn((n) => n + 1)), [ev]);
   return ev;
 }
 
@@ -57,6 +57,7 @@ function Evening() {
 const home = (ev: EveningService): void => { if (ev.endsForOthers()) leaving.value = true; else ev.leave(); };
 
 function Quay({ ev }: { ev: EveningService }) {
+  useEvening();
   const s = state.value, net = game.services.get('lantern'), { made, goal } = net.tally(), who = ev.visiting().filter((id) => s.residents[id]), hand = ev.inHand().length, left = ev.left(), mine = net.mine().length, busy = !!ev.act || ev.phase === 'goal', up = layout.value !== 'tablet';
   const shown = Math.min(made, goal), faces = who.slice(0, up ? 2 : 3);
   return <>
@@ -113,11 +114,12 @@ function GiftCard({ ev }: { ev: EveningService }) {
 
 /* ---------- The workshop ---------- */
 function Workshop({ ev }: { ev: EveningService }) {
+  useEvening();
   const s = state.value, d = ev.draft!, who = s.residents[d.maker], def = lanternShapes.get(d.style), [problem, setProblem] = useState('');
   const subject: Subject = { key: `lantern:${d.maker}`, def: { ...def, sliders: def.sliders?.filter((q) => q.id !== 'glow') }, look: d.look, onLook: (look) => ev.change({ look }) };
   const done = () => { const r = ev.finish(); if (!r.ok) setProblem(r.reason); };
   return <>
-    <EditBar icon="lantern" title={`${possessive(who.name)} lantern`} history={false} done="Light it" onDone={done} menu={(close) => <>{ev.makers().map((id) => <MenuRow key={id} name={s.residents[id].name} note={id === d.maker ? 'Making this one' : 'In their own colours'} on={id === d.maker} onClick={() => { ev.change({ maker: id }); close(); }} />)}</>} />
+    <EditBar icon="lantern" title={layout.value === 'upright' ? `By ${who.name}` : `${possessive(who.name)} lantern`} history={false} done="Light it" onDone={done} menu={(close) => <>{ev.makers().map((id) => <MenuRow key={id} name={s.residents[id].name} note={id === d.maker ? 'Making this one' : 'In their own colours'} on={id === d.maker} onClick={() => { ev.change({ maker: id }); close(); }} />)}</>} />
     <Btn class="ln-back card" icon="back" size={22} sound="back" onClick={() => ev.putDown()}>Back to the quay</Btn>
     <section class={`dock panel card ln-panel edge-${dockEdge()}`} aria-label="Lantern table">
       <div class="panel-head"><h2>{def.name}</h2><Btn class="round wash" icon="dice" label="Surprise me" onClick={() => ev.surprise()} /></div>
@@ -131,18 +133,22 @@ function Workshop({ ev }: { ev: EveningService }) {
   </>;
 }
 function Shapes({ ev }: { ev: EveningService }) {
+  useEvening();
   const s = state.value, d = ev.draft!, ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [d.style]);
   return <div class="tiles small strip" role="group" aria-label="Shape" ref={ref}>{lanternShapes.all().map((q) => <Tile key={q.id} name={q.name} on={q.id === d.style} locked={isLocked(s, 'lantern', q) ? q.locked : undefined} picture={<Thumb kind="lantern" def={q.id} look={{ ...q.look, c: d.look.c }} />} onPick={() => ev.change({ style: q.id })} />)}</div>;
 }
+/** The list opens inside the panel, so bring it up to where it can be read. */
+const showAll = (el: HTMLElement | null): void => { el?.closest('.pop')?.scrollIntoView({ block: 'center', behavior: 'instant' }); };
 /** A few words tied inside. They stay on this device. */
 function Wish({ ev }: { ev: EveningService }) {
+  useEvening();
   const d = ev.draft!, [own, setOwn] = useState(false);
   return <div class="ln-wish">
     <div class="line"><h3>A wish, if you like</h3></div>
     <div class="line">
       <Menu class="chip" label={d.wish ? `Wish: ${d.wish}. Change` : 'Choose a wish'} trigger={<><span class="fit">{d.wish || 'Nothing written'}</span><Icon name="down" size={16} /></>}>
-        {(close) => <>{d.wish && <MenuRow name="Leave it blank" onClick={() => { ev.change({ wish: '' }); setOwn(false); close(); }} />}{WISHES.map((w) => <MenuRow key={w} name={w} on={d.wish === w} onClick={() => { ev.change({ wish: w }); setOwn(false); close(); }} />)}</>}
+        {(close) => <div ref={showAll}>{d.wish && <MenuRow name="Leave it blank" onClick={() => { ev.change({ wish: '' }); setOwn(false); close(); }} />}{WISHES.map((w) => <MenuRow key={w} name={w} on={d.wish === w} onClick={() => { ev.change({ wish: w }); setOwn(false); close(); }} />)}</div>}
       </Menu>
       <Btn class="chip" icon="brush" size={18} aria-pressed={own} onClick={() => setOwn(!own)}>Write one</Btn>
     </div>

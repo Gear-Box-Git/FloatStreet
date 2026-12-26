@@ -6,7 +6,7 @@ import { items } from '@/data/defs';
 import { createLanternNight } from '@/life/lantern';
 import { lanternShapes, type EveningService } from '@/life/lantern/contracts';
 import { fold } from '@/life/lantern/paperwork';
-import { coloursOf, HANDS, isMade, keepsakeOf, neighbourLantern, NEWS, placeOf, readGlow, stageFor } from '@/life/lantern/rules';
+import { coloursOf, HANDS, isMade, keepsakeOf, launchFor, neighbourLantern, NEWS, placeOf, readGlow, stageFor } from '@/life/lantern/rules';
 import { createNetSystem } from '@/net';
 import * as check from '@/net/check';
 import type { LanternService } from '@/net/contracts';
@@ -106,6 +106,14 @@ describe('Lantern Night: the harbour’s moment', () => {
   it('waits for a lantern in somebody’s hands, but not for ever', async () => {
     const { w, p } = await alone(); p.ev.go(); await w.run(100, 0.25); p.floatOne(); p.ev.make(); p.ev.finish(); await w.run(10, 0.1);
     expect(p.ev.phase).toBe('quay'); await w.run(12, 0.1); expect(p.ev.phase).toBe('goal');
+  });
+});
+
+describe('Lantern Night: two at the water’s edge', () => {
+  it('leaves room beside a neighbour who is setting theirs down', async () => {
+    const { w, p } = await alone(); p.ev.go(); await w.run(HANDS[1].at[0] - 6, 0.25); p.ev.make(); p.ev.finish();
+    const stage = stageFor(p.s), n = p.lantern.night()!, theirs = launchFor(stage, neighbourLantern(n, 1).lane).x; expect(p.ev.float()).toBe(true);
+    const x = p.ev.act!.path[p.ev.act!.path.length - 1].x; expect(Math.abs(x - theirs)).toBeGreaterThan(1); expect(Math.abs(x - stage.x)).toBeLessThan(stage.landing.w / 2);
   });
 });
 

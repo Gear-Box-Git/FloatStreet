@@ -16,8 +16,8 @@ import { Lines, starAt } from './stars';
 import { Workshop } from './workshop';
 
 /** Eight o'clock and a bit: the sky still violet, every window lit. */
-const DUSK_LIGHT = 20 * 60 + 13, LATER_LIGHT = 20 * 60 + 27;
-const WARM = new Color('#ffb870'), PLANK = new Color('#ff9a4c'), STAR = new Color();
+const DUSK_LIGHT = 20 * 60 + 13, LATER_LIGHT = 20 * 60 + 53;
+const WARM = new Color('#ffb870'), PLANK = new Color('#ff8428'), STAR = new Color();
 const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 interface Ring { x: number; z: number; t: number; c: Color; size: number }
 interface Out { id: Id; style: string; look: Look; at: Afloat; age: number }
@@ -99,6 +99,7 @@ export class Scene {
     const swell = m >= 0 ? ease((m - MOMENT.brighten) / 3) * (1 - ease((m - 15) / 5)) : 0, bright = 1 + 1.1 * swell + (lit ? 0.12 : 0);
     this.float(fleet, shine, swell, bright, calm);
     this.sky(shine, lines, m, lit, calm);
+    set.far(this.inside); if (!this.inside) this.early();
     if (this.inside) { this.handsAndFeet(fleet, shine, bright); set.unfinished(fleet); }
     this.pools(shine, m, lit); this.drawRings(shine, dt);
     fleet.end(); shine.end();
@@ -168,6 +169,11 @@ export class Scene {
       p.lookAt(this.gaze(v, a.id));
     }
   }
+  /** Seen from the ordinary view they are small, so they are drawn cheaply and leave no reflection. */
+  private early(): void {
+    const cast = this.game.services.find('characters'), st = this.ev.stage;
+    for (const a of this.game.actors.values()) { if (a.house !== null || Math.abs(a.x - st.x) > 18 || a.z > st.landing.tip + 1 || a.z < st.back - 1) continue; const p = cast?.view(a.id) as Person | undefined; if (p) { this.skip.push(p.root); if (this.world.rig.shot.distance > 16) p.setDetail(1); } }
+  }
   private gaze(v: Vector3, id: Id): Vector3 | null {
     const st = this.ev.stage, g = this.people.gaze;
     if (g === 'sky') return v.set(st.x, 17, st.back - 40);
@@ -187,8 +193,9 @@ export class Scene {
   /** Lamps go down for the hush, and come most of the way back afterwards. */
   private dim(m: number, lit: boolean): number { return m >= 0 ? 1 - 0.93 * ease(m / 2.2) + 0.63 * ease((m - MOMENT.lamps) / 4) : lit ? 0.7 : 1; }
   private lights(m: number, lit: boolean): void {
-    const { lamps } = this.staging, st = this.ev.stage, d = this.dim(m, lit), a = this.ev.act; this.staging.dim = d; this.staging.power = 15;
-    lamps[0].set(st.x - 5.6, st.floor + 3.0, st.front + 1.1); lamps[1].set(st.x + 4.6, st.floor + 3.0, st.front + 1.1); lamps[2].set(st.x - 0.4, st.floor + 3.4, st.front - 3.6);
+    const { lamps } = this.staging, st = this.ev.stage, d = this.dim(m, lit), a = this.ev.act; this.staging.dim = d; this.staging.power = 9;
+    // A little in front of everybody, so faces are lit as well as hair.
+    lamps[0].set(st.x - 5.2, st.floor + 2.7, st.front + 2.6); lamps[1].set(st.x + 4.6, st.floor + 2.7, st.front + 2.6); lamps[2].set(st.x - 0.4, st.floor + 3.4, st.front - 3.6);
     if (a) { const q = a.path[a.path.length - 1], k = ease(a.t / a.edge); lamps[2].lerp(new Vector3(q.x + 1.4, 2.1, q.z + 1.6), k); }
   }
   private sounds(m: number): void {
@@ -200,14 +207,14 @@ export class Scene {
     const { rig } = this.world, st = this.ev.stage, el = this.world.renderer.domElement, aspect = el.clientWidth / Math.max(1, el.clientHeight), tall = aspect < 0.85, short = aspect > 1.9, a = this.ev.act, c = this.cam;
     const span = tall ? 4.6 : short ? 11 : 6.5; this.pan.x = clamp(this.pan.x, -span, span); this.pan.y = clamp(this.pan.y, -0.06, 0.2);
     // The picture: everyone in a row, houses behind, water and landing in front.
-    let x = st.x + this.pan.x, y = tall ? 1.7 : 2.35, z = st.front - 4.6, yaw = this.pan.x * 0.012, pitch = (tall ? 0.2 : 0.168) + this.pan.y, distance = tall ? 30 : short ? 20.5 : 22.3, speed = 1.7;
+    let x = st.x + this.pan.x - (tall ? 1.1 : 0), y = tall ? 0.9 : 1.95, z = st.front - 4.6, yaw = this.pan.x * 0.012, pitch = (tall ? 0.2 : 0.168) + this.pan.y, distance = tall ? 33 : short ? 20.5 : 23.4, speed = 1.7;
     // Afterwards it opens out, so the sky they made is in the picture too.
     const wide = (k: number, d: number, h: number, p: number) => { y += (h - y) * k; pitch += (p + this.pan.y - pitch) * k; distance += (d - distance) * k; };
-    if (lit) wide(1, tall ? 42 : 33, 4.8, tall ? 0.09 : 0.062);
-    if (m >= 0) { wide(ease((m - 3.5) / 5), tall ? 46 : 37, 5.0, tall ? 0.09 : 0.07); wide(ease((m - MOMENT.lamps) / 6), tall ? 42 : 33, 4.8, tall ? 0.09 : 0.062); speed = 1.1; }
+    if (lit) wide(1, tall ? 43 : 33, tall ? 6.2 : 4.8, tall ? 0.09 : 0.062);
+    if (m >= 0) { wide(ease((m - 3.5) / 5), tall ? 46 : 37, tall ? 6.2 : 5.0, tall ? 0.09 : 0.07); wide(ease((m - MOMENT.lamps) / 6), tall ? 43 : 33, tall ? 6.2 : 4.8, tall ? 0.09 : 0.062); speed = 1.1; }
     if (a) {
       const q = a.path[a.path.length - 1], l = this.out.find((o) => o.id === a.lantern), k = ease(a.t / (a.edge * 0.9)), f = ease((a.t - a.touch - 0.4) / 2.5), e = ease((a.t - a.end + 1.4) / 1.4), lx = l?.at.x ?? q.x, lz = l?.at.z ?? st.landing.tip + 0.4;
-      const cx = q.x + (lx - q.x) * f * 0.7, cz = q.z + 0.3 + (lz - q.z) * f * 0.6; k > 0 && (x += (cx - x) * k, y += (0.95 - 0.35 * f - y) * k, z += (cz - z) * k, yaw += (0.42 - 0.25 * f) * k, pitch += (0.15 + 0.1 * f - pitch) * k, distance += ((tall ? 9.5 : 6.6) + 2.6 * f - distance) * k); speed = 2.6 - 1.2 * e;
+      const cx = q.x + (lx - q.x) * (0.4 + 0.35 * f), cz = q.z + 0.6 + (lz - q.z) * f * 0.5; k > 0 && (x += (cx - x) * k, y += (0.8 + 0.1 * f - y) * k, z += (cz - z) * k, yaw += (0.42 - 0.25 * f) * k, pitch += (0.15 + 0.1 * f - pitch) * k, distance += ((tall ? 9.8 : 7.2) + 3.2 * f - distance) * k); speed = 2.6 - 1.2 * e;
     }
     if (!calm) { x += Math.sin(this.time * 0.13) * 0.3; yaw += Math.sin(this.time * 0.11 + 1) * 0.012; y += Math.sin(this.time * 0.17) * 0.05; }
     const k = this.fresh || calm ? 1 : 1 - Math.exp(-dt * speed); this.fresh = false;

@@ -79,7 +79,7 @@ add('fish', 'Herring', 'Late, as usual', 0.42, look('coral', 'cream', 'soot'), (
   for (let k = 0; k < body.length - 1; k++) for (let i = 0; i < N; i++) (k < 2 ? head : skin).push(...quad(at(k + 1, i), at(k + 1, i + 1), at(k, i + 1), at(k, i)));
   p.add('paper', tris(skin)); p.add('trim', tris(head));
   const fan = (pts: V3[]) => { p.add('trim', tris([...pts, ...flip(pts, 2)])); };
-  const z = 0.004; fan([...quad([-0.19, y + 0.02, z], [-0.33, y + 0.125, z], [-0.285, y, z], [-0.19, y - 0.02, z]), ...quad([-0.19, y + 0.02, z], [-0.285, y, z], [-0.33, y - 0.125, z], [-0.19, y - 0.02, z])]);
+  const z = 0.0006; fan([...quad([-0.19, y + 0.02, z], [-0.33, y + 0.125, z], [-0.285, y, z], [-0.19, y - 0.02, z]), ...quad([-0.19, y + 0.02, z], [-0.285, y, z], [-0.33, y - 0.125, z], [-0.19, y - 0.02, z])]);
   fan([...quad([0.07, y + 0.12, z], [0.0, y + 0.2, z], [-0.1, y + 0.165, z], [-0.09, y + 0.095, z])]); fan([[0.02, y - 0.12, z], [-0.08, y - 0.105, z], [-0.05, y - 0.165, z]]);
   for (const s of [-1, 1]) { p.add('frame', place(loft([[0.02, 0], [0.014, 0.012]], 10, { smooth: true, close: true }), [0.165, y + 0.026, s * 0.056], [(s * Math.PI) / 2, 0, 0])); p.add('frame', stick([s * 0.07, 0.015, 0], [s * 0.05, y - 0.1, 0], 0.013)); }
   for (const k of [2, 4]) ring(N, (_a, i) => p.add('frame', stick(at(k, i), at(k, i + 1), 0.007)));

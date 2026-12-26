@@ -69,6 +69,6 @@ describe('decor', () => {
     expect(PALETTE.length).toBe(40);
     for (const d of defs) for (const c of d.look.c) expect(hexOf(c), `${d.id} ${c}`).not.toBe('#ff00ff');
     for (const id of ['stripe', 'stripe-pin', 'dots', 'floral', 'check']) expect(prints.has(id), id).toBe(true);
-    expect(prints.all().length).toBe(24);
+    expect(prints.all().filter((p) => !p.locked).length).toBe(24);
   });
 });

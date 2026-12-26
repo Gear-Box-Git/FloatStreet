@@ -8,7 +8,7 @@ import { surprise as shuffle } from '@/ui/lib/customise';
 import { isLocked } from '@/ui/lib/words';
 import { STREET } from './commands';
 import { lanternShapes, type Act, type Draft, type EveningService, type Gift, type Invite, type Label, type Phase, type S } from './contracts';
-import { DUSK, freshLook, isOurEvening, LATE, launchFor, neighbourLantern, readGlow, readWishes, SATURDAY, stageFor, type Stage } from './rules';
+import { DUSK, freshLook, HANDS, isOurEvening, LATE, launchFor, neighbourLantern, readGlow, readWishes, SATURDAY, stageFor, type Stage } from './rules';
 
 /** How long the harbour's moment lasts, and when each part of it begins. */
 export const MOMENT = { hush: 0, brighten: 2.6, rise: 5.2, bell: 13, lamps: 17, end: 23 };
@@ -178,12 +178,23 @@ export class Evening implements EveningService {
     const id = this.inHand()[0], n = this.net?.night(), l = n?.lanterns[id];
     if (!id || !l || this.phase !== 'quay' || this.act) return false;
     const maker = this.hands.get(id) ?? this.family()[0], a = this.game.actors.get(maker), st = this.stage, to = launchFor(st, l.lane);
+    to.x = this.roomFor(to.x, maker);
     const from = a && this.onQuay(a) ? { x: a.x, z: a.z } : { x: st.x - 2, z: st.front - 1.6 };
     const path = [from, ...(from.z < st.front - 0.4 ? [{ x: to.x * 0.8 + st.x * 0.2, z: st.front - 0.5 }] : []), { x: to.x, z: st.landing.tip - 0.34 }];
     const edge = clamp(lengthOf(path) / PACE, 1.2, 9);
     this.act = { maker, lantern: id, t: 0, path, edge, touch: edge + KNEEL, end: edge + KNEEL + FOLLOW };
     this.go_('floating');
     return true;
+  }
+  /** A neighbour may be down there with theirs. Kneel beside them, not in them. */
+  private roomFor(x: number, maker: Id): number {
+    const n = this.net!.night()!, st = this.stage, t = this.net!.elapsed(), side = st.landing.w / 2 - 0.5;
+    for (const [k, h] of HANDS.entries()) for (const [j, at] of h.at.entries()) {
+      if (h.who === maker || at < t - 7 || at > t + 14) continue;
+      const other = launchFor(st, neighbourLantern(n, j * HANDS.length + k).lane).x;
+      if (Math.abs(other - x) < 1.15) x = other + (other > st.x ? -1.25 : 1.25);
+    }
+    return clamp(x, st.x - side, st.x + side);
   }
   skip(): void {
     const a = this.act;

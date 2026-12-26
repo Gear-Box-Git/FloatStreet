@@ -46,7 +46,7 @@ export function clutter(k: Kit, x: number, y: number, z: number): void {
 }
 /** The other side of the harbour: people who can see all this from their own windows. */
 function across(k: Kit, st: Stage): void {
-  const r = rng(17), LIT = '#ffd9a0', walls = ['#5d6b86', '#8a8296', '#4c5a72', '#7d6b78', '#6b7686', '#93868c'];
+  const r = rng(17), LIT = '#ffd9a0', walls = ['#33425f', '#4d5273', '#2b3a58', '#46466a', '#3a4b69', '#565877'];
   [-31, -19.5, -9.3, -1.0, 9.6, 19.8, 31].forEach((dx, i) => {
     const x = st.x + dx + (r() - 0.5) * 2, z = st.back - 28 - r() * 7, w = 6.4 + r() * 1.6, d = 5.5, h = i % 3 === 1 ? 3.4 : 5.5, wall = walls[i % walls.length], front = z + d / 2;
     k.box([w + 3, 0.7, d + 3], [x, 0.3, z + 0.6], { surface: 'paint', colour: '#1c2436', round: 0 }); k.box([w + 3.1, 0.1, d + 3.1], [x, 0.68, z + 0.6], { surface: 'paint', colour: '#8a6248', round: 0 });
@@ -69,6 +69,8 @@ export class Set_ {
     this.group.add(build(art, (k) => landing(k, st)), build(art, (k) => { table(k, st.x + TABLE.x, st.floor, st.front + TABLE.z); clutter(k, st.x + TABLE.x, st.floor + TABLE.h, st.front + TABLE.z); }), build(art, (k) => across(k, st)));
     this.group.children[0].userData.pick = { kind: 'jetty', id: 'quay' };
   }
+  /** The far side is only dressed for the evening's own camera. */
+  far(on: boolean): void { this.group.children[2].visible = on; }
   unfinished(fleet: Fleet): void { for (const w of WAITING) { const def = lanternShapes.find(w.style); if (def) fleet.put(w.style, (looks[w.style] ??= cloneLook(def.look)), { x: this.st.x + TABLE.x + w.dx, y: this.st.floor + TABLE.h + 0.008, z: this.st.front + TABLE.z + w.dz, turn: w.turn, scale: 0.72, lit: 0 }); } }
   dispose(): void { this.group.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose()); this.group.removeFromParent(); }
 }

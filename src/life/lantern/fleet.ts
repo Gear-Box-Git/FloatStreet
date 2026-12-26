@@ -68,7 +68,7 @@ void main() {
     colour = vFrame * (uAir * up + vLight.rgb * vLight.a * (0.1 + 0.16 * max(-N.y, 0.0))) + vLight.rgb * vLight.a * 0.008 * (0.4 + face);
   } else {
     vec3 sheet = vPaper; float glow = 1.0;
-    if (vRole.x > 0.5) { sheet = mix(vInk, vPaper, 0.1); glow = 0.92; }
+    if (vRole.x > 0.5) { sheet = vInk; glow = 0.92; }
     else if (vLayer > -0.5) { vec2 m = texture(uPrints, vec3(vCloth, vLayer)).rg; sheet = mix(mix(vPaper, vPaper * 1.5 + 0.12, m.g), vInk, m.r); }
     // Brightest where the flame stands behind the paper, fading towards the top and the edges.
     float h = vRole.y - 0.36, heat = (0.42 + 0.58 * exp(-h * h * 5.0)) * (0.62 + 0.38 * face * face), lum = dot(sheet, vec3(0.3, 0.6, 0.1));
