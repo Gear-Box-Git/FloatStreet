@@ -27,6 +27,9 @@ const quietly = async (p) => {
   p.shot = async (label) => { await p.page.evaluate(() => { const w = window.game.services.get('world'), none = w.draw; delete w.draw; w.renderOnce(); w.draw = none; }); await shot(label); };
 };
 
+/** Anything on the card that sticks out of its side. */
+const wide = (p) => p.page.evaluate(() => { const card = document.querySelector('.modal.friends .modal-body'), edge = card.getBoundingClientRect().right + 1; return [...card.querySelectorAll('button, b, small, p, input')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.textContent || e.tagName); });
+
 export default async (t) => {
   t.page.setDefaultTimeout(30_000);
   const other = await t.page.context().browser().newContext({ viewport: t.page.viewportSize(), hasTouch: true, isMobile: true }), page = await other.newPage();
@@ -68,11 +71,27 @@ export default async (t) => {
 
   // The same again without codes.
   await bo.tap('Close'); await sameWifi(t, bo);
+  // The guest is there first, and has to see the host appear.
+  await open(bo); await bo.tap('Join a friend Your house goes to their jetty'); await bo.see('Looking for jetties');
   await t.tap('Invite a friend They tie up beside you'); await t.see('Friends on this Wi-Fi can see you'); await t.shot('11-beacon');
-  await open(bo); await bo.tap('Join a friend Your house goes to their jetty'); await bo.see('Tap to knock'); await bo.shot('12-nearby'); await bo.tap('Ann Tap to knock');
+  await bo.see('Tap to knock'); await bo.shot('12-nearby'); await bo.tap('Ann Tap to knock');
   await t.see('would like to moor beside you'); await bo.see('wave you in'); await t.shot('13-knock'); await t.tap('Let them in');
   for (const p of [t, bo]) await p.until(() => window.game.services.get('friends').friends().length === 2);
   await bo.see('My door is open'); await bo.tap('Cast off'); await bo.tap('Really cast off'); await t.until(() => window.game.services.get('friends').friends().length === 1);
+
+  // Again with the longest name there is and the largest text, knocking while the host has the settings open.
+  for (const p of [t, bo]) await p.page.evaluate(() => { const s = window.game.store; s.dispatch('settings.set', { patch: { bigText: true } }); });
+  await bo.page.evaluate(() => window.game.store.dispatch('player.name', { name: 'Wwwwwwwwwwwwwwwwww' }));
+  await t.tap('Close'); await t.tap('Settings');
+  await bo.tap('Join a friend Your house goes to their jetty'); await bo.tap('Ann Tap to knock');
+  await t.see('would like to moor beside you'); await t.shot('14-knock-in-settings'); await t.tap('Let them in'); await bo.see('My door is open');
+  await t.tap('Close'); await t.tap('[aria-label$="Friends"]'); await t.see('My door is open'); await t.wait(300); await t.shot('15-long-name');
+  t.same(await wide(t), [], 'things wider than the card for the host'); t.same(await wide(bo), [], 'things wider than the card for the guest');
+  await t.tap('Untie'); await t.tap('Really untie'); await bo.see('Join a friend');
+
+  // This time the answer is no, and knocking again straight away does not bother the host.
+  await bo.tap('Join a friend Your house goes to their jetty'); await bo.tap('Ann Tap to knock'); await t.tap('Not now'); await bo.see('not taking visitors');
+  await bo.tap('Ann Tap to knock'); await bo.see('cannot take visitors just now'); await bo.shot('16-no');
   await other.close();
   t.same(errors, [], 'errors on the other device');
 };

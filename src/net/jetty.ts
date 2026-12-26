@@ -11,10 +11,10 @@ const PING = 2_000;
 export interface Msg { t: string; from?: Id; to?: Id; [k: string]: unknown }
 export interface Member { id: Id; name: string; seat: number; away: boolean }
 interface Berth extends Member { wire: Wire | null; pass: string; gone: number }
-interface Pending { wire: Wire; hello: { uid: Id; name: string; pass: string } | null; invited: boolean; since: number; asked: boolean }
+interface Pending { wire: Wire; hello: { uid: Id; name: string; pass: string } | null; invited: boolean; since: number; asked: boolean; seated(): void; turnedAway(e: Error): void }
 
 /** Only these may pass from one guest to another. Everything about who is moored comes from the host. */
-const PASSES = new Set(['doc', 'ops', 'need', 'pose', 'flag', 'say', 'door', 'home', 'help.ask', 'help.may', 'help.do', 'help.undo', 'help.redo', 'help.ack', 'recipe']);
+const PASSES = new Set(['doc', 'ops', 'need', 'pose', 'flag', 'say', 'door', 'home', 'help.ask', 'help.no', 'help.may', 'help.do', 'help.undo', 'help.redo', 'help.ack', 'recipe']);
 
 export interface JettyEvents {
   state(state: JettyState, why?: string): void;
@@ -65,14 +65,21 @@ export class Jetty {
   /** Berths nobody has, counting those kept for a friend who dropped out. */
   get free(): number { return JETTY_SIZE - this.members.size; }
 
-  /** A new line to the host. `invited` guests walk straight in; others knock. */
-  receive(link: Link, invited: boolean): void {
+  /** Could anybody still tie up? A full jetty can, while one of its own is trying to get back. */
+  get open(): boolean { return this.free > 0 || [...this.berths.values()].some((b) => b.away); }
+
+  /** A new line to the host. `invited` guests walk straight in; others knock. `seated` settles when we know if they stay. */
+  receive(link: Link, invited: boolean): { key: string; seated: Promise<void> } {
     const key = this.o.random();
-    const p: Pending = { wire: null as never, hello: null, invited, since: this.o.now(), asked: false };
-    p.wire = new Wire(link, this.o.now, (m) => { if (this.pending.get(key) === p) this.hello(key, p, m); }, () => { if (this.pending.delete(key) && p.asked) this.o.on.changed(); });
+    let seated = () => {}, turnedAway: (e: Error) => void = () => {};
+    const settled = new Promise<void>((ok, no) => { seated = ok; turnedAway = no; });
+    settled.catch(() => {});
+    const p: Pending = { wire: null as never, hello: null, invited, since: this.o.now(), asked: false, seated, turnedAway };
+    p.wire = new Wire(link, this.o.now, (m) => { if (this.pending.get(key) === p) this.hello(key, p, m); }, () => { p.turnedAway(new Error('Your friend’s game closed the line. Ask them to try again.')); if (this.pending.delete(key) && p.asked) this.o.on.changed(); });
     this.pending.set(key, p);
+    return { key, seated: settled };
   }
-  private refuse(p: Pending, why: string): void { p.wire.send({ t: 'no', why }); p.wire.link.close(); }
+  private refuse(p: Pending, why: string): void { p.turnedAway(new Error(why)); p.wire.send({ t: 'no', why }); p.wire.link.close(); }
   private hello(key: string, p: Pending, raw: unknown): void {
     const m = raw as Msg;
     if (m?.t !== 'hello' || p.hello) return;
@@ -87,6 +94,7 @@ export class Jetty {
     p.wire.send({ t: 'wait' });
     this.o.on.knock(key, m.name);
   }
+  isPending(key: string): boolean { return this.pending.has(key); }
   knocks(): { id: string; name: string }[] { return [...this.pending].filter(([, p]) => p.asked).map(([id, p]) => ({ id, name: p.hello!.name })); }
   answer(key: string, yes: boolean): void {
     const p = this.pending.get(key);
@@ -110,6 +118,7 @@ export class Jetty {
     this.berths.set(id, b); this.members.set(id, b);
     this.listen(b, p.wire);
     this.welcome(b);
+    p.seated();
     this.tell({ t: 'joined', who: plain(b) }, id);
     this.o.on.arrived(b); this.o.on.changed();
   }
@@ -119,6 +128,7 @@ export class Jetty {
     old?.link.close();
     this.listen(b, p.wire);
     this.welcome(b);
+    p.seated();
     this.tell({ t: 'back', who: plain(b) }, b.id);
     this.o.on.returned(b); this.o.on.changed();
   }

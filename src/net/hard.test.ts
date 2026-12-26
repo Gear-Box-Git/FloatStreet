@@ -25,6 +25,17 @@ const paper = { style: 'box', look: red };
 const item = (p: Player, id: string) => p.s.houses.home.items[id];
 
 describe('lifecycle', () => {
+  it('nobody is left guessing about a no, being sent home or being untied', async () => {
+    const w = new World(), [ann, bo] = await w.party('Ann', 'Bo');
+    bo.friends.askToHelp(ann.id); await w.run(0.3); ann.friends.declineHelp(bo.id); await w.run(0.3);
+    expect(bo.toasts.at(-1)).toBe('Ann would rather do it alone for now.');
+    const who = Object.values(bo.s.residents).find((r) => r.home === bo.s.player.house)!, at = bo.game.actors.get(who.id)!;
+    Object.assign(at, { house: ann.full('home'), x: 1, y: 0, z: 1 }); await w.run(0.5);
+    ann.friends.sendHome(bo.full(who.id)); await w.run(0.3);
+    expect(bo.toasts.at(-1)).toBe(`Ann has sent ${who.name} home for now.`); expect(at.house).toBe('home');
+    const { id } = bo; ann.friends.untie(id); await w.run(0.3);
+    expect(ann.events.at(-1)).toEqual({ type: 'friends.left', e: { friend: id, name: 'Bo', untied: true } });
+  });
   it('a guest let in after 70 s of knocking stays moored', async () => {
     const w = new World(), [ann] = await w.party('Ann'), bo = await w.player('Bo');
     const [a, b] = w.line(); bo.line = a; ann.friends.receive(b, false);
@@ -38,9 +49,9 @@ describe('lifecycle', () => {
   it('pressing accept twice does not cut the guest off', async () => {
     const w = new World(), [ann] = await w.party('Ann'), bo = await w.player('Bo');
     const [a, b] = w.line(); bo.line = a;
-    fake.link = b; const inv = await ann.friends.invite(); await Promise.all([inv.accept('y'), inv.accept('y')]);
-    void bo.friends.dial(a).catch(() => {});
-    await w.run(20, 0.1);
+    fake.link = b; const inv = await ann.friends.invite(), both = Promise.all([inv.accept('y'), inv.accept('y')]);
+    await w.run(0.5); void bo.friends.dial(a).catch(() => {});
+    await w.run(20, 0.1); await both;
     expect(bo.friends.state).toBe('moored');
   });
   it('cancel works while the host is making up their mind', async () => {

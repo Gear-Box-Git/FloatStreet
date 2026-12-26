@@ -33,10 +33,12 @@ export interface NearbyService {
   readonly supported: boolean;
   /** The player told Android no, so nothing on this Wi-Fi can be reached. */
   readonly blocked: boolean;
+  /** Ask Android again. Only when the player says so: it stops showing the question after a second no. */
+  ask(): Promise<boolean>;
   look(on: boolean): void;
   list(): Near[];
-  /** Knock at one of them. Settles once the host has let us in. */
-  moor(id: string): Promise<void>;
+  /** Knock at one of them. `moored` settles once the host has let us in, or not. */
+  moor(id: string): { moored: Promise<void>; cancel(): void };
   /** Host: let devices on this Wi-Fi see our jetty and knock. Off again when the jetty closes. */
   welcome(on: boolean): void;
   readonly welcoming: boolean;
@@ -79,6 +81,8 @@ export interface FriendsService {
 
   /** Ask to help with their build. They get a `friends.ask` event. */
   askToHelp(friend: Id): void;
+  /** Say no to a friend who asked, kindly. */
+  declineHelp(friend: Id): void;
   /** Let a friend change our house, or stop. Lasts until one of us unties. */
   allowHelp(friend: Id, yes: boolean): void;
   /** Take back the last thing a friend did to our house. */
@@ -134,7 +138,7 @@ declare module '@/core/events' {
     'friends.knock': { friend: Id; name: string };
     'friends.ask': { friend: Id; name: string };
     'friends.arrived': { friend: Id; name: string; house: Id };
-    'friends.left': { friend: Id; name: string };
+    'friends.left': { friend: Id; name: string; /** We untied them ourselves. */ untied: boolean };
     'friends.recipe': { offer: Id; from: string; name: string };
     'lantern.opened': { night: Id };
     'lantern.floated': { lantern: Id; by: Id; mine: boolean };

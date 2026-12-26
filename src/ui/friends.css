@@ -9,8 +9,9 @@
 .upright .hud-friends .faces, .short .hud-friends .faces { display: none; } .short .hud-friends { top: calc(68px + var(--st)); }
 
 .callers { display: grid; gap: 8px; } .caller { padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; } .caller p { flex: 1 1 200px; font-weight: 600; } .modal .caller { background: #fbeecb; box-shadow: none; }
-.callers.floating { position: absolute; z-index: 9; left: 50%; translate: -50% 0; top: calc(92px + var(--st)); width: min(560px, calc(100% - 2 * var(--edge))); } .callers.floating .caller { background: #fffffffa; animation: pop .2s ease-out; }
-.upright .callers.floating { top: calc(74px + var(--st)); } .short .callers.floating { top: calc(66px + var(--st)); }
+.callers.floating { position: absolute; z-index: 31; left: 50%; translate: -50% 0; top: calc(92px + var(--st)); width: min(560px, calc(100% - 2 * var(--edge))); } .callers.floating .caller { background: #fffffffa; animation: pop .2s ease-out; }
+/* Low down on a phone held upright, clear of the portraits and the button that opens the card. */
+.upright .callers.floating { top: auto; bottom: calc(106px + var(--sb)); } .short .callers.floating { top: calc(66px + var(--st)); }
 
 .ui .modal.friends { width: min(640px, calc(100vw - 32px)); } .upright .modal.friends .modal-in, .short .modal.friends .modal-in { padding: 16px 16px 18px; }
 .friends .foot { display: grid; gap: 10px; } .friends .line.foot { display: flex; } .friends .lead { font-size: 1.1em; }
@@ -27,3 +28,13 @@
 .friends .segments { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; min-height: 44px; } .upright .friends .segments { justify-self: stretch; }
 .ui .moored li { display: grid; gap: 10px; align-items: stretch; padding: 14px 16px 8px; border-radius: 15px; background: var(--wash); } .moored .chip { background: #fff; } .moored .chip.coral { background: var(--coral); } .moored .mini { width: 92px; flex: none; } .moored .name { font: 500 calc(21px * var(--f))/1.15 'Outfit Variable', sans-serif; }
 .ui .offer { padding: 9px 12px 9px 14px; border-radius: 13px; background: var(--wash); min-height: 60px; } .offer .chip { background: #fff; } .offer .chip.coral { background: var(--coral); } .offer .trio { margin-right: 12px; } .upright .offer { flex-wrap: wrap; }
+/* Long names wrap or shorten. They never push a button off the card. */
+.friends .modal-body, .friends .modal-body > *, .friends ul, .moored li, .friends .foot:not(.line), .step { min-width: 0; } .friends .modal-body, .friends ul, .ui .moored li, .friends .foot:not(.line), .step, .field, .code { grid-template-columns: minmax(0, 1fr); }
+.friends b, .friends small, .friends p, .caller p, .toast span { overflow-wrap: anywhere; } .friends .chip { max-width: 100%; } .friends .switch .grow { min-width: 0; }
+/* What just happened, said on the card itself. The usual place is behind it. */
+.card-news:not(:has(.toast)), .ui:has(.modal.friends) > .toasts { display: none; } .card-news .toasts { position: static; translate: none; width: auto; max-width: none; justify-items: stretch; } .card-news .toast { box-shadow: none; }
+.pill.lost { background: var(--coral); color: #fff; }
+/* A question at the top must not be covered by news. */
+.ui.tablet:has(.callers.floating) > .toasts, .ui.short:has(.callers.floating) > .toasts { top: auto; bottom: calc(130px + var(--sb)); }
+/* A question that arrives while another card is open goes to the top of it. */
+.modal-body > .callers { order: -1; }

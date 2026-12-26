@@ -1,6 +1,7 @@
 package com.gearboxgit.floatstreet;
 
 import android.content.Context;
+import android.net.Network;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.os.Build;
@@ -22,6 +23,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.net.SocketFactory;
 
 /**
  * Finds other people playing on the same Wi-Fi, and passes one code each way. The web side is src/net/radio.ts.
@@ -35,10 +38,12 @@ public class NearbyPlugin extends Plugin {
     /** Service names may be 63 bytes. Leave room for the number Android adds when two are the same. */
     private static final int NAME_BYTES = 56;
 
+    private static final int LOOKUP_MS = 8_000;
+
     private final Map<String, NsdServiceInfo> found = new ConcurrentHashMap<>();
     private Doorstep door;
-    private NsdManager.RegistrationListener sign;
-    private NsdManager.DiscoveryListener search;
+    private volatile NsdManager.RegistrationListener sign;
+    private volatile NsdManager.DiscoveryListener search;
     /** The name others see, once Android has settled it. */
     private volatile String ours;
     /** What to bring back when the app returns from the background. */
@@ -51,9 +56,11 @@ public class NearbyPlugin extends Plugin {
 
     // ---------- Permission. Before Android 17 there is nothing to ask. ----------
 
+    /** With `ask` false this only looks at how things stand, and puts no question to the player. */
     @PluginMethod
     public void allow(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 37 || getPermissionState("local") == PermissionState.GRANTED) allowed(call, true);
+        boolean yes = Build.VERSION.SDK_INT < 37 || getPermissionState("local") == PermissionState.GRANTED;
+        if (yes || !Boolean.TRUE.equals(call.getBoolean("ask", false))) allowed(call, yes);
         else requestPermissionForAlias("local", call, "asked");
     }
 
@@ -74,8 +81,7 @@ public class NearbyPlugin extends Plugin {
     public synchronized void open(PluginCall call) {
         wantedName = call.getString("name", "A friend");
         try {
-            hang();
-            call.resolve();
+            hang(call);
         } catch (IOException | RuntimeException e) {
             takeDown();
             call.reject("Could not open the door.", e);
@@ -89,7 +95,8 @@ public class NearbyPlugin extends Plugin {
         call.resolve();
     }
 
-    private synchronized void hang() throws IOException {
+    /** `call` hears how it went. Without one, a failure is told to the game as news. */
+    private synchronized void hang(PluginCall call) throws IOException {
         takeDown();
         door = new Doorstep((id, code, from) -> {
             JSObject o = new JSObject();
@@ -105,13 +112,18 @@ public class NearbyPlugin extends Plugin {
         sign = new NsdManager.RegistrationListener() {
             @Override
             public void onServiceRegistered(NsdServiceInfo i) {
-                ours = i.getServiceName();
-                lose(ours);
+                if (sign == this) {
+                    ours = i.getServiceName();
+                    lose(ours);
+                }
+                // Closed again in the meantime is no failure.
+                if (call != null) call.resolve();
             }
 
             @Override
             public void onRegistrationFailed(NsdServiceInfo i, int error) {
-                ours = null;
+                if (sign == this) failed(call, "open");
+                else if (call != null) call.resolve();
             }
 
             @Override
@@ -144,8 +156,8 @@ public class NearbyPlugin extends Plugin {
         synchronized (this) {
             at = door;
         }
-        // Writing to the network is not allowed on every thread a call may come in on.
-        execute(() -> {
+        // Capacitor has one thread for every call the game makes, saves included. Never keep it waiting on a network.
+        Doorstep.start("answer", () -> {
             if (at != null) at.answer(id, reply);
             call.resolve();
         });
@@ -157,8 +169,7 @@ public class NearbyPlugin extends Plugin {
     public synchronized void look(PluginCall call) {
         wantedSearch = true;
         try {
-            startSearch();
-            call.resolve();
+            startSearch(call);
         } catch (RuntimeException e) {
             search = null;
             call.reject("Could not look around.", e);
@@ -172,7 +183,7 @@ public class NearbyPlugin extends Plugin {
         call.resolve();
     }
 
-    private synchronized void startSearch() {
+    private synchronized void startSearch(PluginCall call) {
         stopSearch();
         search = new NsdManager.DiscoveryListener() {
             @Override
@@ -189,16 +200,17 @@ public class NearbyPlugin extends Plugin {
             }
 
             @Override
-            public void onDiscoveryStarted(String type) {}
+            public void onDiscoveryStarted(String type) {
+                if (call != null) call.resolve();
+            }
 
             @Override
             public void onDiscoveryStopped(String type) {}
 
             @Override
             public void onStartDiscoveryFailed(String type, int error) {
-                synchronized (NearbyPlugin.this) {
-                    if (search == this) search = null;
-                }
+                if (search == this) failed(call, "look");
+                else if (call != null) call.resolve();
             }
 
             @Override
@@ -218,6 +230,23 @@ public class NearbyPlugin extends Plugin {
             }
         }
         for (String name : found.keySet()) lose(name);
+    }
+
+    private void failed(PluginCall call, String what) {
+        synchronized (this) {
+            if (what.equals("open")) takeDown();
+            else {
+                search = null;
+                for (String name : found.keySet()) lose(name);
+            }
+        }
+        if (call != null) {
+            call.reject("Android could not do that just now.");
+            return;
+        }
+        JSObject o = new JSObject();
+        o.put("what", what);
+        notifyListeners("failed", o);
     }
 
     private void lose(String name) {
@@ -240,34 +269,57 @@ public class NearbyPlugin extends Plugin {
             call.reject("That jetty has gone.");
             return;
         }
-        nsd().resolveService(
-            them,
-            new NsdManager.ResolveListener() {
-                @Override
-                public void onResolveFailed(NsdServiceInfo i, int error) {
-                    call.reject("That jetty could not be reached. Try again.");
-                }
+        AtomicBoolean settled = new AtomicBoolean();
+        NsdManager.ResolveListener lookup = new NsdManager.ResolveListener() {
+            @Override
+            public void onResolveFailed(NsdServiceInfo i, int error) {
+                if (settled.compareAndSet(false, true)) call.reject("That jetty could not be reached. Try again.");
+            }
 
-                @Override
-                public void onServiceResolved(NsdServiceInfo i) {
-                    InetAddress host = best(i);
-                    if (host == null) {
-                        call.reject("That jetty could not be reached. Try again.");
-                        return;
+            @Override
+            public void onServiceResolved(NsdServiceInfo i) {
+                if (!settled.compareAndSet(false, true)) return;
+                InetAddress host = best(i);
+                if (host == null) {
+                    call.reject("That jetty could not be reached. Try again.");
+                    return;
+                }
+                Doorstep.start("call", () -> {
+                    try {
+                        JSObject out = new JSObject();
+                        out.put("reply", Doorstep.ask(wayTo(i), host, i.getPort(), code, Doorstep.PATIENCE_MS));
+                        out.put("from", Doorstep.address(host));
+                        call.resolve(out);
+                    } catch (IOException | RuntimeException e) {
+                        call.reject("That jetty did not answer. Try again.");
                     }
-                    execute(() -> {
-                        try {
-                            JSObject out = new JSObject();
-                            out.put("reply", Doorstep.ask(host, i.getPort(), code));
-                            out.put("from", Doorstep.address(host));
-                            call.resolve(out);
-                        } catch (IOException | RuntimeException e) {
-                            call.reject("That jetty did not answer. Try again.");
-                        }
-                    });
+                });
+            }
+        };
+        nsd().resolveService(them, lookup);
+        // Android may never answer about a device that has just gone.
+        Doorstep.start("lookup", () -> {
+            try {
+                Thread.sleep(LOOKUP_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (!settled.compareAndSet(false, true)) return;
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    nsd().stopServiceResolution(lookup);
+                } catch (RuntimeException e) {
+                    // It ended by itself in the meantime.
                 }
             }
-        );
+            call.reject("That jetty did not answer. Try again.");
+        });
+    }
+
+    /** Wi-Fi without internet is not Android's first choice for new connections, so say which network we mean. */
+    private static SocketFactory wayTo(NsdServiceInfo i) {
+        Network n = Build.VERSION.SDK_INT >= 33 ? i.getNetwork() : null;
+        return n == null ? SocketFactory.getDefault() : n.getSocketFactory();
     }
 
     /** The older kind of address if there is one, since the other kind may only work with a name attached. */
@@ -328,10 +380,10 @@ public class NearbyPlugin extends Plugin {
     @Override
     protected synchronized void handleOnStart() {
         try {
-            if (wantedName != null && door == null) hang();
-            if (wantedSearch && search == null) startSearch();
+            if (wantedName != null && door == null) hang(null);
+            if (wantedSearch && search == null) startSearch(null);
         } catch (IOException | RuntimeException e) {
-            takeDown();
+            failed(null, "open");
         }
     }
 

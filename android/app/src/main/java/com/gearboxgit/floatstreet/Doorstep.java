@@ -9,9 +9,11 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.SocketFactory;
 
 /**
  * Where a visitor hands over one code and is handed one back. Each is a single line of plain text, and
@@ -34,8 +36,12 @@ final class Doorstep implements Closeable {
 
     private final ServerSocket door;
     private final Visitor visitor;
+    /** Those who have handed over a code, by the number of their call. */
     private final Map<String, Socket> waiting = new ConcurrentHashMap<>();
-    private final AtomicInteger inside = new AtomicInteger(), count = new AtomicInteger();
+    /** Everybody inside, oldest first, by address. One device cannot take up more than one place. */
+    private final Map<String, Socket> inside = new LinkedHashMap<>();
+    /** Shared by every doorstep, so a late reply never goes to a visitor at the next one. */
+    private static final AtomicInteger COUNT = new AtomicInteger();
     private final int patience;
 
     Doorstep(Visitor visitor) throws IOException {
@@ -68,17 +74,33 @@ final class Doorstep implements Closeable {
                 }
                 continue;
             }
-            if (inside.incrementAndGet() > AT_ONCE) {
-                inside.decrementAndGet();
-                shut(guest);
-            } else {
-                start("visitor", () -> visit(guest));
+            letIn(guest);
+            start("visitor", () -> visit(guest));
+        }
+    }
+
+    /** With no room left, whoever has stood there longest without a word makes way. */
+    private void letIn(Socket guest) {
+        String from = address(guest.getInetAddress());
+        synchronized (inside) {
+            Socket before = inside.remove(from);
+            if (before != null) shut(before);
+            if (inside.size() >= AT_ONCE) {
+                String longest = null;
+                for (Map.Entry<String, Socket> e : inside.entrySet()) {
+                    if (waiting.containsValue(e.getValue())) continue;
+                    longest = e.getKey();
+                    break;
+                }
+                if (longest == null) shut(guest);
+                else shut(inside.remove(longest));
             }
+            if (!guest.isClosed()) inside.put(from, guest);
         }
     }
 
     private void visit(Socket guest) {
-        String call = "c" + count.incrementAndGet();
+        String call = "c" + COUNT.incrementAndGet();
         try {
             long until = System.nanoTime() + patience * 1_000_000L;
             String code = readLine(guest, until);
@@ -93,7 +115,9 @@ final class Doorstep implements Closeable {
         } finally {
             waiting.remove(call);
             shut(guest);
-            inside.decrementAndGet();
+            synchronized (inside) {
+                inside.values().remove(guest);
+            }
         }
     }
 
@@ -112,18 +136,22 @@ final class Doorstep implements Closeable {
     @Override
     public void close() {
         shut(door);
-        for (Socket s : waiting.values()) shut(s);
+        synchronized (inside) {
+            for (Socket s : inside.values()) shut(s);
+            inside.clear();
+        }
         waiting.clear();
     }
 
     /** Hand a code to somebody else's doorstep, and wait for theirs. */
     static String ask(InetAddress host, int port, String code) throws IOException {
-        return ask(host, port, code, PATIENCE_MS);
+        return ask(SocketFactory.getDefault(), host, port, code, PATIENCE_MS);
     }
 
-    static String ask(InetAddress host, int port, String code, int patience) throws IOException {
+    /** `network` makes sure the call goes out over the Wi-Fi they were found on. */
+    static String ask(SocketFactory network, InetAddress host, int port, String code, int patience) throws IOException {
         long until = System.nanoTime() + patience * 1_000_000L;
-        try (Socket s = new Socket()) {
+        try (Socket s = network.createSocket()) {
             s.connect(new InetSocketAddress(host, port), Math.min(patience, 6_000));
             write(s, code);
             return readLine(s, until);
@@ -163,7 +191,7 @@ final class Doorstep implements Closeable {
         return extra < 0 ? text : text.substring(0, extra);
     }
 
-    private static void start(String name, Runnable work) {
+    static void start(String name, Runnable work) {
         Thread t = new Thread(work, name);
         t.setDaemon(true);
         t.start();

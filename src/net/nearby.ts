@@ -2,11 +2,17 @@ import type { Game } from '@/core/game';
 import { CodeError, pack, unpack } from './code';
 import type { Near, NearbyService } from './contracts';
 import type { Friends } from './friends';
+import type { Jetty } from './jetty';
+import type { Link } from './link';
 import type { Radio } from './radio';
 import { answerInvitation, makeInvitation } from './rtc';
 
-/** Devices we answer at once. Each costs a connection, and a jetty has three berths to give. */
+/** Callers waiting for us or for the host at any one time. Each costs a connection, and a jetty has three berths to give. */
 const AT_ONCE = 4;
+/** After a no, the same device is not heard again for this long. */
+const COOL_MS = 60_000;
+/** Both devices write a code, and the slowest take several seconds over it. */
+const CALL_MS = 30_000;
 export const REFUSED = 'Android has to let Float Street find nearby devices first. You can allow it in the app’s settings, under permissions.';
 
 const isIp = (s: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.includes(':');
@@ -27,69 +33,114 @@ export function atAddress(code: string, ip: string | null): string {
  */
 export class Nearby implements NearbyService {
   private found = new Map<string, Near>();
-  private looking = false; private wanted = false; private shown = false; private busy = 0;
+  private looking = false; private wanted = false; private shown = false;
+  /** Who is calling, by address, and the key of their knock once they have one. */
+  private callers = new Map<string, string | null>();
+  private cooling = new Map<string, number>();
   private off: (() => void)[] = [];
   blocked = false;
   constructor(private game: Game, private friends: Friends, readonly radio: Radio | null, private changed: () => void) {
     if (!radio) return;
+    // The page may have started again while the app went on showing a jetty that is no longer there.
+    this.quietly(radio.close()); this.quietly(radio.stopLooking());
     this.off.push(
-      radio.on('found', (n) => { this.found.set(n.id, { id: n.id, name: n.name.slice(0, 40) }); this.changed(); }),
+      radio.on('found', (n) => { if (!this.looking) return; this.found.set(n.id, { id: n.id, name: n.name.slice(0, 40) }); this.changed(); }),
       radio.on('gone', (n) => { if (this.found.delete(n.id)) this.changed(); }),
+      radio.on('failed', ({ what }) => { if (what === 'open') this.shown = this.wanted = false; else this.looking = false; this.changed(); }),
       radio.on('call', (c) => void this.called(c)),
     );
   }
   dispose(): void { this.look(false); this.welcome(false); this.off.forEach((f) => f()); }
+  private quietly(p: Promise<unknown>): void { p.catch(() => {}); }
   get supported(): boolean { return !!this.radio; }
   list(): Near[] { return [...this.found.values()].sort((a, b) => a.name.localeCompare(b.name)); }
 
-  /** Android asks the player once. Without a yes, nothing on the same Wi-Fi can be reached, codes included. */
-  async allowed(): Promise<boolean> {
+  /** Without a yes, nothing on the same Wi-Fi can be reached, codes included. */
+  async allowed(ask: boolean): Promise<boolean> {
     if (!this.radio) return true;
-    const ok = await this.radio.allow().catch(() => false);
+    const ok = await this.radio.allow(ask).catch(() => false);
     if (this.blocked === ok) { this.blocked = !ok; this.changed(); }
     return ok;
   }
+  async ask(): Promise<boolean> { const ok = await this.allowed(true); if (ok) this.resume(); return ok; }
+  /** The player may have been to Android's settings and changed their mind. */
+  woke(): void { if (this.blocked) void this.allowed(false).then((ok) => { if (ok) this.resume(); }); }
+  private resume(): void { void this.sync(); if (this.looking) this.search(false); }
+
   look(on: boolean): void {
     if (!this.radio || on === this.looking) return;
     this.looking = on; this.found.clear(); this.changed();
-    if (!on) return void this.radio.stopLooking().catch(() => {});
-    void this.allowed().then((ok) => (ok && this.looking ? this.radio!.look() : undefined)).catch((e) => { console.warn('Could not look for jetties nearby', e); this.looking = false; });
+    if (on) this.search(true); else this.quietly(this.radio.stopLooking());
+  }
+  private search(ask: boolean): void {
+    void this.allowed(ask).then((ok) => (ok && this.looking ? this.radio!.look() : undefined)).catch((e) => { console.warn('Could not look for jetties nearby', e); this.looking = false; this.changed(); });
   }
   /** May be said before the jetty is there, while the first invitation is still being written. */
   welcome(on: boolean): void { this.wanted = on; void this.sync(); }
-  get welcoming(): boolean { return this.wanted; }
+  get welcoming(): boolean { return this.wanted && !this.blocked; }
   /** Called whenever anything about the jetty changes: a full or closed one should not be on anybody's list. */
   async sync(): Promise<void> {
-    const j = this.friends.jetty;
-    const show = !!this.radio && this.wanted && !!j?.isHost && j.free > 0;
+    const j = this.friends.jetty, show = !!this.radio && this.wanted && !!j?.isHost && j.open;
     if (show === this.shown) return;
     this.shown = show;
     try {
       if (!show) return await this.radio!.close();
-      if (await this.allowed()) { if (this.shown) await this.radio!.open(this.game.store.state.player.name.trim().slice(0, 40) || 'A friend'); }
-      else { this.shown = this.wanted = false; this.changed(); }
+      if (!(await this.allowed(false))) this.shown = false;
+      else if (this.shown) await this.radio!.open(this.game.store.state.player.name.trim().slice(0, 40) || 'A friend');
     } catch (e) { console.warn('Could not show this jetty to devices nearby', e); this.shown = this.wanted = false; this.changed(); }
   }
+
+  /** The host said no to this knock. */
+  refused(key: string): void { for (const [from, k] of this.callers) if (k === key) this.cooling.set(from, Date.now() + COOL_MS); }
+  private mayCall(j: Jetty, from: string): boolean {
+    for (const [who, key] of this.callers) if (key !== null && !j.isPending(key)) this.callers.delete(who);
+    for (const [who, until] of this.cooling) if (until < Date.now()) this.cooling.delete(who);
+    return !this.callers.has(from) && !this.cooling.has(from) && this.callers.size < AT_ONCE;
+  }
   private async called(c: { call: string; code: string; from: string }): Promise<void> {
-    const j = this.friends.jetty;
-    if (!this.shown || !j?.isHost || j.free <= 0 || this.busy >= AT_ONCE) return void this.radio!.answer(c.call, '').catch(() => {});
-    this.busy++;
+    const j = this.friends.jetty, no = () => this.quietly(this.radio!.answer(c.call, ''));
+    if (!this.shown || !j?.isHost || !j.open || !this.mayCall(j, c.from)) return no();
+    this.callers.set(c.from, null);
+    let answered = false, cancel = () => {};
     try {
       const a = await answerInvitation(atAddress(c.code, c.from), false), here = await this.radio!.here().catch(() => null);
-      const tooLong = setTimeout(a.cancel, 30_000);
-      await this.radio!.answer(c.call, atAddress(a.reply, here));
-      const link = await a.link.finally(() => clearTimeout(tooLong));
-      if (this.friends.jetty === j) this.friends.receive(link, false); else link.close();
-    } catch (e) { console.warn('Someone nearby could not be reached', e); } finally { this.busy--; }
+      cancel = a.cancel;
+      await this.radio!.answer(c.call, atAddress(a.reply, here)); answered = true;
+      const tooLong = setTimeout(a.cancel, CALL_MS), link = await a.link.finally(() => clearTimeout(tooLong));
+      if (this.friends.jetty !== j) { link.close(); this.callers.delete(c.from); return; }
+      const knock = this.friends.receive(link, false);
+      if (knock) this.callers.set(c.from, knock.key); else this.callers.delete(c.from);
+    } catch (e) {
+      console.warn('Someone nearby could not be reached', e);
+      cancel(); if (!answered) no();
+      this.callers.delete(c.from);
+    }
   }
-  async moor(id: string): Promise<void> {
-    if (!this.radio || !this.found.has(id)) throw new Error('That jetty has gone.');
-    if (!(await this.allowed())) throw new Error(REFUSED);
-    const inv = await makeInvitation(false);
-    try {
-      const { reply, from } = await this.radio.call(id, atAddress(inv.code, await this.radio.here().catch(() => null)));
-      if (!reply) throw new CodeError('That jetty is full, or has just closed.');
-      return await this.friends.dial(await inv.accept(atAddress(reply, from)));
-    } catch (e) { inv.cancel(); throw e; }
+
+  moor(id: string): { moored: Promise<void>; cancel(): void } {
+    let over = false, stop: (e: Error) => void = () => {}, undo: (() => void)[] = [];
+    const stopped = new Promise<never>((_, no) => { stop = no; });
+    stopped.catch(() => {});
+    const cancel = () => { if (over) return; over = true; stop(new Error('Cancelled.')); for (const f of undo) f(); };
+    const go = async (): Promise<void> => {
+      if (!this.radio || !this.found.has(id)) throw new Error('That jetty has gone.');
+      if (!(await this.allowed(true))) throw new Error(REFUSED);
+      const inv = await makeInvitation(false);
+      undo.push(inv.cancel);
+      if (over) { inv.cancel(); return; }
+      const mine = atAddress(inv.code, await this.radio.here().catch(() => null));
+      // Some versions of Android never answer about a device that has just gone.
+      const late = setTimeout(() => stop(new Error('That jetty did not answer. Try again.')), CALL_MS);
+      const { reply, from } = await Promise.race([this.radio.call(id, mine), stopped]).finally(() => clearTimeout(late));
+      if (!reply) throw new CodeError('They cannot take visitors just now. Try again in a minute.');
+      const link: Link = await inv.accept(atAddress(reply, from));
+      if (over) return link.close();
+      const done = this.friends.dial(link), j = this.friends.jetty;
+      undo = [() => j?.abort()];
+      await done;
+    };
+    const moored = Promise.race([go().catch((e) => { undo.forEach((f) => f()); throw e; }), stopped]).finally(() => { over = true; });
+    moored.catch(() => {});
+    return { moored, cancel };
   }
 }

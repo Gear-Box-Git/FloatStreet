@@ -17,6 +17,10 @@ public class DoorstepTest {
     private final InetAddress here = InetAddress.getLoopbackAddress();
     private Doorstep door;
 
+    private String ask(String code, int patience) throws IOException {
+        return Doorstep.ask(javax.net.SocketFactory.getDefault(), here, door.port(), code, patience);
+    }
+
     @Test
     public void passesOneCodeEachWay() throws Exception {
         door = new Doorstep((call, code, from) -> new Thread(() -> door.answer(call, "reply to " + code + " from " + from)).start());
@@ -37,8 +41,8 @@ public class DoorstepTest {
     public void sendsNonsenseAwayWithoutBotheringTheGame() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         door = new Doorstep((call, code, from) -> calls.incrementAndGet(), 1500);
-        assertThrows(IOException.class, () -> Doorstep.ask(here, door.port(), "x".repeat(Doorstep.LONGEST + 50), 1500));
-        assertThrows(IOException.class, () -> Doorstep.ask(here, door.port(), "\u0001\u0002", 1500));
+        assertThrows(IOException.class, () -> ask("x".repeat(Doorstep.LONGEST + 50), 1500));
+        assertThrows(IOException.class, () -> ask("\u0001\u0002", 1500));
         assertEquals(0, calls.get());
         door.close();
     }
@@ -60,10 +64,31 @@ public class DoorstepTest {
     }
 
     @Test
+    public void aCrowdFromManyAddressesMakesWayForAFriend() throws Exception {
+        door = new Doorstep((call, code, from) -> door.answer(call, "ok"), 10_000);
+        List<Socket> crowd = new ArrayList<>();
+        for (int i = 0; i < Doorstep.AT_ONCE * 3; i++) crowd.add(new Socket(here, door.port(), InetAddress.getByName("127.0.1." + (i + 1)), 0));
+        assertEquals("ok", ask("FS-abc", 2000));
+        for (Socket s : crowd) s.close();
+        door.close();
+    }
+
+    @Test
+    public void aLateReplyNeverReachesSomebodyAtTheNextDoor() throws Exception {
+        List<String> calls = java.util.Collections.synchronizedList(new ArrayList<>());
+        for (int i = 0; i < 2; i++) {
+            door = new Doorstep((call, code, from) -> { calls.add(call); door.answer(call, "ok"); });
+            assertEquals("ok", ask("FS-abc", 2000));
+            door.close();
+        }
+        assertTrue(!calls.get(0).equals(calls.get(1)));
+    }
+
+    @Test
     public void givesUpOnASilentHost() throws Exception {
         door = new Doorstep((call, code, from) -> {});
         long from = System.nanoTime();
-        assertThrows(IOException.class, () -> Doorstep.ask(here, door.port(), "FS-abc", 500));
+        assertThrows(IOException.class, () -> ask("FS-abc", 500));
         assertTrue(System.nanoTime() - from < 3_000_000_000L);
         door.close();
     }
