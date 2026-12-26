@@ -42,11 +42,12 @@ function bareBody(r: Resident): Bare {
 export function buildPerson(r: Resident): Built {
   const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
-  const order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
-  t.seated = r.aids.some((a) => a.def === 'aid-wheelchair');
+  t.hatted = !!out.hat; t.seated = r.aids.some((a) => a.def === 'aid-wheelchair');
+  const bib = !!(out.legs && !hides.has('legs') && garments.find(out.legs.def)?.over); let order = bib ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  if (out.shoes && garments.find(out.shoes.def)?.tuck) order = ['shoes', ...order.filter((l) => l !== 'shoes')];
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
-    const def = clothing.get(p.def), bib = order !== ORDER; t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = layer !== 'top' || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
+    const def = clothing.get(p.def); t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = layer !== 'top' || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
   }
 
   for (const a of r.aids) if (garments.has(a.def)) { t.begin(a.look, {}, 1, TAGS.indexOf('aid'), 0); garments.get(a.def).cut(t); t.end(); }
@@ -55,16 +56,16 @@ export function buildPerson(r: Resident): Built {
   const s = new Buf(), nailC = tint(skin, [Math.min(1, skin[0] * 1.35 + 0.1), skin[1] * 1.2 + 0.05, skin[2] * 1.2 + 0.05], 0.55), palm: RGB = tint(skin, [0.72, 0.42, 0.3], 0.42);
   const hiddenV = new Uint8Array(bs.p.length), mark = (rows: number[][], at: number[], part: Parameters<Tailor['hidden']>[0]) => rows.forEach((row, i) => row.forEach((id, c) => { if (id >= 0 && c < row.length - 1 && t.hidden(part, part === 'torso' ? i : at[i], c)) hiddenV[id] = 1; }));
   mark(bs.torso.rows, bs.torso.at, 'torso'); for (const i of [0, 1] as const) { mark(bs.arms[i].rows.slice(1), bs.arms[i].at.slice(1), i ? 'armR' : 'armL'); mark(bs.legs[i].rows.slice(1), bs.legs[i].at.slice(1), i ? 'legR' : 'legL'); }
-  if (out.shoes) bs.feet.flat(2).forEach((i) => { hiddenV[i] = 1; });
+  const bare = t.bare; if (out.shoes) bs.feet.flat(2).forEach((i) => { if (!bare || bare.hid(bs.p[i])) hiddenV[i] = 1; });
   if (out.legs || out.dress) bs.crotch.flat().forEach((i) => { hiddenV[i] = 1; });
   const handSet = new Set(bs.hands.flat(2)), start = bs.arms.map((a) => a.rows[a.rows.length - 1]);
   bs.p.forEach((p, i) => {
     let c = skin; if (bs.nails.has(i)) c = nailC;
     else if (handSet.has(i) && !start.some((r) => r.includes(i))) c = tint(skin, palm, Math.max(0, -bs.n[i][0] * Math.sign(p[0]) * 0.75 - bs.n[i][1] * 0.35));
-    s.v(p, c, bs.w[i]);
+    s.v(bare && p[1] < m.knee ? bare.stand(p) : p, c, bs.w[i]);
   });
   for (const q of bs.quads) if (!q.every((i) => hiddenV[i])) s.quad(q[0], q[1], q[2], q[3]);
-  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def), veil = hat === 'hide';
+  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || (hat !== 'tuck' && !!hairStyles.find(r.hair.def)), veil = hat === 'hide';
   h0.p.forEach((p, i) => s.v(p, h0.c[i], h0.w[i]));
   h0.faces.forEach((f, i) => { if (full && h0.scalp[i]) return; if (veil && f.every((j) => (h0.p[j][2] - m.chin[2]) / head.scale < 2.2)) return; if (f.length === 3) s.tri(f[0] + n, f[1] + n, f[2] + n); else s.quad(f[0] + n, f[1] + n, f[2] + n, f[3] + n); });
   EXPRESSIONS.forEach((e, k) => heads[k + 1].p.forEach((p, i) => { const q = h0.p[i]; s.morph(e, i + n, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]); }));
@@ -73,9 +74,9 @@ export function buildPerson(r: Resident): Built {
 
   /* Hair */
   const hair = new Buf(), curl = new Buf();
-  for (const [h, tag] of [[hat === 'hide' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
+  for (const [h, tag] of [[hat === 'hide' || hat === 'tuck' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
     if (!h || !hairStyles.has(h.def)) continue;
-    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
+    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && typeof hat === 'object' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
   }
   if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() });
   // Woven cloth is drawn for sofas; people wear a finer thread. Prints keep their true size.
@@ -84,5 +85,7 @@ export function buildPerson(r: Resident): Built {
   // Busy outfits get thinned until they fit; the face, which people look at, keeps every point.
   const count = (p: Part) => p.geometry.index!.count / 3, big = parts.filter((p) => count(p) > 900 && !/hair|curl|eyes/.test(p.key)), all = parts.reduce((n, p) => n + count(p), 0), room = LIMIT + (r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR : 0), over = all - room;
   if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum)), p.key === 'people:skin' ? (y, z) => y > m.chin[1] - 0.01 && z > m.chin[2] : undefined); }
+  // Skin has little to spare once the face is kept, so in the busiest outfits the cloth gives up the rest.
+  for (let i = 0; i < 3; i++) { const cloth = parts.filter((p) => p.key.startsWith('art:') && count(p) > 600), more = parts.reduce((n, p) => n + count(p), 0) - room, sum = cloth.reduce((n, p) => n + count(p), 0); if (more > 0 && sum) for (const p of cloth) thin(p.geometry, Math.floor(count(p) * (1 - more / sum))); }
   return { parts, m, rig };
 }
