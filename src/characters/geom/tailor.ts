@@ -264,7 +264,7 @@ export interface GarmentCut {
   id: string; cut(t: Tailor): void;
   /** Worn over the top, like dungarees. */ over?: boolean;
   /** Hats: what happens to hair above the line (head centimetres, front and back). */
-  hair?: 'hide' | { front: number; back: number; out: number };
+  hair?: 'hide' | /** Every hair is wrapped up inside, but ears and neck still show. */ 'tuck' | { front: number; back: number; out: number };
   /** Boots that trousers go into: they are cut first and hide the cloth inside. */ tuck?: boolean;
 }
 export const garments = new Registry<GarmentCut>('garments');

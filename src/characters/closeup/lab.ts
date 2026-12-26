@@ -26,14 +26,14 @@ function dressed(who: string, q: URLSearchParams, ids: string[], base: string[])
   return r;
 }
 function sheet(into: Parameters<Parameters<typeof addLabView>[1]>[0], q: URLSearchParams, shots: { r: Resident; a: number }[], o: { cols: number; w: number; h: number; feet: boolean; pitch: string }): (dt: number) => void {
-  const all: Person[] = [], n = Math.min(o.cols, shots.length), rows = Math.ceil(shots.length / o.cols), gap = 0.5, tilt = Math.tan(rad(Number(q.get('pitch') ?? o.pitch))) * gap; o.h += o.feet ? tilt : 0;
+  const all: Person[] = [], n = Math.min(o.cols, shots.length), rows = Math.ceil(shots.length / o.cols), gap = o.feet ? 0.5 : 0.36, tilt = Math.tan(rad(Number(q.get('pitch') ?? o.pitch))) * gap; o.h += o.feet ? tilt : 0;
   shots.forEach(({ r, a }, i) => {
     const p = new Person(PEOPLE_ART!, r), row = Math.floor(i / o.cols); p.play(q.get('anim') ?? 'idle', 0); if (q.get('anim') === 'walk') p.setSpeed(1.2); p.root.position.set((i % o.cols) * o.w, -row * o.h - (o.feet ? 0 : p.headHeight), row * gap * (o.feet ? -1 : 1)); p.root.rotation.y = rad(a); into.add(p.root); all.push(p); p.root.traverse((x) => { x.frustumCulled = false; });
   });
   // A wall between rows hides the rest of the bodies behind.
-  for (let row = 0; row < rows; row++) { const wall = new Mesh(new PlaneGeometry(40, 8), new MeshBasicMaterial({ color: BACK, toneMapped: false })); wall.position.set(0, o.feet ? -row * o.h + 4.0 - 0.06 : -row * o.h - o.h * 0.94 - 4, row * gap * (o.feet ? -1 : 1) + (o.feet ? -0.35 : 0.35)); into.add(wall); }
+  for (let row = 0; row < rows; row++) { const wall = new Mesh(new PlaneGeometry(40, 8), new MeshBasicMaterial({ color: BACK, toneMapped: false })); wall.position.set(0, o.feet ? -row * o.h + 4.0 - 0.06 : -row * o.h - o.h * 0.94 - 4, row * gap * (o.feet ? -1 : 1) + (o.feet ? -0.35 : 0.31)); into.add(wall); }
   q.set('at', `${((n - 1) * o.w) / 2},${o.feet ? -((rows - 1) * o.h) / 2 + o.h * 0.42 : -((rows - 1) * o.h) / 2 - o.h * 0.42},0`); q.set('yaw', '0'); q.set('pitch', q.get('pitch') ?? o.pitch); q.set('nofloor', '');
-  if (!q.has('dist')) q.set('dist', String(Math.max(rows * o.h, (n * o.w * innerHeight) / innerWidth) / 2 / Math.tan(rad(14)) + 0.25)); return (dt) => all.forEach((p) => p.update(dt));
+  if (!q.has('dist')) q.set('dist', String(Math.max(rows * o.h, (n * o.w * innerHeight) / innerWidth) / 2 / Math.tan(rad(14)) + 0.25 + (o.feet ? 0 : (rows - 1) * gap * 0.75))); return (dt) => all.forEach((p) => p.update(dt));
 }
 let PEOPLE_ART: Env['art'] | null = null;
 addLabView('shoes', (into, q, env) => {

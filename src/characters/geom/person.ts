@@ -60,7 +60,7 @@ export function buildPerson(r: Resident): Built {
     s.v(bare && p[1] < m.knee ? bare.stand(p) : p, c, bs.w[i]);
   });
   for (const q of bs.quads) if (!q.every((i) => hiddenV[i])) s.quad(q[0], q[1], q[2], q[3]);
-  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def), veil = hat === 'hide';
+  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || (hat !== 'tuck' && !!hairStyles.find(r.hair.def)), veil = hat === 'hide';
   h0.p.forEach((p, i) => s.v(p, h0.c[i], h0.w[i]));
   h0.faces.forEach((f, i) => { if (full && h0.scalp[i]) return; if (veil && f.every((j) => (h0.p[j][2] - m.chin[2]) / head.scale < 2.2)) return; if (f.length === 3) s.tri(f[0] + n, f[1] + n, f[2] + n); else s.quad(f[0] + n, f[1] + n, f[2] + n, f[3] + n); });
   EXPRESSIONS.forEach((e, k) => heads[k + 1].p.forEach((p, i) => { const q = h0.p[i]; s.morph(e, i + n, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]); }));
@@ -69,9 +69,9 @@ export function buildPerson(r: Resident): Built {
 
   /* Hair */
   const hair = new Buf(), curl = new Buf();
-  for (const [h, tag] of [[hat === 'hide' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
+  for (const [h, tag] of [[hat === 'hide' || hat === 'tuck' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
     if (!h || !hairStyles.has(h.def)) continue;
-    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
+    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && typeof hat === 'object' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
   }
   if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() });
   // Woven cloth is drawn for sofas; people wear a finer thread. Prints keep their true size.
