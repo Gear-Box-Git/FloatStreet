@@ -4,8 +4,9 @@ import type { Look } from '@/core/types';
 import { items, openings, type Customisable } from '@/data/defs';
 import { itemDrawers, openingDrawers, type Anchor, type ArtService, type Drawn } from './contracts';
 import { DrawKit } from './kit';
-import { surfaceMaterial } from './materials';
+import { bakeSurfaces, surfaceMaterial } from './materials';
 import { printImage } from './prints';
+import { createThumbs } from '@/world/thumbs';
 
 const defaultsOf = (def?: Customisable): Record<string, number> => ({
   ...Object.fromEntries((def?.sliders ?? []).map((s) => [s.id, s.def])), printSlot: def?.printSlot ?? 1,
@@ -29,7 +30,8 @@ export function createArt(): ArtService {
   const cache = new Cache<{ parts: Drawn[]; anchors: Anchor[] }>(400);
   const art: ArtService = {
     drawItem: (id, look) => cache.get(`i:${id}:${JSON.stringify(look)}`, () => {
-      const kit = new DrawKit(look, defaultsOf(items.get(id))); itemDrawers.get(id).draw(kit); return kit.finish();
+      const kit = new DrawKit(look, defaultsOf(items.get(id))); itemDrawers.get(id).draw(kit);
+      return kit.occlude(items.get(id).mount === 'wall' ? { wall: true } : { floor: true }).finish();
     }),
     drawOpening: (id, look, wall, lit) => cache.get(`o:${id}:${wall}:${lit}:${JSON.stringify(look)}`, () => {
       const def = openings.get(id), kit = new DrawKit(look, defaultsOf(def));
@@ -52,4 +54,14 @@ export function createArt(): ArtService {
   return art;
 }
 
-export const artSystem: System = { id: 'art', init(game) { game.services.provide('art', createArt()); } };
+export const artSystem: System = {
+  id: 'art',
+  init(game) {
+    const art = createArt();
+    game.services.provide('art', art);
+    // Pictures and textures need a screen; the rules and the tests run without either.
+    if (typeof document === 'undefined') return;
+    bakeSurfaces();
+    game.services.provide('thumbs', createThumbs(art, () => game.services.find('characters')));
+  },
+};

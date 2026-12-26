@@ -27,8 +27,8 @@ rooms.add(
       { def: 'counter-sink', x: 3.4, z: 0.32, look: look('tide', 'white', 'sun') }, { def: 'fridge', x: 4.4, z: 0.36 },
       { def: 'cooking-pot', x: 1.6, z: 0.32, y: 0.92, on: 0, look: look('red', 'red', 'ink') },
       { def: 'dining-table', x: 2.4, z: 2.5 },
-      { def: 'dining-chair', x: 1.95, z: 1.85, look: look('tide', 'tide', 'tide') }, { def: 'dining-chair', x: 2.85, z: 1.85, look: look('tide', 'tide', 'tide') },
-      { def: 'dining-chair', x: 1.95, z: 3.15, rot: Math.PI, look: look('tide', 'tide', 'tide') }, { def: 'dining-chair', x: 2.85, z: 3.15, rot: Math.PI, look: look('tide', 'tide', 'tide') },
+      { def: 'dining-chair', x: 1.95, z: 1.85, look: look('tide', 'tide', 'oak') }, { def: 'dining-chair', x: 2.85, z: 1.85, look: look('tide', 'tide', 'oak') },
+      { def: 'dining-chair', x: 1.95, z: 3.15, rot: Math.PI, look: look('tide', 'tide', 'oak') }, { def: 'dining-chair', x: 2.85, z: 3.15, rot: Math.PI, look: look('tide', 'tide', 'oak') },
       { def: 'flower-pot', x: 2.4, z: 2.5, y: 0.74, on: 5 },
     ],
   },
@@ -37,7 +37,7 @@ rooms.add(
     wall: look('mist'), wallStyle: 'paint', floor: look('oak'), floorStyle: 'plank',
     openings: [{ side: 'n', def: 'win-sash', t: 2.2 }],
     furniture: [
-      { def: 'bed-double', x: 2.2, z: 1.15, look: look('white', 'mist', 'oak') }, { def: 'nightstand', x: 1.05, z: 0.3 }, { def: 'nightstand', x: 3.35, z: 0.3 },
+      { def: 'bed-double', x: 2.2, z: 1.15, look: look('mist', 'marigold', 'oak') }, { def: 'nightstand', x: 1.05, z: 0.3 }, { def: 'nightstand', x: 3.35, z: 0.3 },
       { def: 'table-lamp', x: 1.05, z: 0.3, y: 0.52, on: 1 }, { def: 'table-lamp', x: 3.35, z: 0.3, y: 0.52, on: 2 },
       { def: 'bookshelf', x: 0.22, z: 2.3, rot: T }, { def: 'curtains', x: 2.2, z: 0, y: 0, wall: 'n', look: look('marigold', 'marigold', 'ink') },
     ],
@@ -56,7 +56,7 @@ rooms.add(
     wall: look('sand'), wallStyle: 'paint', floor: look('oak'), floorStyle: 'plank',
     openings: [{ side: 'n', def: 'win-sash', t: 1.6 }],
     furniture: [
-      { def: 'desk', x: 1.7, z: 0.4 }, { def: 'laptop', x: 1.7, z: 0.4, y: 0.74, on: 0 }, { def: 'desk-chair', x: 1.7, z: 1.05, rot: Math.PI, look: look('coral', 'coral', 'bark') },
+      { def: 'desk', x: 1.7, z: 0.4 }, { def: 'laptop', x: 1.7, z: 0.4, y: 0.74, on: 0 }, { def: 'desk-chair', x: 1.7, z: 1.05, rot: Math.PI, look: look('coral', 'coral', 'walnut') },
       { def: 'bookshelf', x: 0.22, z: 1.3, rot: T }, { def: 'curtains', x: 1.6, z: 0, y: 0, wall: 'n', look: look('tide', 'tide', 'ink') },
     ],
   },

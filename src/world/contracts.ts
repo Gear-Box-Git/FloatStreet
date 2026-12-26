@@ -86,3 +86,9 @@ export interface ThumbService {
   style(kind: string, def: string, look: Look): Promise<string>;
 }
 declare module '@/core/services' { interface ServiceMap { world: WorldService; thumbs: ThumbService } }
+
+/**
+ * How to draw a style tile (a roof, a porch, a railing) when the thumbnail service has only a
+ * stand-in. Keyed by kind. Return null to fall back to the stand-in.
+ */
+export const thumbStyles = new Map<string, (def: string, look: Look, art: import('@/art/contracts').ArtService) => Object3D | null>();

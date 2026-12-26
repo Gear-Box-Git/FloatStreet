@@ -6,7 +6,13 @@ import { hash, rng } from '@/core/util';
  * almost nothing to download. A surface is a function from (u, v) in 0..1 to tint and height;
  * the tint multiplies the vertex colour and the height becomes a normal map. All of them tile.
  */
-export interface Texel { tint: number; height: number; rough?: number }
+export interface Texel {
+  /** Grey, or red, green and blue when the surface shifts hue. */
+  tint: number | [number, number, number];
+  height: number; rough?: number;
+  /** 1 where mortar or grout shows instead of the surface's own colour. */
+  grout?: number;
+}
 export type SurfaceFn = (u: number, v: number, n: Noise) => Texel;
 
 export class Noise {
@@ -27,6 +33,7 @@ export class Noise {
   }
   cell(i: number, j: number, salt = 0): number { return this.grid[(i * 131 + j * 7919 + salt * 977) & 65535]; }
 }
+const byte = (v: number) => Math.max(0, Math.min(255, v * 255));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export function bake(name: string, size: number, strength: number, fn: SurfaceFn): { map: Texture; normal: Texture; rough: Texture } {
@@ -35,17 +42,17 @@ export function bake(name: string, size: number, strength: number, fn: SurfaceFn
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const i = y * size + x, t = fn((x + 0.5) / size, (y + 0.5) / size, n);
     h[i] = t.height;
-    const c = Math.max(0, Math.min(255, t.tint * 255));
-    map.set([c, c, c, 255], i * 4);
-    const r = Math.max(0, Math.min(255, (t.rough ?? 1) * 255));
-    rgh.set([r, r, r, 255], i * 4);
+    const grey = typeof t.tint === 'number', k = i * 4;
+    for (let j = 0; j < 3; j++) map[k + j] = byte(grey ? t.tint as number : (t.tint as number[])[j]);
+    map[k + 3] = 255 - byte(t.grout ?? 0);
+    rgh[k] = rgh[k + 1] = rgh[k + 2] = byte(t.rough ?? 1); rgh[k + 3] = 255;
   }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const i = y * size + x;
     const dx = (h[y * size + ((x + 1) % size)] - h[y * size + ((x + size - 1) % size)]) * strength;
     const dy = (h[((y + 1) % size) * size + x] - h[((y + size - 1) % size) * size + x]) * strength;
-    const l = 1 / Math.hypot(dx, dy, 1);
-    nrm.set([(-dx * l * 0.5 + 0.5) * 255, (-dy * l * 0.5 + 0.5) * 255, (l * 0.5 + 0.5) * 255, 255], i * 4);
+    const l = 1 / Math.sqrt(dx * dx + dy * dy + 1), k = i * 4;
+    nrm[k] = (-dx * l * 0.5 + 0.5) * 255; nrm[k + 1] = (-dy * l * 0.5 + 0.5) * 255; nrm[k + 2] = (l * 0.5 + 0.5) * 255; nrm[k + 3] = 255;
   }
   const make = (d: Uint8Array, srgb: boolean) => {
     const t = new DataTexture(d as Uint8Array<ArrayBuffer>, size, size, RGBAFormat);
