@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:net": "node tests/net/devices.mjs",
     "shot": "node tools/shot.mjs"
   },
   "dependencies": {
