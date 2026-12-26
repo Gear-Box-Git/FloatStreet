@@ -2,7 +2,6 @@ import { Group, HemisphereLight, Mesh, MeshStandardMaterial, NeutralToneMapping,
 import { addLabView } from '@/app/labViews';
 import { newGame } from '@/app/newGame';
 import { roomToHouse } from '@/build/layout';
-import { PEOPLE } from '@/content/people/starters';
 import type { Surface } from './contracts';
 import { bakeSurfaces } from './materials';
 import { items, prints, rooms } from '@/data/defs';
@@ -40,15 +39,14 @@ addLabView('surfaces', (into, q, { art, scene, renderer }) => {
 });
 
 const show = (label: string, src: string, size: number) => { const f = document.createElement('figure'); f.style.cssText = `margin:0;width:${size}px;background:#e2eeee;border-radius:14px;overflow:hidden;font:600 11px sans-serif;text-align:center;color:#1d3439;padding-bottom:4px`; const i = new Image(); i.src = src; i.style.cssText = `width:${size}px;height:auto;display:block`; f.append(i, label); return f; };
-/** /lab.html?sheet=items|rooms|prints|people|styles: tiles as the interface will see them. */
+/** /lab.html?sheet=items|rooms|prints|styles: tiles as the interface will see them. */
 addLabView('sheet', async (into, q, { art }) => {
   const t0 = performance.now(); bakeSurfaces(); console.log('textures baked in', Math.round(performance.now() - t0), 'ms');
   const thumbs = createThumbs(art, () => undefined), page = document.createElement('div'), what = q.get('sheet'), size = Number(q.get('px') ?? 150);
   page.style.cssText = 'position:fixed;inset:0;background:#f7faf9;display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-content:flex-start;overflow:hidden'; document.body.append(page);
   const jobs: [string, Promise<string>][] = what === 'rooms' ? rooms.all().map((r) => [r.name, thumbs.room(r.id)])
     : what === 'prints' ? prints.all().map((p, i) => { const c = [['sun', 'amber'], ['mist', 'white'], ['cream', 'coral'], ['tide', 'mint'], ['navy', 'sky'], ['blush', 'wine']][i % 6]; return [p.name, thumbs.style('print', p.id, look(c[0], c[1]))]; })
-    : what === 'people' ? Object.values(PEOPLE).map((r) => [r.name, thumbs.portrait(r)])
-    : what === 'styles' ? (['roof:roof-gable', 'roof:roof-hip', 'roof:roof-barrel', 'roof:roof-flat', 'porch:porch-lean', 'siding:siding-board', 'wall:brick', 'wall:paint', 'floor:plank', 'floor:tile', 'railing:rail-cable', 'window:win-sash', 'door:door-panel'].map((s) => { const [k, d] = s.split(':'); return [d, thumbs.style(k, d, k === 'railing' ? look('white', 'oak', 'pebble') : k === 'door' ? look('orange', 'white', 'sun') : look(k === 'floor' ? 'oak' : 'navy', 'white'))]; }) as [string, Promise<string>][])
+    : what === 'styles' ? (['roof:roof-gable', 'roof:roof-hip', 'roof:roof-barrel', 'roof:roof-flat', 'porch:porch-lean', 'siding:siding-board', 'wall:brick', 'wall:paint', 'floor:plank', 'floor:tile', 'railing:rail-cable', 'hull:hull', 'flag:flag', 'access:ramp', 'access:steps', 'access:hoist', 'window:win-sash', 'door:door-panel'].map((s) => { const [k, d] = s.split(':'); return [d, thumbs.style(k, d, k === 'hull' ? look('navy', 'white', 'soot') : k === 'flag' ? look('sun', 'red', 'white') : k === 'access' ? look('oak', 'white', 'ink') : k === 'railing' ? look('white', 'oak', 'pebble') : k === 'door' ? look('orange', 'white', 'sun') : look(k === 'floor' ? 'oak' : 'navy', 'white'))]; }) as [string, Promise<string>][])
     : items.all().filter((d) => !q.has('of') || q.get('of')!.split(',').includes(d.id)).map((d) => [d.name, thumbs.item(d.id, d.look)]);
   for (const [name, p] of jobs) page.append(show(name, await p, size));
   console.log(jobs.length, 'pictures in', Math.round(performance.now() - t0), 'ms'); await new Promise((r) => setTimeout(r, 200));

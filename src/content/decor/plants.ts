@@ -16,7 +16,7 @@ piece({
 }, (k) => {
   const { w, h } = big(k.look.shape), n = 6 + Math.round(k.s('leaves') * 5), rand = rng(21), soil = pot(k, 0.2, 0.33, [0, 0, 0], 2), size = 0.35 * h / 1.25;
   for (let i = 0; i < n; i++) {
-    const inner = i >= n * 0.65, a = i * 2.399 + rand() * 0.3, lean = inner ? 0.1 + rand() * 0.12 : 0.3 + rand() * 0.16, out = (w / 2 - 0.1) * (inner ? 0.42 : 1), l = size * (0.88 + rand() * 0.24);
+    const inner = i >= n * 0.65, a = i * 2.399 + rand() * 0.3, lean = inner ? 0.1 + rand() * 0.12 : 0.3 + rand() * 0.16, out = (w / 2 - 0.13) * (inner ? 0.42 : 1), l = size * (0.88 + rand() * 0.24);
     const top = h - l * (inner ? 0.98 : 1.2) - rand() * 0.16 * h * (inner ? 0.4 : 1), x = Math.sin(a), z = Math.cos(a), px = x * out * 0.82, pz = z * out * 0.82;
     k.tube([[x * 0.035, soil - 0.02, z * 0.035], [px * 0.45, soil + (top - soil) * 0.55, pz * 0.45], [px, top + 0.03, pz]], 0.0125, { surface: 'leaf', colour: 1, sides: 6 });
     blade(k, [px, top, pz], l, { width: paddle(l * 0.34), curl: 0.3, cup: -0.1, steps: 8, across: 4 }, a, lean * 0.9, 0, Math.min(0.02, (inner ? -0.02 : -0.12) + (rand() - 0.5) * 0.24));
@@ -44,7 +44,7 @@ piece({
 const trough = (s: Record<string, number>) => ({ w: 0.7 + 1.1 * val(s, 'length'), d: 0.42, h: 0.5 + 0.2 * val(s, 'height') });
 piece({
   id: 'planter-box', name: 'Planter box', category: 'plants', mount: 'floor', price: 34,
-  parts: ['Trough', 'Flowers', 'Leaves'], look: look('#969da0', 'peach', '#3e8440'), ...sized(trough),
+  parts: ['Trough', 'Flowers', 'Leaves'], look: look('#969da0', 'peach', '#4f9a48'), ...sized(trough),
   sliders: [{ id: 'length', name: 'Length', def: 0.5 }, { id: 'height', name: 'Growth', def: 0.4, low: 'Clipped', high: 'Bushy' }, { id: 'flowers', name: 'Flowers', def: 0.6, low: 'Leaves only', high: 'In full bloom' }],
   uses: [{ ...water(0.55), label: 'Tend the flowers' }], tags: ['plant', 'outdoor'],
 }, (k) => {
@@ -56,7 +56,7 @@ piece({
 
 piece({
   id: 'flower-pot', name: 'Flower pot', category: 'plants', mount: 'surface', price: 10,
-  parts: ['Pot', 'Flowers', 'Leaves'], look: look('cream', 'marigold', '#4b8d3c'), ...sized((s) => { const r = 0.2 + 0.1 * val(s, 'height'); return { w: r, d: r, h: 0.24 + 0.14 * val(s, 'height') }; }),
+  parts: ['Pot', 'Flowers', 'Leaves'], look: look('cream', 'marigold', '#57993f'), ...sized((s) => { const r = 0.2 + 0.1 * val(s, 'height'); return { w: r, d: r, h: 0.24 + 0.14 * val(s, 'height') }; }),
   sliders: [{ id: 'height', name: 'Growth', def: 0.5 }, { id: 'flowers', name: 'Flowers', def: 0.5, low: 'Leaves only', high: 'In full bloom' }], tags: ['plant'],
 }, (k) => {
   const g = k.s('height'), h = 0.24 + 0.14 * g, r = 0.1 + 0.05 * g, soil = pot(k, 0.062, 0.11, [0, 0, 0], 0), up = (h - soil) / 2;
@@ -66,7 +66,7 @@ piece({
 const tree = (s: Record<string, number>) => { const w = 0.8 + 0.5 * val(s, 'crown'); return { w, d: w, h: 1.55 + 0.8 * val(s, 'height') }; };
 piece({
   id: 'tree-pot', name: 'Round tree', category: 'plants', mount: 'floor', price: 58,
-  parts: ['Leaves', 'Trunk', 'Pot'], look: look('#4c9440', 'walnut', 'pebble'), ...sized(tree),
+  parts: ['Leaves', 'Trunk', 'Pot'], look: look('#5aa34a', 'walnut', 'pebble'), ...sized(tree),
   sliders: [{ id: 'height', name: 'Height', def: 0.5 }, { id: 'crown', name: 'Crown', def: 0.5, low: 'Clipped', high: 'Full' }],
   uses: [water(0.7), { id: 'shade', label: 'Stand in the shade', anim: 'idle', spot: { x: 0.35, z: 0.72 }, face: 0, gives: { rest: 6 }, minutes: 20 }], tags: ['plant', 'outdoor'],
 }, (k) => {

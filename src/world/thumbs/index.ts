@@ -44,7 +44,10 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
   };
 
   const person = (r: Resident, frame: (head: number) => Frame): ReturnType<Job['make']> => {
-    const view = characters()!.create(r);
+    const service = characters();
+    // The interface has its own drawn face for this moment, so say no and let it try again later.
+    if (!service) throw new Error('Nobody to draw yet');
+    const view = service.create(r);
     view.play('idle', 0); view.setMood('happy'); for (let i = 0; i < 4; i++) view.update(0.1);
     return { object: view.root, frame: frame(view.headHeight), tidy: () => view.dispose() };
   };
@@ -53,18 +56,14 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
   return {
     item: (def, look) => ask(`i|${def}|${JSON.stringify(look)}`, () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } })),
     room: (def) => ask(`r|${def}`, () => ({ object: roomSet(art, def), frame: { w: 400, h: 300, yaw: 38, pitch: 33, margin: 0.97 } })),
-    portrait(r) {
-      if (!characters()) return Promise.resolve(silhouette(hexOf(r.tint)));
-      return ask(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`,
-        () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (head) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.2, head - 0.33, head + 0.13), margin: 1 })));
-    },
+    portrait: (r) => ask(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`,
+      () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (head) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.2, head - 0.33, head + 0.13), margin: 1 }))),
     style: (kind, def, look) => ask(`s|${kind}|${def}|${JSON.stringify(look)}`, () => {
       if (kind === 'print') return art.printImage(def, look.c[0], look.c[1], 160);
       const own = thumbStyles.get(kind)?.(def, look, art);
       if (own) return { object: own, frame: { w: 320, h: 320, yaw: 28, pitch: 20 } };
       const cloth = clothing.find(def), hair = hairs.find(def), aid = aids.find(def);
       if (cloth || hair || aid) {
-        if (!characters()) return silhouette('#e2eeee');
         const outfit: Outfit = cloth ? { [cloth.layer]: { def, look } } : {};
         const r: Resident = { ...MODEL, hair: hair?.kind === 'hair' ? { def, look } : { def: hairs.all().find((h) => h.kind === 'hair' && /crop|short/.test(h.id))?.id ?? def, look: { c: ['hairdark', 'hairdark', 'hairdark'], print: null, shape: {} } }, ...(hair?.kind === 'beard' ? { beard: { def, look } } : {}), aids: aid ? [{ def, look }] : [], outfits: { everyday: outfit } };
         return person(r, (H) => {
@@ -84,14 +83,6 @@ const MODEL: Resident = {
   body: { height: 0.5, weight: 0.5, muscle: 0.5, shoulders: 0.5, hips: 0.5, chest: 0.5, age: 'adult', skin: 'skin4', eyes: 'eyebrown', face: {}, freckles: 0 },
   needs: { rest: 80, company: 80, purpose: 80 }, bonds: {}, home: '', ageDays: 0, tint: 'chalk', spot: { house: '', x: 0, z: 0, y: 0, heading: 0 },
 };
-
-/** Head and shoulders in a circle's worth of canvas, for the moments before people exist. */
-function silhouette(ground: string): string {
-  const el = document.createElement('canvas'); el.width = el.height = 128;
-  const c = el.getContext('2d')!; c.fillStyle = ground; c.fillRect(0, 0, 128, 128); c.fillStyle = '#1d343933';
-  c.beginPath(); c.arc(64, 52, 24, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(64, 126, 44, 40, 0, 0, Math.PI * 2); c.fill();
-  return el.toDataURL();
-}
 
 class Studio {
   private renderer: WebGLRenderer; private scene = new Scene(); private camera = new PerspectiveCamera(24, 1, 0.1, 100);

@@ -52,7 +52,7 @@ export function bush(k: Kit, o: { at: Vec; size: Vec; leaves: number; r: number;
     k.geometry(blob.clone(), { surface: 'leaf', colour: o.colour, shade: Math.min(0.03, -0.02 - low * 0.36 + (rand() - 0.5) * 0.2), matrix: new Matrix4().compose(new Vector3(...p), q, new Vector3(r, r * 0.55, r * 0.85)) });
   }
   for (let i = 0; i < (o.flowers ?? 0); i++) {
-    const { p } = spot(i * 0.82, o.flowers!, 1.24);
+    const { p } = spot(i * 0.82, o.flowers!, o.full ? 1.08 : 1.2);
     k.geometry(new SphereGeometry(o.r * 0.34, 5, 3), { surface: 'paper', colour: o.flower ?? 'white', shade: rand() * 0.25, matrix: new Matrix4().makeTranslation(...p) });
   }
 }

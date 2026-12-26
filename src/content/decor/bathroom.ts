@@ -17,7 +17,7 @@ piece({
   for (const s of [-1, 1]) k.box([w, 0.07, rim], [0, h - 0.035, s * (d - rim) / 2], { ...white, round: 0.026 }).box([rim + 0.02, 0.07, d], [s * (w - rim - 0.02) / 2, h - 0.035, 0], { ...white, round: 0.026 });
   k.box([w - rim * 2, 0.012, d - rim * 2 + 0.02], [0, y + 0.005, 0], { surface: 'ceramic', colour: 1, round: 0 });
   // Half bubbles: the wet half never shows.
-  const n = Math.round(72 * k.s('bubbles')), spread = w * (0.22 + 0.33 * k.s('bubbles'));
+  const n = Math.round(62 * k.s('bubbles')), spread = w * (0.22 + 0.33 * k.s('bubbles'));
   for (let i = 0; i < n; i++) {
     const r = 0.026 + rand() * 0.034, x = -w / 2 + rim + 0.07 + rand() * spread, z = (rand() * 2 - 1) * (d / 2 - rim - 0.06);
     k.geometry(new SphereGeometry(r, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.55), { surface: 'paper', colour: '#fbfdfd', matrix: new Matrix4().makeTranslation(x, y + 0.008 + rand() * 0.012, z) });
