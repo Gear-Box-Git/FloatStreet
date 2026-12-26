@@ -67,10 +67,13 @@ export class Harbour {
     };
     const run = (points: [number, number][], sag: number) => { const tops = points.map((p) => pole(...p)); tops.slice(1).forEach((t, i) => string(tops[i], t, sag)); return tops; };
     const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-    const [main, west, q] = WALKWAYS;
+    const [main, west, q, pals] = WALKWAYS;
     run(steps(14.2, q.z1, 6).map((z) => [main.x1 - 0.12, z]), 0.95);
     run(steps(west.z1 - 0.6, q.z1, 3).map((z) => [west.x0 + 0.12, z]), 0.95);
-    const xs = steps(q.x0 + 1, q.x1 - 1, 6), front = run(xs.map((x) => [x, q.z1 - 0.7]), 1.0), back = run(xs.map((x) => [x, q.z0 + 0.7]), 1.0);
+    // The friends' jetty is wide enough to gather on, so its lights hang down both sides and across.
+    const one = run(steps(pals.z1 - 0.6, q.z1, 5).map((z) => [pals.x0 + 0.12, z]), 0.95), two = run(steps(pals.z1 - 0.6, q.z1, 5).map((z) => [pals.x1 - 0.12, z]), 0.95);
+    one.slice(0, -1).forEach((p, i) => string(p, two[i + 1], 0.6));
+    const xs = steps(q.x0 + 1, q.x1 - 1, 9), front = run(xs.map((x) => [x, q.z1 - 0.7]), 1.0), back = run(xs.map((x) => [x, q.z0 + 0.7]), 1.0);
     front.forEach((f, i) => string(f, back[i], 0.75));
   }
   dispose(): void { this.bulbs.dispose(); this.bulbInk.dispose(); (this.halos.material as PointsMaterial).map?.dispose(); }
@@ -122,7 +125,7 @@ function quay(k: Kit, w: Walkway): void {
       if (!Object.values(BERTHS).some((b) => b.edge === 's' && s < 0 && Math.abs(b.x - x - 0.8) < 1.1)) bollard(k, x + 0.8, JETTY_Y, z - s * 0.35);
     }
   }
-  bench(k, w.x0 + 7, cz + 1.4); bench(k, 9.5, cz + 1.4); bench(k, -8, cz + 1.4); bench(k, -19, cz + 1.4);
+  bench(k, w.x0 + 7, cz + 1.4); bench(k, 9.5, cz + 1.4); bench(k, -8, cz + 1.4); bench(k, -19, cz + 1.4); bench(k, 28, cz + 1.4);
 }
 function bollard(k: Kit, x: number, y: number, z: number): void {
   k.lathe([[0, 0], [0.13, 0], [0.13, 0.03], [0.075, 0.06], [0.07, 0.2], [0.12, 0.24], [0.12, 0.29], [0, 0.31]], [x, y, z], { surface: 'metal', colour: '#2b3136', sides: 16 });
