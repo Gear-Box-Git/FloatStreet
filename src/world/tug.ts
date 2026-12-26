@@ -1,5 +1,5 @@
 /** The harbour tug and everything a tow needs drawn: lines, wakes, puffs of smoke and gangways going up and down. */
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Vector3, type Object3D } from 'three';
 import type { ArtService, Kit } from '@/art/contracts';
 import type { House, Id } from '@/core/types';
 import { rng } from '@/core/util';
@@ -141,22 +141,31 @@ function foamPicture(): CanvasTexture {
 }
 
 /* ---------- Smoke ---------- */
-const PUFFS = 9;
+const PUFFS = 11;
+/** Soft round puffs that turn to face the camera, swell and thin out. */
 class Smoke {
-  readonly mesh = new InstancedMesh(new IcosahedronGeometry(1, 2), new MeshStandardMaterial({ color: '#eef2f2', roughness: 1, transparent: true, opacity: 0.78, depthWrite: false }), PUFFS);
-  private puffs = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, age: 9, big: 1 })); private next = 0; private at = 0; private m = new Matrix4();
-  constructor() { this.mesh.frustumCulled = false; }
-  update(dt: number, x: number, y: number, z: number, busy: number): void {
+  readonly mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
+  private puffs = Array.from({ length: PUFFS }, () => ({ x: 0, y: 0, z: 0, age: 9, big: 1 })); private next = 0; private at = 0; private m = new Matrix4(); private p = new Vector3(); private s = new Vector3();
+  constructor() {
+    const el = document.createElement('canvas'); el.width = el.height = 64;
+    const c = el.getContext('2d')!;
+    // A few soft blobs together read as a curl of steam rather than a ball.
+    for (const [x, y, r, a] of [[32, 34, 26, 0.75], [22, 28, 15, 0.5], [42, 27, 15, 0.5], [32, 20, 13, 0.4]]) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
+    this.mesh = new InstancedMesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({ map: new CanvasTexture(el), transparent: true, depthWrite: false }), PUFFS);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  }
+  update(dt: number, x: number, y: number, z: number, busy: number, face: Quaternion, night: number): void {
     this.next -= dt * (0.5 + busy);
-    if (this.next <= 0) { this.next = 0.42; const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
+    if (this.next <= 0) { this.next = 0.34; const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
     this.puffs.forEach((p, i) => {
-      p.age += dt; p.y += dt * (0.95 - p.age * 0.2); p.x += dt * 0.28; p.z += dt * 0.1;
-      const t = p.age / 2.3, s = t >= 1 ? 0 : p.big * (0.13 + 0.34 * Math.sqrt(t)) * Math.min(1, (1 - t) * 3);
-      this.mesh.setMatrixAt(i, this.m.makeScale(s, s, s).setPosition(p.x, p.y, p.z));
+      p.age += dt; p.y += dt * Math.max(0.2, 1 - p.age * 0.3); p.x += dt * 0.35; p.z += dt * 0.1;
+      const t = p.age / 2.6, s = t >= 1 ? 0 : p.big * (0.3 + 0.75 * Math.sqrt(t)) * Math.min(1, (1 - t) * 2.2);
+      this.mesh.setMatrixAt(i, this.m.compose(this.p.set(p.x, p.y, p.z), face, this.s.set(s, s, s)));
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.material.color.copy(FOAM_DAY).lerp(FOAM_NIGHT, night * 0.9);
   }
-  dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardMaterial).dispose(); this.mesh.dispose(); }
+  dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.map?.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
 }
 
 /* ---------- What a tow shows ---------- */
@@ -257,7 +266,7 @@ export class TowShow {
     const c = this.clock, dx = Math.sin(t.rot), dz = Math.cos(t.rot), pull = Math.min(1, t.speed / 4);
     b.group.position.set(t.x, 0.03 * Math.sin(c * 2.3) + 0.02, t.z); b.group.rotation.set(-0.045 * pull + 0.014 * Math.sin(c * 1.9), t.rot, 0.03 * Math.sin(c * 1.5));
     b.wake.update(f.dt, t.x - dx * 2.1, t.z - dz * 2.1, dx, dz, Math.max(t.speed, h.line ? 1.4 : 0), f.night);
-    b.smoke.update(f.dt, t.x - dx * 0.6, 2.2, t.z - dz * 0.6, 0.6 + pull);
+    b.smoke.update(f.dt, t.x - dx * 0.6, 2.2, t.z - dz * 0.6, 0.6 + pull, this.world.rig.camera.quaternion, f.night);
     if (!h.line) return;
     const at = h.at ?? middleOf(h.house, h.berth), cc = Math.cos(at.rot), ss = Math.sin(at.rot), px = t.x - dx * 1.35, pz = t.z - dz * 1.35;
     for (const [x, z] of [h.line.a, h.line.b]) { const lx = x - w / 2, lz = z - d / 2; this.ropes.add(at.x + cc * lx + ss * lz, JETTY_Y + 0.19, at.z - ss * lx + cc * lz, px, 0.98, pz, h.line.sag, 0.032); }

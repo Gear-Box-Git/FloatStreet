@@ -16,7 +16,7 @@ export const isFriendly = (berth: Id): boolean => /^f\d/.test(berth);
 /** Railings and rules ask which side a gangway is on. The world says so when there is one; tests have none. */
 export const fillEdges = (): void => { for (const b of Object.values(BERTHS)) gangwayEdges.set(b.id, b.edge); };
 
-const nameOf = (b: Berth): string => b.name ?? `Berth ${b.id.replace(/\D/g, '')}`;
+const nameOf = (b: Berth): string => b.name ?? (isFriendly(b.id) ? 'The friends’ jetty' : `Berth ${b.id.replace(/\D/g, '')}`);
 export const isLockedBerth = (s: State, b: Berth): boolean => !!b.locked && !s.unlocks[`berth:${b.id}`];
 export const atBerth = (s: State, berth: Id): House | undefined => Object.values(s.houses).find((h) => h.berth === berth);
 
@@ -58,13 +58,17 @@ export function nearTo(s: State, berth: Id, moving: Record<Id, Id> = {}): { hous
 export function describe(s: State, b: Berth): Mooring {
   const h = atBerth(s, b.id), locked = isLockedBerth(s, b);
   return {
-    id: b.id, name: nameOf(b), about: b.about ?? '', quiet: clamp(b.quiet ?? 0.5), house: h?.id ?? null, near: nearTo(s, b.id),
+    id: b.id, name: nameOf(b), about: b.about ?? (isFriendly(b.id) ? 'Tied up together for a while.' : ''), quiet: clamp(b.quiet ?? 0.5), house: h?.id ?? null, near: nearTo(s, b.id),
     state: h ? (h.id === s.player.house ? 'mine' : 'neighbour') : b.site || locked ? 'locked' : 'free',
     ...(!h && b.site ? { why: 'This water is kept for something the whole harbour is building.' } : !h && locked ? { why: b.locked } : {}),
   };
 }
 /** Every mooring on the harbour's own jetties. The friends' ones turn up only while somebody is tied to them. */
-export const moorings = (s: State): Mooring[] => Object.values(BERTHS).filter((b) => !isFriendly(b.id) || atBerth(s, b.id)).map((b) => describe(s, b));
+export const moorings = (s: State): Mooring[] => [
+  ...Object.values(BERTHS).filter((b) => !isFriendly(b.id) || atBerth(s, b.id)).map((b) => describe(s, b)),
+  // A house tied up somewhere the plan does not show is still somebody's home.
+  ...Object.values(s.houses).filter((h) => !BERTHS[h.berth]).map((h): Mooring => ({ id: h.berth, name: 'The friends’ jetty', about: 'Tied up together for a while.', quiet: 0.3, house: h.id, near: [], state: h.id === s.player.house ? 'mine' : 'neighbour' })),
+];
 
 /* ---------- What may go where ---------- */
 /** What stands where the gangway would come down, that cannot simply be shifted along. */

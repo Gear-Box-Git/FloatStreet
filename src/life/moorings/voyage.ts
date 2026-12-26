@@ -12,12 +12,12 @@ import { atBerth } from './plan';
 import { along, berthPose, boxAt, free, MARGIN, measured, route, type Route } from './route';
 
 /** Seconds: ropes off, pulled out, brought in, tied up. */
-export const TIMES = { off: 2.6, out: 5.2, in: 5.6, tied: 2.2 };
+export const TIMES = { off: 2.5, out: 5.5, in: 5.8, tied: 2.1 };
 export const TOTAL = TIMES.off + TIMES.out + TIMES.in + TIMES.tied;
 /** Half of the dip, either side of the change. */
 export const DIP = 0.5;
 /** Most of a trip to show in each half. Longer ones lose their middle, which is only water. */
-const SHOWN = 19;
+const SHOWN = { out: 26, in: 23 };
 const TUG = { half: 2.75, beam: 2.3 }, HULL: Raft = { w: TUG.beam, d: TUG.half * 2 }, LINES = [3.4, 2.2, 1.2];
 
 export interface TugPose extends Pose { speed: number }
@@ -89,7 +89,7 @@ function trip(house: House, to: Id, rest: Box[], them: House | null): Trip {
   const before = them ? [...rest, boxAt(berthPose(to, them.raft), them.raft)] : rest, after = them ? [...rest, boxAt(berthPose(house.berth, them.raft), them.raft)] : rest;
   let out: Route | null = null, back: Route | null = null, tight = false;
   if (whole) {
-    const most = Math.min(SHOWN, whole.length / 2);
+    const most = whole.length / 2;
     // With a neighbour about to come the other way, each half has to be clear of where they lie at the time.
     if (clearFor(whole, raft, before, 'start', most) > Math.min(most, 9) - 0.5) out = whole;
     if (clearFor(whole, raft, after, 'finish', most) > Math.min(most, 9) - 0.5) back = whole;
@@ -98,8 +98,8 @@ function trip(house: House, to: Id, rest: Box[], them: House | null): Trip {
   if (!back) for (const r of roads(b, raft, after)) if ((back = route(r, b, raft, after))) break;
   if (!out) { out = nudge(a, raft, before); tight = true; }
   if (!back) { back = reversed(nudge(b, raft, after)); tight = true; }
-  const shown = (r: Route) => Math.min(SHOWN, r === whole ? r.length / 2 : r.length);
-  const first = clearFor(out, raft, before, 'start', shown(out)), last = clearFor(back, raft, after, 'finish', shown(back));
+  const shown = (r: Route, most: number) => Math.min(most, r === whole ? r.length / 2 : r.length);
+  const first = clearFor(out, raft, before, 'start', shown(out, SHOWN.out)), last = clearFor(back, raft, after, 'finish', shown(back, SHOWN.in));
   return { house: house.id, raft, from: house.berth, to, out: half(out, 0, first, 'out', raft, before), in: half(back, back.length - last, back.length, 'in', raft, after), tight };
 }
 
@@ -128,7 +128,7 @@ function apart(v: Voyage, stage: 'out' | 'in'): boolean {
 }
 export const tugBox = (t: Pose): Box => ({ x: t.x, z: t.z, w: TUG.beam, d: TUG.half * 2, rot: t.rot });
 
-const gather = (u: number): number => u ** 1.75, settle = (u: number): number => 1 - (1 - u) ** 2.1;
+const gather = (u: number): number => u ** 1.55, settle = (u: number): number => 1 - (1 - u) ** 1.85;
 /** Where one party is, `u` of the way through a half. */
 export function moment(v: Voyage, who: 'main' | 'other', stage: 'out' | 'in', u: number): Moment {
   const t = who === 'main' ? v.main : v.other!, h = t[stage], lag = who === 'main' ? 0 : v.lag[stage];

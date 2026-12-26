@@ -173,10 +173,10 @@ function sway(r: Route, w: Waters): void {
   const p = r.points, want = p.map((q, i) => {
     const a = p[Math.max(0, i - 5)], b = p[Math.min(p.length - 1, i + 5)], dx = b.x - a.x, dz = b.z - a.z;
     if (Math.hypot(dx, dz) < 0.5) return 0;
-    const ease = clamp(Math.min(q.s, r.length - q.s) / 12);
+    const ease = clamp(Math.min(q.s, r.length - q.s) / 10);
     // Towards the way it is going, but only so far; going backwards it swings its stern instead.
     const off = wrap(Math.atan2(dx, dz) - q.rot);
-    return Math.sin(off) * (Math.cos(off) >= -0.2 ? 1 : -1) * 0.5 * ease * ease;
+    return Math.sin(off) * (Math.cos(off) >= -0.2 ? 1 : -1) * 0.62 * ease * ease;
   });
   // Rafts are slow to swing, so spread each one out.
   const soft = want.map((_, i) => { let sum = 0, n = 0; for (let k = -12; k <= 12; k++) { const v = want[i + k]; if (v !== undefined) { sum += v; n++; } } return sum / n; });
