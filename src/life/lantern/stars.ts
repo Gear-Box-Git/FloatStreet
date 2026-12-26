@@ -18,7 +18,7 @@ const DOTS: [number, number][] = [
   [-1.24, -0.12], [-0.83, -0.2], [-0.42, -0.12], [0, -0.2], [0.42, -0.12], [0.83, -0.2], [1.24, -0.12],
 ];
 const LINES: [number, number][] = [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 6], [7, 8], [7, 2], [26, 9], [9, 10], [10, 11], [11, 9], [12, 14], [14, 16], [13, 15], [15, 17], [5, 12], [6, 13], [18, 19], [19, 20], [20, 21], [22, 23], [23, 24], [24, 25], [25, 22], [26, 16], [16, 18], [18, 21], [21, 17], [17, 27], [26, 28], [27, 29], [28, 30], [30, 31], [31, 32], [32, 29], [33, 34], [34, 35], [35, 36], [36, 37], [37, 38], [38, 39]];
-export const STARS = DOTS.length, SKY = { z: -46, y: 11.2, size: 7.2 };
+export const STARS = DOTS.length, SKY = { z: -46, y: 11.6, size: 6.8 };
 export const starAt = (st: Stage, i: number, out: { x: number; y: number; z: number }): void => { const [x, y] = DOTS[i % STARS]; out.x = st.x + x * SKY.size; out.y = SKY.y + y * SKY.size; out.z = st.back + SKY.z; };
 
 export class Lines {

@@ -48,7 +48,7 @@ export class People {
       const at = { x: st.x + x, z: st.front + z, h };
       if (stay && this.cast.has(id)) return;
       if (sim) { sim.hold(id, HELD); sim.place(id, null, { x: at.x, z: at.z, y: st.floor }, h); }
-      const a = this.actor(id); if (a) { a.anim = 'idle'; a.speed = 0; a.using = null; a.doing = 'At Lantern Night'; }
+      const a = this.actor(id); if (a) { if (!sim) Object.assign(a, { house: null, x: at.x, y: st.floor, z: at.z, heading: h }); a.anim = 'idle'; a.speed = 0; a.using = null; a.doing = 'At Lantern Night'; }
       this.cast.set(id, { id, spot: at, script: this.live(id), talk: 0 });
     };
     // With friends moored each household takes the next few places along, so nobody stands in anybody.
@@ -168,7 +168,7 @@ export class People {
       else if (q.t < q.edge + 3.7) { const l = q.path[q.path.length - 1]; a.x = l.x; a.z = l.z; a.heading = 0; a.speed = 0; a.anim = 'set-down'; }
       else { a.speed = 0; a.anim = q.t < q.edge + 4.6 ? 'idle' : 'wave'; }
     }
-    yield* this.walk(a, [{ x: this.st.x, z: this.st.front - 0.8 }, p.spot], 1.2, 'walk', () => this.called(p.id)); this.face(a, p.spot.h);
+    yield* this.back(a, p);
   }
   private *theirs(id: Id, a: Actor, p: Player, i: number, at: number): Script {
     const n = this.game.services.find('lantern')!.night()!, l = neighbourLantern(n, i), st = this.st, to = launchFor(st, l.lane); this.done.add(`${n.id} ${i}`);
@@ -177,7 +177,11 @@ export class People {
     while (this.seconds() < at - KNEEL_AT) yield;
     a.anim = 'set-down'; for (let t = 0; t < 3.8;) t += yield;
     a.anim = 'idle'; for (let t = 0; t < 1.6;) t += yield;
-    yield* this.walk(a, [{ x: st.x, z: st.front - 0.8 }, p.spot], 1.2, 'walk', () => this.called(id)); this.face(a, p.spot.h);
+    yield* this.back(a, p);
+  }
+  /** Up the other side of the landing, so whoever comes down next has room. */
+  private *back(a: Actor, p: Player): Script {
+    const { st } = this, x = st.x + (a.x < st.x ? 1.05 : -1.05); yield* this.walk(a, [{ x, z: st.landing.tip - 1.3 }, { x, z: st.front - 0.6 }, p.spot], 1.2, 'walk'); this.face(a, p.spot.h);
   }
   /** Who is holding what, worked out afresh so it is right after coming back too. */
   private cues(): void {

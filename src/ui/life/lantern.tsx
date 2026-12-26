@@ -27,17 +27,18 @@ function useEvening(): EveningService | undefined {
 
 /* ---------- The invitation, over the ordinary view ---------- */
 /** Which invitation has been folded away. It stays as a small lantern beside the menu, for later. */
-const folded = signal('');
+const folded = signal(''), opened = signal('');
 function Invitation() {
   const ev = useEvening(), i = ev?.invite();
   void state.value.clock.minute;
   if (!ev || !i) return null;
-  if (folded.value === i.key) return <Btn class="ln-later card" icon="lantern" size={26} label={`${i.title}. ${i.text}`} onClick={() => { folded.value = ''; }} />;
+  // Once we have been, it is only a way back, so it keeps to a corner.
+  if (folded.value === i.key || (i.kind === 'on' && opened.value !== i.key)) return <Btn class="ln-later card" icon="lantern" size={26} label={`${i.title}. ${i.text}`} onClick={() => { folded.value = ''; opened.value = i.key; }} />;
   return <section class="ln-invite card" aria-label={i.title}>
     <span class="ln-mark"><Icon name="lantern" size={30} /></span>
     <div class="grow"><h2>{i.title}</h2><p>{i.text}</p></div>
     <Btn class="chip coral" sound="confirm" onClick={() => ev.go()}>{i.go}</Btn>
-    <Btn class="round" icon="close" size={20} label="Not now" sound="back" onClick={() => { folded.value = i.key; }} />
+    <Btn class="round" icon="close" size={20} label="Not now" sound="back" onClick={() => { folded.value = i.key; opened.value = ''; }} />
   </section>;
 }
 hudParts.add({ id: 'lantern-invite', view: Invitation });

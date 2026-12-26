@@ -16,8 +16,10 @@ const PACE = 5;
 
 /* ---------- Where ---------- */
 /** World metres. The water is to the south, towards the camera. */
+/** How far the landing takes to come down, in metres. */
+export const SLOPE = 2.9;
 export interface Stage { x: number; front: number; back: number; floor: number; /** Half the width in use. */ half: number; landing: { w: number; /** Its far end. */ tip: number; low: number } }
-const make = (x: number, q: Walkway): Stage => ({ x, front: q.z1, back: q.z0, floor: JETTY_Y, half: 9.5, landing: { w: 3.4, tip: q.z1 + 5.4, low: 0.3 } });
+const make = (x: number, q: Walkway): Stage => ({ x, front: q.z1, back: q.z0, floor: JETTY_Y, half: 9.5, landing: { w: 3.4, tip: q.z1 + 4.6, low: 0.31 } });
 const isQuay = (w: Walkway) => w.x1 - w.x0 > w.z1 - w.z0 && w.z1 - w.z0 > 4.5;
 /** Open water in front of a stretch of quay, whoever may be moored there one day. */
 function clear(x: number, q: Walkway, walks: Walkway[], berths: Berth[]): boolean {
@@ -41,7 +43,7 @@ export function stageFor(s: S, walks: Walkway[] = WALKWAYS, berths: Berth[] = Ob
 /** Height underfoot. The landing slopes down gently enough for wheels, then lies flat just above the water. */
 export function floorAt(st: Stage, x: number, z: number): number {
   if (z <= st.front || Math.abs(x - st.x) > st.landing.w / 2 + 0.1) return st.floor;
-  return st.floor + (st.landing.low - st.floor) * clamp((z - st.front) / 3.2);
+  return st.floor + (st.landing.low - st.floor) * clamp((z - st.front) / SLOPE);
 }
 /** Where a lantern first touches the water, off the end of the landing. */
 export const launchFor = (st: Stage, lane: number): { x: number; z: number } => ({ x: st.x + (lane - 0.5) * (st.landing.w - 1.2), z: st.landing.tip + 0.42 });
@@ -49,17 +51,18 @@ export const launchFor = (st: Stage, lane: number): { x: number; z: number } => 
 export interface Afloat { x: number; z: number; y: number; turn: number }
 const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 /**
- * `drift` turned into metres on this stretch of water: gathered into the part people can see,
- * parted round the landing, and starting from wherever the lantern was set down.
+ * `drift` turned into metres on this stretch of water, starting from wherever the lantern was set down.
  */
 export function placeOf(l: Lantern, seconds: number, st: Stage, from: { x: number; z: number } = launchFor(st, l.lane), out: Afloat = { x: 0, y: 0, z: 0, turn: 0 }): Afloat {
   const t = Math.max(0, seconds - (l.floated ?? seconds)), d = drift(l, t);
-  let x = d.along * 7.9;
-  const z = st.front + 1.0 + 4.4 * (1 - Math.exp(-(d.out - 0.6) / 9)) ** 1.25, beside = st.landing.w / 2 + 0.5, near = 1 - ease((z - st.landing.tip - 0.1) / 1.6);
-  // Those on course for the landing pass to one side of it.
-  if (near > 0 && Math.abs(x) < beside + 1.2) { const side = x < 0 ? -1 : 1, clearX = beside + Math.abs(x) * 0.5; x += (side * clearX - x) * near; }
-  const k = ease(t / 16);
-  out.x = from.x + (st.x + x - from.x) * k; out.z = from.z + (z - from.z) * k; out.y = d.bob; out.turn = d.turn;
+  // The part of the water people can see, with a gap either side of the landing.
+  const side = d.along < 0 ? -1 : 1, beside = st.landing.w / 2 + 0.55, x = st.x + side * (beside + Math.abs(d.along) * 6.4), z = st.front + 1.0 + 4.0 * (1 - Math.exp(-(d.out - 0.6) / 9)) ** 1.25;
+  // Off the end first, then round the corner and in among the others.
+  const k = ease(t / 24), j = 1 - k, x1 = from.x + side * 0.5, z1 = Math.max(from.z, z) + 1.5, x2 = st.x + side * (beside + 1.1), z2 = z1 - 0.3;
+  const near = from.z > st.landing.tip - 0.5 && Math.abs(from.x - st.x) < beside;
+  out.x = near ? j * j * j * from.x + 3 * j * j * k * x1 + 3 * j * k * k * x2 + k * k * k * x : from.x + (x - from.x) * k;
+  out.z = near ? j * j * j * from.z + 3 * j * j * k * z1 + 3 * j * k * k * z2 + k * k * k * z : from.z + (z - from.z) * k;
+  out.y = d.bob; out.turn = d.turn;
   return out;
 }
 

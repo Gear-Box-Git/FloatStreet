@@ -46,9 +46,10 @@ export class Harbour {
     for (const [id, o] of this.gangways) o.visible = taken.has(id);
     for (const [id, o] of this.buoys) o.visible = !taken.has(id);
   }
-  setNight(night: number): void {
+  /** `dim` turns the bulbs down for a scene, below what the hour alone would do. */
+  setNight(night: number, dim = 1): void {
     const lit = Math.min(1, Math.max(0, (night - 0.3) / 0.4));
-    this.bulbInk.color.set('#efe6d2').lerp(LIT, lit);
+    this.bulbInk.color.set('#efe6d2').lerp(LIT, lit).multiplyScalar(0.12 + 0.88 * dim);
     (this.halos.material as PointsMaterial).opacity = lit * 0.62; this.halos.visible = lit > 0.01;
   }
 

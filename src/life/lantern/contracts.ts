@@ -40,6 +40,8 @@ export interface Act {
   path: { x: number; z: number }[];
   /** When they reach the edge, when paper meets water, and when it is over. */
   edge: number; touch: number; end: number;
+  /** It is on the water. */
+  down?: boolean;
 }
 export interface EveningService {
   /** The lantern being set down now. */

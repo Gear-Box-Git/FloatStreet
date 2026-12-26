@@ -128,7 +128,7 @@ const CLIPS: Record<Anim, Clip> = {
   'set-down': (p, c) => {
     const k = c.m.k, d = step(0, 1.15, c.t) * (1 - step(2.6, 3.7, c.t)), out = step(0.35, 1.3, c.t) * (1 - step(1.75, 2.5, c.t)), f = front(c);
     if (c.posture === 'stand') { p.hips.y -= 0.47 * k * d; p.hips.z = -0.06 * k * d; p.turn('hips', 0.42 * d); p.foot('L', c.m.hip[0] * 1.2, 0, 0.2 * k * d, 0.12, 0, 0.25 * d); p.foot('R', c.m.hip[0] * 1.1, 0.08 * k * d, -0.24 * k * d, 0.08, 0.8 * d, 0.15 * d); p.back(0.42 * d); p.head(0.12 + 0.1 * d); } else { p.back(0.5 * d); p.head(0.25); }
-    for (const s of SIDES) { p.touch(s, 0.12 * k, num(f.y - 0.03, c.posture === 'stand' ? 0.02 : 0.3, out), num(f.z - 0.02, (c.posture === 'stand' ? 0.66 : 0.72) * k, out), { palm: 0.9, wrist: 0.1, elbow: [0.6, -0.5, -0.5] }); p.hand(s, 'soft'); }
+    for (const s of SIDES) { p.touch(s, 0.12 * k, num(f.y - 0.03 - (c.posture === 'stand' ? 0.4 * k * d : 0), c.posture === 'stand' ? 0.02 : 0.3, out), num(f.z - 0.02, (c.posture === 'stand' ? 0.66 : 0.72) * k, out), { palm: 0.9, wrist: 0.1, elbow: [0.6, -0.5, -0.5] }); p.hand(s, 'soft'); }
   },
   clap: (p, c) => { const f = front(c), a = rise(c.t, 0.3), w = Math.abs(sin(c.t * 9 + c.seed * 5)); p.head(-0.04 + 0.02 * w, 0.1 * drift(c.now, 2)); for (const s of SIDES) { p.touch(s, 0.012 + 0.1 * w + 0.12 * (1 - a), f.y + 0.24 * a, f.z - 0.02, { palm: 0.15, wrist: 0.1, elbow: [0.9, -0.5, -0.2] }); p.hand(s, 'flat'); } },
   /** Folding, pressing the crease, holding it up to look. */

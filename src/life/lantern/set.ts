@@ -6,7 +6,7 @@ import { rng } from '@/core/util';
 import { lanternShapes } from './contracts';
 import type { Fleet } from './fleet';
 import { TABLE } from './people';
-import type { Stage } from './rules';
+import { SLOPE, type Stage } from './rules';
 
 /** The things brought out for the evening: a low landing, the long table, and the lit houses on the far side of the water. */
 const PLANKS = ['#c98d54', '#bd7d45', '#d49a62', '#b87a44', '#cb8a4c'];
@@ -14,7 +14,7 @@ const build = (art: ArtService, draw: (k: Kit) => void): Object3D => { const k =
 
 /** Wide boards from the quay down to a hand's breadth above the water. Gentle enough for wheels. */
 function landing(k: Kit, st: Stage): void {
-  const { w, tip, low } = st.landing, slope = 3.2, z0 = st.front + 0.05, fall = Math.atan2(st.floor - low, slope), r = rng(41), long = Math.hypot(slope, st.floor - low);
+  const { w, tip, low } = st.landing, slope = SLOPE, z0 = st.front + 0.05, fall = Math.atan2(st.floor - low, slope), r = rng(41), long = Math.hypot(slope, st.floor - low);
   const at = (d: number): { y: number; z: number; rx: number } => (d < long ? { y: st.floor - Math.sin(fall) * d, z: z0 + Math.cos(fall) * d, rx: fall } : { y: low, z: z0 + slope + (d - long), rx: 0 });
   const all = long + (tip - z0 - slope), n = Math.round(all / 0.36), step = all / n;
   for (let i = 0; i < n; i++) { const p = at((i + 0.5) * step); k.box([w - 0.16, 0.06, step - 0.018], [st.x, p.y - 0.036 + r() * 0.004, p.z], { surface: 'wood', colour: PLANKS[Math.floor(r() * PLANKS.length)], shade: (r() - 0.5) * 0.18, round: 0, rot: [p.rx, 0, 0] }); }

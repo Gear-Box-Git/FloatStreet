@@ -88,14 +88,16 @@ export class Evening implements EveningService {
     if (this.phase === 'away') return;
     const { game } = this, sim = game.services.find('sim'), n = this.net?.night() ?? this.night;
     // Whatever is still in our hands goes on the water with the others.
-    if (this.act && this.act.t < this.act.touch) this.act = null;
+    this.act = null;
     for (const id of this.inHand()) this.net?.float(id);
     this.credit();
     this.act = null; this.moment = 0; this.paused = false; this.left0 = n?.id ?? '';
     const joined = !!n && this.s.facts['lantern.joined'] === n.id;
     for (const id of this.family()) {
       const at = this.homes.get(id), house = this.s.houses[at?.house ?? ''] ? at!.house : this.s.player.house, h = this.s.houses[house!];
-      if (sim && h) sim.place(id, house, at && at.house === house ? at : { x: h.raft.w / 2, y: 0, z: h.raft.d - 0.6 }, at?.heading ?? 0);
+      if (!h) continue;
+      const to = at && at.house === house ? { x: at.x, y: at.y, z: at.z } : { x: h.raft.w / 2, y: 0, z: h.raft.d - 0.6 }, a = game.actors.get(id);
+      if (sim) sim.place(id, house, to, at?.heading ?? 0); else if (a) Object.assign(a, { house, ...to, speed: 0, anim: 'idle' });
     }
     if (sim) for (const [id, a] of game.actors) if (a.held === HELD) sim.hold(id, null);
     // The evening took as long as it takes. Only our own Saturday moves on, never a friend's or a Tuesday.
@@ -239,8 +241,8 @@ export class Evening implements EveningService {
     if (this.paused) { if (game.mode.id === 'live' && !game.services.find('quests')?.talk()) { this.paused = false; game.setMode('lantern'); } return; }
     const a = this.act;
     if (a) {
-      const was = a.t; a.t += dt;
-      if (was < a.touch && a.t >= a.touch) { if (net.float(a.lantern)) { this.credit(); game.services.find('audio')?.play('lantern', { volume: 0.9 }); } this.changed(); }
+      a.t += dt;
+      if (a.t >= a.touch && !a.down) { a.down = true; if (net.float(a.lantern)) { this.credit(); game.services.find('audio')?.play('lantern', { volume: 0.9 }); } this.changed(); }
       if (a.t >= a.end) { this.act = null; this.hands.delete(a.lantern); this.go_('quay'); }
     }
     const { made, goal } = net.tally(), n = net.night();

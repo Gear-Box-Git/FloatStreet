@@ -118,6 +118,12 @@ export class Scene {
     });
     if (n) for (const l of Object.values(n.lanterns)) { if (l.floated !== null && l.floated <= t + 0.5) this.out.push({ id: l.id, style: l.style, look: l.look, at: placeOf(l, t, st), age: t - l.floated }); }
     else for (const o of kept!.ours) this.out.push({ id: o.id, style: o.style, look: o.look, at: placeOf({ ...o, by: '', floated: 40 }, t, st), age: 900 });
+    this.apart();
+  }
+  /** Paper does not pass through paper. The same nudge on every device, because the places are the same. */
+  private apart(): void {
+    const { out } = this;
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const a = out[i].at, b = out[j].at, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 0.66 || d < 1e-4) continue; const k = ((0.66 - d) / d) * 0.4; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
   }
   private float(fleet: Fleet, shine: Shine, swell: number, bright: number, calm: boolean): void {
     const m = this.ev.moment;
@@ -195,8 +201,10 @@ export class Scene {
     const span = tall ? 4.6 : short ? 11 : 6.5; this.pan.x = clamp(this.pan.x, -span, span); this.pan.y = clamp(this.pan.y, -0.06, 0.2);
     // The picture: everyone in a row, houses behind, water and landing in front.
     let x = st.x + this.pan.x, y = tall ? 1.7 : 2.35, z = st.front - 4.6, yaw = this.pan.x * 0.012, pitch = (tall ? 0.2 : 0.168) + this.pan.y, distance = tall ? 30 : short ? 20.5 : 22.3, speed = 1.7;
-    if (lit) { y += 1.9; pitch -= tall ? 0.09 : 0.075; distance += tall ? 5 : 3; }
-    if (m >= 0) { const up = ease((m - 4) / 5) * (1 - 0.45 * ease((m - MOMENT.lamps) / 6)); y += 5.6 * up; pitch = pitch * (1 - up) + 0.045 * up; distance += (tall ? 12 : 9) * up; speed = 1.1; }
+    // Afterwards it opens out, so the sky they made is in the picture too.
+    const wide = (k: number, d: number, h: number, p: number) => { y += (h - y) * k; pitch += (p + this.pan.y - pitch) * k; distance += (d - distance) * k; };
+    if (lit) wide(1, tall ? 42 : 33, 4.8, tall ? 0.09 : 0.062);
+    if (m >= 0) { wide(ease((m - 3.5) / 5), tall ? 46 : 37, 5.0, tall ? 0.09 : 0.07); wide(ease((m - MOMENT.lamps) / 6), tall ? 42 : 33, 4.8, tall ? 0.09 : 0.062); speed = 1.1; }
     if (a) {
       const q = a.path[a.path.length - 1], l = this.out.find((o) => o.id === a.lantern), k = ease(a.t / (a.edge * 0.9)), f = ease((a.t - a.touch - 0.4) / 2.5), e = ease((a.t - a.end + 1.4) / 1.4), lx = l?.at.x ?? q.x, lz = l?.at.z ?? st.landing.tip + 0.4;
       const cx = q.x + (lx - q.x) * f * 0.7, cz = q.z + 0.3 + (lz - q.z) * f * 0.6; k > 0 && (x += (cx - x) * k, y += (0.95 - 0.35 * f - y) * k, z += (cz - z) * k, yaw += (0.42 - 0.25 * f) * k, pitch += (0.15 + 0.1 * f - pitch) * k, distance += ((tall ? 9.5 : 6.6) + 2.6 * f - distance) * k); speed = 2.6 - 1.2 * e;
