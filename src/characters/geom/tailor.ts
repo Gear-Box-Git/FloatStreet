@@ -23,7 +23,13 @@ export interface TorsoCut {
   /** Metres off the body, and how it grows towards the hem. */ ease: number; flare?: number;
   /** 0 clings, 1 bridges every hollow. */ taut?: number; /** 0 follows the body down, 1 hangs straight from the chest. */ drape?: number;
   /** Depth of soft folds, metres. */ folds?: number; ink: Ink; rows?: number;
+  /** Open down the front. See Split. */ split?: Split; /** Cut only some columns, for aprons. */ only?: (c: number) => boolean; /** A clean edge for deep necklines that get a trim. */ even?: boolean;
 }
+/**
+ * An open front: the body column each front edge runs along, by share of the trunk (0 is the middle, 7 the armhole).
+ * `left` is the wearer's left, so positive is an open gap and negative laps across. `over` 1 puts the left side on top.
+ */
+export interface Split { left: (q: number) => number; right: (q: number) => number; over?: 1 | -1; lap?: number }
 /** A finished sheet of cloth that details can be sewn to. */
 export class Panel {
   constructor(readonly buf: Buf, readonly rows: number[][], readonly closed: boolean) {}
@@ -45,6 +51,12 @@ export class Tailor {
   look!: Look; private shapeDefaults: Record<string, number> = {}; private printSlot = 1; tag = 0;
   /** Metres added so outer layers clear inner ones. */
   level = 0;
+  /** Worn beneath a bib and straps, so it must lie flat. */
+  tucked = false;
+  /** Cut for someone who is always sitting: less cloth in the skirt, so it lies on the lap. */
+  seated = false;
+  /** A top with a buttoned coat over it: hoods stay in and long hems hang close. An apron counts for hems only. */
+  under: '' | 'coat' | 'apron' = '';
   constructor(readonly bs: BodySurf, readonly m: Measures, readonly head: HeadSurf, readonly body: Body, readonly skin: RGB) {}
   begin(look: Look, defaults: Record<string, number>, printSlot: number, tag: number, level: number): void { this.look = look; this.shapeDefaults = defaults; this.printSlot = printSlot; this.tag = tag; this.level = level; }
   /** Things under this garment may now be left out. Called after each garment, outermost first. */
@@ -58,12 +70,16 @@ export class Tailor {
     let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf()));
     b.tag = this.tag * 4 + (typeof ink.colour === 'number' ? ink.colour : 3); return b;
   }
+  /** Which of the three colours prints use. */
+  get printInk(): 0 | 1 | 2 { return this.printSlot as 0 | 1 | 2; }
   rgb(ink: Ink): RGB { return vivid(rgb(typeof ink.colour === 'number' ? this.look.c[ink.colour] : ink.colour, ink.shade ?? 0)); }
   private inkOf(ink: Ink): RGB | undefined { return ink.print && this.look.print ? vivid(rgb(this.look.c[this.printSlot])) : undefined; }
 
   /* ----- Reading the body ----- */
   /** Trunk row for a share. */
   row(q: number): number { const a = this.bs.torso.at; let i = 0; while (i < a.length - 2 && a[i + 1] < q) i++; return i + sat((q - a[i]) / (a[i + 1] - a[i])); }
+  /** Share of the trunk for a row: the other way round from `row`. */
+  share(r: number): number { const a = this.bs.torso.at, i = Math.max(0, Math.min(a.length - 2, Math.floor(r))); return num(a[i], a[i + 1], r - i); }
   torso(r: number, c: number): Spot {
     const f = Math.floor(c); if (f !== c) { const a = this.torso(r, f), b = this.torso(r, f + 1), t = c - f; return { p: mix(a.p, b.p, t), n: norm(mix(a.n, b.n, t)), w: blendW(a.w, b.w, t) }; }
     return this.sheet(this.bs.torso.rows, r, ((c % TC) + TC) % TC);
@@ -82,8 +98,12 @@ export class Tailor {
 
   /* ----- Trunk ----- */
   trunk(cut: TorsoCut): Panel & { hole: Map<number, number> } {
+    if (this.tucked) cut = { ...cut, ease: Math.min(cut.ease, 0.0065), taut: (cut.taut ?? 0.6) * 0.3, drape: 0.1, flare: 0, folds: (cut.folds ?? 0) * 0.4 };
     const { bs } = this, [h0, h1] = bs.hole, low = this.row(cut.hem), n1 = cut.rows ?? 7, taut = cut.taut ?? 0.6, drape = cut.drape ?? 0.4, ease = cut.ease + this.level;
-    const neck = Array.from({ length: TC + 1 }, (_, c) => this.row(cut.neck(c > TC / 2 ? c - TC : c)));
+    const sp = cut.split, along = (r: number, c: number): number => {
+      const s = c > TC / 2 ? c - TC : c; if (!sp || Math.abs(s) >= 7) return c; const q = this.share(r), L = sp.left(q), R = sp.right(q); return s === 0 ? (L + R) / 2 : s > 0 ? num(L, 7, (s - 1) / 6) : num(R, -7, (-s - 1) / 6);
+    }, near = (r: number, c: number) => ((Math.round(along(r, c)) % TC) + TC) % TC;
+    const neck = Array.from({ length: TC + 1 }, (_, c) => this.row(cut.neck(sp && (c < 7 || c > TC - 7) ? ((x) => (x > TC / 2 ? x - TC : x))(along(this.row(1.06), c)) : c > TC / 2 ? c - TC : c)));
     const topMax = Math.max(...neck), short = topMax < h0; // stops below the arms, like trousers
     const list = short ? Array.from({ length: n1 + 1 }, (_, i) => num(low, topMax, i / n1)) : [...Array.from({ length: n1 }, (_, i) => num(low, h0, i / n1)), ...Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i)];
     if (topMax > h1) for (let i = 1; i <= 3; i++) list.push(num(h1, topMax, i / 3));
@@ -91,7 +111,7 @@ export class Tailor {
     // Above the shoulder every column glides to its own neck height, so collars are even.
     for (let i = list.length - 3; i < list.length && topMax > h1; i++) for (let c = 0; c <= TC; c++) if (neck[c] > h1) at[i][c] = num(h1, neck[c], (i - (list.length - 4)) / 3);
     const isHole = (r: number, c: number) => bs.torso.rows[Math.floor(r)]?.[c] < 0 && Number.isInteger(r);
-    const spots = at.map((row) => row.map((r, c) => this.torso(r, c))), pos = spots.map((row, i) => row.map((s, c) => mad(s.p, s.n, ease * (topMax > h1 ? num(1, 0.35, step(h1, topMax, list[i])) : 1) + (cut.flare ?? 0) * Math.max(0, 1 - i / n1) ** 1.5 * (isHole(at[i][c], c % TC) ? 0 : 1))));
+    const spots = at.map((row) => row.map((r, c) => this.torso(r, along(r, c)))), pos = spots.map((row, i) => row.map((s, c) => mad(s.p, s.n, ease * (topMax > h1 ? num(1, sp || cut.even ? 0.75 : 0.35, step(h1, topMax, list[i])) : 1) + (cut.flare ?? 0) * Math.max(0, 1 - i / n1) ** 1.5 * (isHole(at[i][c], c % TC) ? 0 : 1))));
     const bodyR = (p: V3) => Math.hypot(p[0], p[2] + 0.008), scaleTo = (p: V3, r: number) => { const k = r / (bodyR(p) || 1); p[0] *= k; p[2] = (p[2] + 0.008) * k - 0.008; };
     const holeIdx = list.map((r) => Array.from({ length: TC + 1 }, (_, c) => r > h0 && r < h1 && isHole(r, c % TC)));
     // Bridge hollows across each row.
@@ -100,10 +120,12 @@ export class Tailor {
     const slip = num(1.6, 0.12, drape), from = short ? 0 : list.indexOf(h0) + 1;
     for (let i = from - 1; i >= 0; i--) pos[i].forEach((p, c) => { const up = pos[i + 1][c], want = bodyR(up) - Math.abs(up[1] - p[1]) * slip, r = bodyR(p); if (want > r) scaleTo(p, num(r, want, 0.35 + 0.65 * drape)); });
     if (cut.folds) pos.forEach((row, i) => { if (list[i] >= h0) return; row.forEach((p, c) => { const a = ((c % TC) / TC) * Math.PI * 2, y = p[1], k = 1 - i / n1; scaleTo(p, bodyR(p) + cut.folds! * (0.55 * lumps(Math.cos(a) * 3.4, y * 22, Math.sin(a) * 3.4) + 0.5 * k * Math.sin(a * 7 + y * 9))); }); });
-    relax(pos, 2, 0.4, (r, c) => holeIdx[r][c]);
+    relax(pos, 2, 0.4, (r, c) => holeIdx[r][c] || (!!sp && c % TC === 0));
     pos.forEach((row, i) => row.forEach((p, c) => { if (list[i] > h1) return; const s = spots[i][c], d = (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1] + (p[2] - s.p[2]) * s.n[2]; if (d < ease * 0.8) { const q = mad(p, s.n, ease * 0.8 - d); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } }));
     // Whatever an outer layer hides lies flat, so it cannot bulge out past the edge.
-    pos.forEach((row, i) => row.forEach((_, c) => { if (this.hidden('torso', at[i][c], c % TC)) row[c] = mad(spots[i][c].p, spots[i][c].n, 0.003); }));
+    pos.forEach((row, i) => row.forEach((_, c) => { if (this.hidden('torso', at[i][c], near(at[i][c], c))) row[c] = mad(spots[i][c].p, spots[i][c].n, 0.003); else if (sp?.over) { const e = c > TC / 2 ? c - TC : c; if (e * sp.over > 0 && e * sp.over < 7) row[c] = mad(row[c], spots[i][c].n, (sp.lap ?? 0.004) * step(7, 5.6, along(at[i][c], c) * sp.over)); } }));
+    // Rows that ran out of cloth at a scooped neck or a V fold onto the edge itself.
+    if (sp || cut.even) for (let i = 1; i < pos.length; i++) for (let c = 0; c <= TC; c++) if (at[i][c] === at[i - 1][c]) pos[i][c] = [...pos[i - 1][c]] as V3;
     pos.forEach((row) => { row[TC] = row[0]; });
     // Bodies tilt at the hips but hems are cut level.
     const level = pos[0].reduce((a, p) => a + p[1] / (TC + 1), 0); if (!short) { const drop = pos[0].map((p) => (level - p[1]) * 0.85), m = Math.min(5, n1); for (let i = 0; i < m; i++) pos[i].forEach((p, c) => { if (c < TC) p[1] += drop[c] * (1 - i / m); }); }
@@ -111,9 +133,12 @@ export class Tailor {
     const b = this.buf(cut.ink), col = this.rgb(cut.ink), ink = this.inkOf(cut.ink), h = short ? list.length - 1 : list.indexOf(h0), us = [0]; for (let c = 1; c <= TC; c++) us.push(us[c - 1] + len(sub(pos[h][c], pos[h][c - 1])));
     const vs = pos.map(() => new Array<number>(TC + 1).fill(0)); for (let c = 0; c <= TC; c++) { vs[h][c] = 1; for (let i = h - 1; i >= 0; i--) vs[i][c] = vs[i + 1][c] - len(sub(pos[i][c], pos[i + 1][c])); for (let i = h + 1; i < pos.length; i++) vs[i][c] = vs[i - 1][c] + len(sub(pos[i][c], pos[i - 1][c])); }
     const hole = new Map<number, number>(), rows = pos.map((row, i) => row.map((p, c) => { const id = b.v(p, col, spots[i][c].w, [us[c], vs[i][c]], ink), body = Number.isInteger(at[i][c]) ? bs.torso.rows[at[i][c]][c % TC] : -1; if (body >= 0 && c < TC) hole.set(body, id); return id; }));
-    const gone = (r: number, c: number) => [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].every(([i, j]) => this.hidden('torso', at[i][j], j % TC));
-    b.sheet(rows, false, (r, c) => { const e = c >= TC / 2 ? TC - 1 - c : c; return !(list[r] >= h0 && list[r] < h1 && e >= 7 && e < 11) && !gone(r, c); });
-    const lo = low + 0.5; this.pending.push((part, r, c) => part === 'torso' && r > lo && r < neck[Math.round(c) % TC] - (topMax > h1 ? 2.1 : 0.7));
+    const gone = (r: number, c: number) => [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].every(([i, j]) => this.hidden('torso', at[i][j], near(at[i][j], j)));
+    b.sheet(rows, false, (r, c) => { if ((sp && (c === 0 || c === TC - 1)) || (cut.only && !cut.only(c))) return false; const e = c >= TC / 2 ? TC - 1 - c : c; return !(list[r] >= h0 && list[r] < h1 && e >= 7 && e < 11) && !gone(r, c); });
+    const lo = low + 0.5; this.pending.push((part, r, c) => {
+      if (part !== 'torso' || r <= lo || r >= neck[Math.round(c) % TC] - (sp || cut.even ? 0.35 : topMax > h1 ? 2.1 : 0.7) || (cut.only && !(cut.only(Math.floor(c)) && cut.only((Math.floor(c) + TC - 1) % TC)))) return false; if (!sp) return true;
+      const x = c > TC / 2 ? c - TC : c, q = this.share(r), L = sp.left(q), R = sp.right(q); return x > L + 0.15 || x < R - 0.15;
+    });
     return Object.assign(new Panel(b, rows, true), { hole });
   }
 
@@ -267,7 +292,7 @@ export const garments = new Registry<GarmentCut>('garments');
 /* ----- Cloth helpers ----- */
 /** Small bright things wash out in sunlight, so dye clothes a little deeper than walls. */
 const vivid = (c: RGB): RGB => { const l = c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07; return c.map((x) => Math.max(x * 0.4, Math.min(1, l + (x - l) * 1.3))) as RGB; };
-function hullRadius(pts: V3[]): (p: V3) => number {
+export function hullRadius(pts: V3[]): (p: V3) => number {
   const q = pts.map((p) => [p[0], p[2] + 0.008] as [number, number]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
   const hull = [...half(q), ...half([...q].reverse())];
   return (p) => {
@@ -277,7 +302,7 @@ function hullRadius(pts: V3[]): (p: V3) => number {
   };
 }
 /** Turn "how far does it reach this way" into the outline that touches all of them. */
-function supportToRadius(h: number[], k: number, n: number): number { let r = Infinity; for (let d = -7; d <= 7; d++) r = Math.min(r, h[(k + d + n) % n] / Math.cos((d / n) * Math.PI * 2)); return r; }
+export function supportToRadius(h: number[], k: number, n: number): number { let r = Infinity; for (let d = -7; d <= 7; d++) r = Math.min(r, h[(k + d + n) % n] / Math.cos((d / n) * Math.PI * 2)); return r; }
 function relax(pos: V3[][], rounds: number, amount: number, skip: (r: number, c: number) => boolean): void {
   const n = pos[0].length - 1;
   for (let k = 0; k < rounds; k++) {

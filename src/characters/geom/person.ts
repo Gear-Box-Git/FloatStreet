@@ -24,6 +24,10 @@ export const outfitOf = (r: Resident): Outfit => r.outfits[r.wearing] ?? r.outfi
 const ORDER: ClothingLayer[] = ['scarf', 'coat', 'dress', 'top', 'legs', 'shoes', 'hat', 'glasses'];
 const LEVEL: Record<ClothingLayer, number> = { scarf: 0, coat: 0.016, dress: 0, top: 0.004, legs: 0, shoes: 0, hat: 0, glasses: 0 };
 
+/** Tops that need room under a coat, and tops that have to lie flat under a bib. */
+const THICK: Record<string, number> = { 'top-jumper': 0.008, 'top-hoodie': 0.01, 'top-waistcoat': 0.009, 'top-sailor': 0.004 };
+const FLAT = new Set(['top-hoodie', 'top-waistcoat', 'top-kurta', 'top-pyjama', 'top-blouse', 'top-sailor', 'top-polo', 'top-wrap', 'top-rash']);
+
 interface Bare { bs: BodySurf; heads: HeadPart[]; m: Measures; rig: Rig }
 const bare = new Map<string, Bare>();
 /** Bodies are kept for a while: changing a shirt should not sculpt a face again. */
@@ -39,9 +43,10 @@ export function buildPerson(r: Resident): Built {
   const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
   const order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  t.seated = r.aids.some((a) => a.def === 'aid-wheelchair');
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
-    const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
+    const def = clothing.get(p.def), bib = order !== ORDER; t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = layer !== 'top' || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
   }
 
   for (const a of r.aids) if (garments.has(a.def)) { t.begin(a.look, {}, 1, TAGS.indexOf('aid'), 0); garments.get(a.def).cut(t); t.end(); }
