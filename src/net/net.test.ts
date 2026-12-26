@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from '@/app/newGame';
 import { newId, rng } from '@/core/util';
 import type { GameState } from '@/core/types';
+import { items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { World, type Player } from '../../tests/support/net';
 import * as check from './check';
@@ -255,7 +256,7 @@ describe('visiting', () => {
 });
 
 describe('helping', () => {
-  const chair = (id: string) => ({ house: '', item: { id, def: Object.values(newGame().houses.home.items)[0].def, look: red, at: { kind: 'deck' as const }, x: 6, y: 0, z: 11, rot: 0 } });
+  const plant = (id: string) => ({ house: '', item: { id, def: items.has('plant-spiky') ? 'plant-spiky' : items.all()[0].id, look: red, at: { kind: 'deck' as const }, x: 11, y: 0, z: 10.3, rot: 0 } });
   it('changes nothing without permission', async () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'), before = ann.s.houses.home;
     bo.game.store.dispatch('exterior.set', { house: ann.full('home'), patch: { hullLook: red } });
@@ -269,7 +270,7 @@ describe('helping', () => {
     expect(ann.events.at(-1)).toMatchObject({ type: 'friends.ask', e: { name: 'Bo' } });
     ann.friends.allowHelp(bo.id, true); await w.run(0.2);
     expect(bo.friends.friends().find((f) => f.name === 'Ann')!.weMayHelp).toBe(true);
-    expect(bo.game.store.dispatch('item.add', { ...chair(id), house: ann.full('home') }).ok).toBe(true);
+    expect(bo.game.store.dispatch('item.add', { ...plant(id), house: ann.full('home') }).ok).toBe(true);
     await w.run(0.5);
     expect(ann.s.houses.home.items[id]).toBeDefined(); agrees(bo.s, ann); agrees(cy.s, ann);
     expect(ann.s.shells).toBeLessThan(shells[0]); expect(bo.s.shells).toBe(shells[1]);
@@ -295,7 +296,7 @@ describe('helping', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'), id = newId('item');
     ann.game.store.dispatch('sim.write', { apply: (s) => { s.shells = 0; } });
     ann.friends.allowHelp(bo.id, true); await w.run(0.2);
-    bo.game.store.dispatch('item.add', { ...chair(id), house: ann.full('home') });
+    bo.game.store.dispatch('item.add', { ...plant(id), house: ann.full('home') });
     expect(bo.s.houses[ann.full('home')].items[id]).toBeDefined();
     await w.run(0.5);
     expect(bo.toasts.at(-1)).toMatch(/more shells/); agrees(bo.s, ann); expect(bo.game.store.canUndo).toBe(false);
