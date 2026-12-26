@@ -26,7 +26,7 @@ function starterHouse(): House {
   addRoom(h, makeRoom('bathroom', { x: 5, z: 1 }, true, 'home.bath'));
   addRoom(h, makeRoom('living', { x: 1, z: 5 }, true, 'home.living'));
   addRoom(h, makeRoom('kitchen', { x: 6, z: 5 }, true, 'home.kitchen'));
-  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.5, 9.4, 0, look('fern', 'bottle', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
+  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.5, 9.4, 0, look('#2f9a5e', '#2b8048', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
   deckItem(h, 'rug-check', 2.6, 10.8); deckItem(h, 'coffee-table', 2.6, 10.9);
   return h;
 }

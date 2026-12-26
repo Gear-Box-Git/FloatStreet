@@ -33,7 +33,7 @@ addLabView('surfaces', (into, q, { art, scene, renderer }) => {
   const list: [Surface, string][] = [['plank', 'oak'], ['wood', 'oak'], ['brick', 'coral'], ['brick', 'sage'], ['tile', 'white'], ['tile', 'tide'], ['siding', 'salmon'], ['shingle', 'navy'], ['fabric', 'mist'], ['paint', 'cream'], ['leaf', 'fern'], ['metal', 'chalk'], ['chrome', 'chalk'], ['ceramic', 'red']];
   const only = q.get('surfaces'), g = new Group();
   list.filter(([s]) => !only || only.split(',').includes(s)).forEach(([s, c], i) => {
-    const k = art.kit(look(c)); k.box([1.9, 1.5, 0.06], [0, 0.75, -0.95], { surface: s, colour: 0, round: 0.003 }).box([1.9, 0.06, 1.9], [0, -0.03, 0], { surface: s, colour: 0, round: 0.003 }).sphere(0.25, [0, 0.25, 0.2], { surface: s, colour: 0 });
+    const k = art.kit(look(c)); k.box([1.9, 1.5, 0.06], [0, 0.75, -0.95], { surface: s, colour: 0, round: 0.003 }).box([1.9, 0.06, 1.9], [0, 0.03, 0], { surface: s, colour: 0, round: 0.003 }).sphere(0.25, [0, 0.31, 0.2], { surface: s, colour: 0 });
     const o = art.toObject(k.finish().parts); o.position.set((i % 5) * 2.1, 0, Math.floor(i / 5) * 3); g.add(o);
   });
   into.add(g);

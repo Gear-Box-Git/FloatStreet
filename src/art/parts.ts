@@ -27,15 +27,17 @@ export function knob(k: Kit, x: number, y: number, z: number, colour: Colour, r 
 /** Rolled-rim flower pot with soil. Returns the height of the soil. */
 export function pot(k: Kit, r: number, h: number, at: Vec, colour: Colour): number {
   const [x, y, z] = at, rim = Math.min(0.06, h * 0.2);
-  k.lathe([[0, 0], [r * 0.68, 0], [r * 0.72, 0.008], [r * 0.9, h - rim], [r * 0.99, h - rim], [r * 1.03, h - rim * 0.5], [r * 0.98, h], [r * 0.86, h], [r * 0.83, h - rim * 0.6]], [x, y, z], { surface: 'ceramic', colour });
+  // Small pots keep the outline and lose the softened lip, which nobody could see.
+  k.lathe(r < 0.12 ? [[r * 0.7, 0], [r * 0.9, h - rim], [r, h - rim], [r, h], [r * 0.84, h - rim * 0.6]]
+    : [[0, 0], [r * 0.68, 0], [r * 0.72, 0.008], [r * 0.9, h - rim], [r * 0.99, h - rim], [r * 1.03, h - rim * 0.5], [r * 0.98, h], [r * 0.86, h], [r * 0.83, h - rim * 0.6]], [x, y, z], { surface: 'ceramic', colour });
   k.cylinder(r * 0.85, r * 0.85, 0.01, [x, y + h - rim * 0.6, z], { surface: 'rubber', colour: '#3b2a20', round: 0, sides: 16 });
   return y + h - rim * 0.6;
 }
 
 /** A clump of rounded leaves over a mound, darker low down, with flowers on top. */
-export function bush(k: Kit, o: { at: Vec; size: Vec; leaves: number; r: number; seed: number; colour: Colour; flowers?: number; flower?: Colour; full?: boolean }): void {
+export function bush(k: Kit, o: { at: Vec; size: Vec; leaves: number; r: number; seed: number; colour: Colour; flowers?: number; flower?: Colour; full?: boolean; /** Sides per leaf; more for big plants seen close. */ sides?: number }): void {
   const rand = rng(o.seed), golden = Math.PI * (3 - Math.sqrt(5));
-  const blob = new SphereGeometry(1, 6, 4), n = new Vector3(), up = new Vector3(0, 1, 0), q = new Quaternion();
+  const blob = new SphereGeometry(1, o.sides ?? 6, (o.sides ?? 6) > 6 ? 4 : 3), n = new Vector3(), up = new Vector3(0, 1, 0), q = new Quaternion();
   const spot = (i: number, of: number, out: number): { p: Vec; low: number } => {
     // Sunflower spread over the dome (or the whole ball), which avoids clumps without looking like a grid.
     const t = (i + 0.5) / of, y = o.full ? 1 - 1.75 * t : 1 - t, ring = Math.sqrt(1 - y * y), a = i * golden + rand() * 0.7;
@@ -47,11 +49,11 @@ export function bush(k: Kit, o: { at: Vec; size: Vec; leaves: number; r: number;
   for (let i = 0; i < o.leaves; i++) {
     const { p, low } = spot(i, o.leaves, 1), r = o.r * (0.75 + rand() * 0.5);
     q.setFromUnitVectors(up, n.set(n.x + (rand() - 0.5) * 0.9, n.y + 0.25, n.z + (rand() - 0.5) * 0.9).normalize());
-    k.geometry(blob.clone(), { surface: 'leaf', colour: o.colour, shade: 0.1 - low * 0.34 + (rand() - 0.5) * 0.18, matrix: new Matrix4().compose(new Vector3(...p), q, new Vector3(r, r * 0.55, r * 0.85)) });
+    k.geometry(blob.clone(), { surface: 'leaf', colour: o.colour, shade: Math.min(0.03, -0.02 - low * 0.36 + (rand() - 0.5) * 0.2), matrix: new Matrix4().compose(new Vector3(...p), q, new Vector3(r, r * 0.55, r * 0.85)) });
   }
   for (let i = 0; i < (o.flowers ?? 0); i++) {
-    const { p } = spot(i * 0.8, o.flowers!, 1.13);
-    k.geometry(new SphereGeometry(o.r * 0.3, 6, 4), { surface: 'paper', colour: o.flower ?? 'white', shade: rand() * 0.25, matrix: new Matrix4().makeTranslation(...p) });
+    const { p } = spot(i * 0.82, o.flowers!, 1.24);
+    k.geometry(new SphereGeometry(o.r * 0.34, 5, 3), { surface: 'paper', colour: o.flower ?? 'white', shade: rand() * 0.25, matrix: new Matrix4().makeTranslation(...p) });
   }
 }
 

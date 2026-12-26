@@ -95,13 +95,13 @@ function silhouette(ground: string): string {
 
 class Studio {
   private renderer: WebGLRenderer; private scene = new Scene(); private camera = new PerspectiveCamera(24, 1, 0.1, 100);
-  private sun = new DirectionalLight('#fff1dc', 2.5); private out = document.createElement('canvas');
+  private sun = new DirectionalLight('#fff1dc', 1.85); private out = document.createElement('canvas');
   constructor() {
     this.renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    const r = this.renderer; r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.toneMapping = NeutralToneMapping; r.toneMappingExposure = 1;
+    const r = this.renderer; r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.toneMapping = NeutralToneMapping; r.toneMappingExposure = 0.93;
     const gen = new PMREMGenerator(r); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.42; gen.dispose();
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
-    this.scene.add(this.sun, this.sun.target, new HemisphereLight('#dfeefa', '#c9b79f', 0.75), new AmbientLight('#ffffff', 0.12));
+    this.scene.add(this.sun, this.sun.target, new HemisphereLight('#dfeefa', '#cdbfae', 0.95), new AmbientLight('#ffffff', 0.12));
   }
 
   async shoot(object: Object3D, f: Frame): Promise<string> {

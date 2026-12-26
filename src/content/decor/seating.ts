@@ -15,20 +15,22 @@ function upholstered(k: Kit, w: number, d: number, back: number, arm: number, se
   for (const s of [-1, 1]) k.cushion([arm, 0.45, d - 0.04], [s * (w - arm) / 2, 0.375, 0.02], 0.2, { ...f, round: 0.095 });
   const one = inside / seats;
   for (let i = 0; i < seats; i++) k.cushion([one - 0.008, 0.165, d - 0.29], [(i - (seats - 1) / 2) * one, 0.425, 0.125], 0.6, { ...f, round: 0.055, shade: 0.05 });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) k.cylinder(0.034, 0.024, 0.15, [x * (w / 2 - 0.16), 0.075, z * (d / 2 - 0.14)], { surface: 'wood', colour: 2 });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) k.cylinder(0.034, 0.024, 0.15, [x * (w / 2 - 0.16), 0.075, z * (d / 2 - 0.14)], { surface: 'wood', colour: 2, sides: 10 });
 }
 
-const sofaSize = (s: Record<string, number>) => ({ w: 1.9 + 0.6 * val(s, 'width'), d: 0.95, h: 0.73 + 0.2 * val(s, 'back') });
+const sofaBack = (s: Record<string, number>) => 0.73 + 0.2 * val(s, 'back');
+// With a low back the scatter cushions are the tallest thing.
+const sofaSize = (s: Record<string, number>) => ({ w: 1.9 + 0.6 * val(s, 'width'), d: 0.95, h: Math.max(sofaBack(s), 0.84) });
 piece({
   id: 'sofa-three', name: 'Three-seat sofa', category: 'seating', mount: 'floor', price: 140,
   parts: ['Fabric', 'Cushions', 'Legs'], look: look('mist', 'sun', 'bark'), printable: true, printSlot: 1, ...sized(sofaSize),
   sliders: [{ id: 'width', name: 'Width', def: 0.5, low: 'Snug', high: 'Long' }, { id: 'back', name: 'Back height', def: 0.5 }, { id: 'arms', name: 'Arms', def: 0.5, low: 'Slim', high: 'Chunky' }],
   uses: [-0.52, 0, 0.52].map((x, i) => seat(`seat${i}`, x, 0.12, 0.5)), tags: ['sofa', 'soft'],
 }, (k) => {
-  const { w, d, h } = sofaSize(k.look.shape), arm = 0.18 + 0.12 * k.s('arms'), x = w / 2 - arm - 0.2;
+  const { w, d } = sofaSize(k.look.shape), h = sofaBack(k.look.shape), arm = 0.18 + 0.12 * k.s('arms'), x = w / 2 - arm - 0.2, hc = 0.33 + 0.08 * k.s('back'), cy = 0.5 + hc / 2;
   upholstered(k, w, d, h, arm, 2);
-  k.cushion([0.38, 0.38, 0.15], [-x, 0.685, -0.1], 0.75, { surface: 'fabric', colour: 'white', rot: [-0.28, 0.22, 0.07], round: 0.05 });
-  k.cushion([0.38, 0.38, 0.15], [x, 0.685, -0.1], 0.75, { surface: 'fabric', colour: 1, rot: [-0.28, -0.22, -0.05], round: 0.05 });
+  k.cushion([0.38, hc, 0.15], [-x, cy, -0.1], 0.75, { surface: 'fabric', colour: 'white', rot: [-0.28, 0.22, 0.07], round: 0.05 });
+  k.cushion([0.38, hc, 0.15], [x, cy, -0.1], 0.75, { surface: 'fabric', colour: 1, rot: [-0.28, -0.22, -0.05], round: 0.05 });
 });
 
 const armSize = (s: Record<string, number>) => ({ w: 0.86 + 0.24 * val(s, 'width'), d: 0.92, h: 0.72 + 0.22 * val(s, 'back') });

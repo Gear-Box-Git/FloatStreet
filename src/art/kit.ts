@@ -60,7 +60,7 @@ export class DrawKit implements Kit {
     const g = raw.index ? raw.toNonIndexed() : raw.clone();
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     if (!g.attributes.normal) g.computeVertexNormals();
-    if (!keepUv || !g.attributes.uv) metreUv(g);
+    if (!keepUv || !g.attributes.uv) metreUv(g, !!o.print);
     const m = new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...(o.rot ?? [0, 0, 0]))), new Vector3(1, 1, 1));
     if (o.matrix) m.premultiply(o.matrix);
     if (o.surface === 'wood') {
@@ -112,8 +112,10 @@ function flip(g: BufferGeometry): void {
   }
 }
 
-/** Project UVs in metres from the face's main direction, with u along the longest side so wood grain runs the right way. */
-function metreUv(g: BufferGeometry): void {
+/**
+ * Project UVs in metres from the face's main direction, with u along the longest side so wood grain runs the right way.
+ * Prints are `upright` instead: pictures stand up on walls and read from the front on seats. */
+function metreUv(g: BufferGeometry, upright: boolean): void {
   g.computeBoundingBox();
   const size = g.boundingBox!.getSize(new Vector3()), p = g.attributes.position, uv = new Float32Array(p.count * 2);
   const len = [size.x, size.y, size.z], a = new Vector3(), b = new Vector3(), c = new Vector3();
@@ -122,8 +124,9 @@ function metreUv(g: BufferGeometry): void {
     b.cross(c);
     const n = [Math.abs(b.x), Math.abs(b.y), Math.abs(b.z)], axis = n[1] >= n[0] && n[1] >= n[2] ? 1 : n[0] >= n[2] ? 0 : 2;
     let [u, v] = axis === 0 ? [2, 1] : axis === 1 ? [0, 2] : [0, 1];
-    if (len[v] > len[u] * 1.2) [u, v] = [v, u];
-    for (let k = 0; k < 3; k++) { uv[(i + k) * 2] = p.getComponent(i + k, u); uv[(i + k) * 2 + 1] = p.getComponent(i + k, v); }
+    if (!upright && len[v] > len[u] * 1.2) [u, v] = [v, u];
+    const su = upright && (axis === 0 ? b.x > 0 : axis === 2 && b.z < 0) ? -1 : 1, sv = upright && axis === 1 ? -1 : 1;
+    for (let k = 0; k < 3; k++) { uv[(i + k) * 2] = su * p.getComponent(i + k, u); uv[(i + k) * 2 + 1] = sv * p.getComponent(i + k, v); }
   }
   g.setAttribute('uv', new BufferAttribute(uv, 2));
 }

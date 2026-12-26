@@ -32,7 +32,7 @@ piece({
 
 piece({
   id: 'counter-sink', name: 'Kitchen sink', category: 'kitchen', mount: 'floor', price: 70, top: H,
-  parts: ['Doors', 'Worktop', 'Handles'], look: look('tide', 'white', 'sun'), sliders: cupboard, ...sized(base),
+  parts: ['Doors', 'Worktop', 'Handles'], look: look('tide', 'white', 'sun'), sliders: cupboard, ...sized((s) => ({ ...base(s), h: 1.17 })),
   uses: [{ id: 'wash-up', label: 'Wash up', anim: 'wash', spot: { x: 0, z: 0.56 }, face: Math.PI, gives: { purpose: 7 }, minutes: 20 }], tags: ['kitchen', 'water'],
 }, (k) => {
   const { w } = base(k.look.shape), bw = 0.44, bd = 0.34, y = H - 0.02, white = { surface: 'ceramic', colour: 1, round: 0 } as const, steel = { surface: 'chrome', colour: 'chalk' } as const;

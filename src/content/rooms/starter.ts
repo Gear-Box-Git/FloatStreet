@@ -44,7 +44,7 @@ rooms.add(
   },
   {
     id: 'bathroom', name: 'Bathroom', kind: 'bathroom', w: 3, d: 4, price: 280,
-    wall: look('sage', 'white'), wallStyle: 'brick', floor: look('white', 'chalk'), floorStyle: 'tile',
+    wall: look('#9dc6c0', 'white'), wallStyle: 'brick', floor: look('white', 'chalk'), floorStyle: 'tile',
     openings: [{ side: 'n', def: 'win-small', t: 1.5 }],
     furniture: [
       { def: 'bath', x: 1.75, z: 0.45 }, { def: 'basin-cabinet', x: 0.32, z: 1.9, rot: T, look: look('tide', 'white', 'sun') }, { def: 'toilet', x: 2.6, z: 1.9, rot: -T },

@@ -30,8 +30,7 @@ export function roomSet(art: ArtService, def: string, given?: { room: Room; item
   const d = rooms.get(def), g = new Group(), { room, items: placed } = given ?? makeRoom(def, { x: 0, z: 0 }, true, 'thumb');
   const floor = art.kit(room.floor) as FullKit, shell = art.kit(room.wall) as FullKit, T = WALL_T / 2;
   floor.geometry(new BoxGeometry(d.w, 0.02, d.d), { surface: surfaceOf(room.floorStyle), colour: 0, print: true, matrix: new Matrix4().makeTranslation(d.w / 2, -0.01, d.d / 2) });
-  floor.finish().parts.forEach((p) => metreFloor(p));
-  g.add(art.toObject(floor.finish().parts));
+  const boards = floor.finish().parts; boards.forEach(metreFloor); g.add(art.toObject(boards));
   const white = { surface: 'paint', colour: 'white', round: 0.012 } as const;
   shell.box([d.w + 0.2, 0.13, d.d + 0.2], [d.w / 2, -0.09, d.d / 2], white).box([d.w + 0.12, 0.12, d.d + 0.12], [d.w / 2, -0.2, d.d / 2], { ...white, shade: -0.06 });
   for (const side of ['n', 'w', 'e', 's'] as Side[]) {

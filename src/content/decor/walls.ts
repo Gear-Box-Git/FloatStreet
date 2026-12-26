@@ -20,7 +20,7 @@ piece({
 const glass = (s: Record<string, number>) => ({ w: 0.45 + 0.4 * val(s, 'width'), d: 0.05, h: 0.5 + 1.2 * val(s, 'height') });
 piece({
   id: 'mirror', name: 'Mirror', category: 'walls', mount: 'wall', price: 36,
-  parts: ['Frame', 'Glass tint', 'Inner trim'], look: look('oak', 'chalk', 'walnut'), ...sized(glass),
+  parts: ['Frame', 'Glass tint', 'Inner trim'], look: look('oak', '#b9d0da', 'walnut'), ...sized(glass),
   sliders: [{ id: 'width', name: 'Width', def: 0.35 }, { id: 'height', name: 'Height', def: 0.25, low: 'Shaving', high: 'Full length' }, { id: 'arch', name: 'Arch', def: 0, low: 'Square', high: 'Round top' }],
   uses: [{ id: 'preen', label: 'Practise a smile', anim: 'pose', spot: { x: 0, z: 0.7 }, face: Math.PI, gives: { company: 4, purpose: 3 }, minutes: 8 }],
 }, (k) => {
@@ -33,10 +33,13 @@ piece({
   };
   k.extrude(outline(0), d - 0.006, [0, 0, (d - 0.006) / 2], { surface: 'wood', colour: 0, round: 0.006, holes: [outline(0.045)] });
   k.extrude(outline(0.04), 0.03, [0, 0, 0.02], { surface: 'wood', colour: 2, holes: [outline(0.054)] });
-  k.extrude(outline(0.05), 0.006, [0, 0, 0.016], { surface: 'chrome', colour: 1, shade: 0.3 });
+  k.extrude(outline(0.05), 0.006, [0, 0, 0.016], { surface: 'screen', colour: 1, shade: 0.12 });
+  // Two slanted glints: a real reflection would cost a second picture of the room.
+  const lean = Math.min(w, h) * 0.3, y = h * 0.52;
+  for (const [x, t] of [[-0.05, 0.05], [0.04, 0.02]]) k.extrude([[x - t / 2 - lean / 2, y - lean], [x + t / 2 - lean / 2, y - lean], [x + t / 2 + lean / 2, y + lean], [x - t / 2 + lean / 2, y + lean]], 0.001, [0, 0, 0.0196], { surface: 'screen', colour: 1, shade: 0.5 });
 });
 
-const shelf = (s: Record<string, number>) => ({ w: 0.6 + 0.8 * val(s, 'width'), d: 0.2, h: 0.32 });
+const shelf = (s: Record<string, number>) => ({ w: 0.6 + 0.8 * val(s, 'width'), d: 0.2, h: val(s, 'things') > 0.1 ? 0.32 : 0.12 });
 piece({
   id: 'wall-shelf', name: 'Wall shelf', category: 'walls', mount: 'wall', price: 18, top: 0.12,
   parts: ['Shelf', 'Brackets', 'Pot'], look: look('oak', 'ink', 'coral'), ...sized(shelf),
@@ -50,7 +53,7 @@ piece({
 });
 
 const flat = (x: number, y: number, z: number): Matrix4 => new Matrix4().makeTranslation(x, y, z).multiply(new Matrix4().makeScale(1, 1, 0.55));
-const rail = (s: Record<string, number>) => ({ w: 0.5 + 0.7 * val(s, 'width'), d: 0.17, h: 0.62 });
+const rail = (s: Record<string, number>) => ({ w: 0.5 + 0.7 * val(s, 'width'), d: val(s, 'coat') < 0.5 ? 0.09 : 0.17, h: 0.6 });
 piece({
   id: 'coat-hooks', name: 'Coat hooks', category: 'walls', mount: 'wall', price: 14,
   parts: ['Board', 'Hooks', 'Coat'], look: look('oak', 'ink', 'sun'), ...sized(rail),

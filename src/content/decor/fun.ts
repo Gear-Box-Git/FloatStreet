@@ -51,7 +51,7 @@ piece({
   k.box([0.38, 0.2, 0.28], [-w * 0.2, 0.335, 0.0], { surface: 'wood', colour: 'sand', round: 0.006 }).box([0.3, 0.15, 0.2], [w * 0.2, 0.31, 0], { surface: 'metal', colour: 2, round: 0.012 });
 });
 
-const chest = (s: Record<string, number>) => ({ w: 0.6 + 0.4 * val(s, 'width'), d: 0.42, h: 0.5 });
+const chest = (s: Record<string, number>) => ({ w: 0.6 + 0.4 * val(s, 'width'), d: 0.42, h: val(s, 'toys') < 0.2 ? 0.385 : 0.5 });
 piece({
   id: 'toy-box', name: 'Toy box', category: 'fun', mount: 'floor', price: 30,
   parts: ['Box', 'Trim', 'Ball'], look: look('sky', 'white', 'red'), ...sized(chest),
@@ -91,7 +91,7 @@ piece({
   }
 });
 
-const potting = (s: Record<string, number>) => ({ w: 0.95 + 0.5 * val(s, 'width'), d: 0.56, h: 1.3 });
+const potting = (s: Record<string, number>) => ({ w: 0.95 + 0.5 * val(s, 'width'), d: 0.56, h: 1.37 });
 piece({
   id: 'potting-table', name: 'Potting table', category: 'outdoor', mount: 'floor', price: 56, top: 0.82,
   parts: ['Table', 'Pots', 'Seedlings'], look: look('sand', 'brick', '#5aa04a'), ...sized(potting),

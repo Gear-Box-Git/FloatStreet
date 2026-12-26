@@ -4,21 +4,22 @@ import { piece, sized, val } from '@/art/piece';
 import { rng } from '@/core/util';
 import { look } from '@/data/palette';
 
-const bath = (s: Record<string, number>) => ({ w: 1.45 + 0.5 * val(s, 'length'), d: 0.76, h: 0.6 });
+const RIM = 0.6;
+const bath = (s: Record<string, number>) => ({ w: 1.45 + 0.5 * val(s, 'length'), d: 0.76, h: 0.74 });
 piece({
   id: 'bath', name: 'Bath', category: 'bathroom', mount: 'floor', price: 160,
-  parts: ['Tub', 'Water', 'Taps'], look: look('white', 'mint', 'sun'), ...sized(bath),
+  parts: ['Tub', 'Water', 'Taps'], look: look('white', '#bfe0de', 'sun'), ...sized(bath),
   sliders: [{ id: 'length', name: 'Length', def: 0.5 }, { id: 'bubbles', name: 'Bubbles', def: 0.6, low: 'Plain', high: 'Far too many' }],
   uses: [{ id: 'soak', label: 'Have a long soak', anim: 'sit-relax', spot: { x: -0.42, z: 0, y: 0.2 }, face: Math.PI / 2, gives: { rest: 26 }, minutes: 60, fromChair: false }], tags: ['water'],
 }, (k) => {
-  const { w, d, h } = bath(k.look.shape), rim = 0.075, white = { surface: 'ceramic', colour: 0 } as const, y = h - 0.05, rand = rng(7);
+  const { w, d } = bath(k.look.shape), h = RIM, rim = 0.075, white = { surface: 'ceramic', colour: 0 } as const, y = h - 0.05, rand = rng(7);
   k.box([w - 0.02, h - 0.03, d - 0.02], [0, (h - 0.06) / 2 + 0.005, 0], { ...white, round: 0.03 });
   for (const s of [-1, 1]) k.box([w, 0.07, rim], [0, h - 0.035, s * (d - rim) / 2], { ...white, round: 0.026 }).box([rim + 0.02, 0.07, d], [s * (w - rim - 0.02) / 2, h - 0.035, 0], { ...white, round: 0.026 });
   k.box([w - rim * 2, 0.012, d - rim * 2 + 0.02], [0, y + 0.005, 0], { surface: 'ceramic', colour: 1, round: 0 });
   // Half bubbles: the wet half never shows.
-  const n = Math.round(46 * k.s('bubbles')), spread = w * (0.35 + 0.35 * k.s('bubbles'));
+  const n = Math.round(72 * k.s('bubbles')), spread = w * (0.22 + 0.33 * k.s('bubbles'));
   for (let i = 0; i < n; i++) {
-    const r = 0.022 + rand() * 0.036, x = -w / 2 + rim + 0.07 + (rand() ** 0.8) * spread, z = (rand() * 2 - 1) * (d / 2 - rim - 0.06);
+    const r = 0.026 + rand() * 0.034, x = -w / 2 + rim + 0.07 + rand() * spread, z = (rand() * 2 - 1) * (d / 2 - rim - 0.06);
     k.geometry(new SphereGeometry(r, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.55), { surface: 'paper', colour: '#fbfdfd', matrix: new Matrix4().makeTranslation(x, y + 0.008 + rand() * 0.012, z) });
   }
   tap(k, [w / 2 - 0.045, h, 0], 0.14, 0, 2);
@@ -27,14 +28,14 @@ piece({
   k.anchor('steam', [-w * 0.2, h + 0.05, 0]);
 });
 
-const basin = (s: Record<string, number>) => ({ w: 0.6 + 0.5 * val(s, 'width'), d: 0.5, h: 0.86 });
+const basin = (s: Record<string, number>) => ({ w: 0.6 + 0.5 * val(s, 'width'), d: 0.5, h: 1.04 });
 piece({
   id: 'basin-cabinet', name: 'Basin and cabinet', category: 'bathroom', mount: 'floor', price: 70, top: 0.86,
   parts: ['Cabinet', 'Basin', 'Tap'], look: look('tide', 'white', 'sun'), ...sized(basin),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'bowl', name: 'Bowl', def: 0.5, low: 'Small', high: 'Wide' }],
   uses: [{ id: 'freshen', label: 'Freshen up', anim: 'wash', spot: { x: 0, z: 0.54 }, face: Math.PI, gives: { rest: 9 }, minutes: 10 }], tags: ['water'],
 }, (k) => {
-  const { w, d, h } = basin(k.look.shape), c = { surface: 'paint', colour: 0 } as const, z = d / 2 - 0.03, r = Math.min(0.12 + 0.05 * k.s('bowl'), w / 2 - 0.08), sx = 1.32, bz = 0.03;
+  const { w, d } = basin(k.look.shape), h = 0.86, c = { surface: 'paint', colour: 0 } as const, z = d / 2 - 0.03, r = Math.min(0.12 + 0.05 * k.s('bowl'), w / 2 - 0.08), sx = 1.32, bz = 0.03;
   k.box([w - 0.06, 0.08, d - 0.1], [0, 0.04, -0.02], { ...c, shade: -0.45, round: 0 });
   k.box([w - 0.02, h - 0.13, d - 0.05], [0, 0.08 + (h - 0.13) / 2, -0.02], { ...c, shade: -0.1, round: 0.004 });
   const dw = (w - 0.02) / 2;
