@@ -6,8 +6,8 @@ import { canShareText, shareText } from '@/app/platform';
 import type { Id, Look, Resident } from '@/core/types';
 import { hexOf } from '@/data/palette';
 import { JETTY_SIZE, type Friend } from '@/net/contracts';
-import { Btn, MiniHouse, Modal, Portrait, Segments, Switch, Tabs } from '../bits';
-import { act, game, mode, overlay, slowTick, state, tap, toast } from '../ctx';
+import { Btn, MiniHouse, Modal, openCards, Portrait, Segments, Switch, Tabs } from '../bits';
+import { act, game, mode, slowTick, state, tap, toast } from '../ctx';
 import { Icon } from '../icons';
 import { possessive } from '../lib/words';
 import { frameHouse, viewing } from '../stage';
@@ -114,13 +114,12 @@ export function FriendsLayer({ quiet }: { /** Somebody is in the middle of a con
     return () => off.forEach((o) => o?.());
   }, []);
   // An open dialog keeps touches to itself, so anyone at the gangway has to be shown inside it.
-  const [dialog, setDialog] = useState<Element | null>(null), card = overlay.value;
-  useEffect(() => { setDialog(card ? document.querySelector('dialog[open] .modal-body') : null); }, [card]);
+  const card = openCards.value.at(-1)?.querySelector('.modal-body');
   const f = pals(), m = mode.value.id;
   if (!f || quiet || m === 'title') return null;
   return <>
     {m === 'live' && <Pill />}
-    {!page.value && (card && dialog?.isConnected ? createPortal(<Callers />, dialog) : <Callers floating />)}
+    {!page.value && (card ? createPortal(<Callers />, card) : <Callers floating />)}
     {page.value && <FriendsCard />}
   </>;
 }
@@ -205,9 +204,12 @@ const Step = ({ n, title, children }: { n: number; title: string; children: Comp
 function InvitePage() {
   void news.value;
   const i = invite.value, near = pals()!.nearby, name = state.value.player.name;
-  useEffect(() => { if (!i.code && !i.error) void newInvite(i.far); if (near.supported) near.welcome(true); }, []);
+  const opening = !i.code && !i.error && !near.blocked;
+  useEffect(() => { if (near.supported) near.welcome(true); }, []);
+  // Again once Android has been told yes, which may happen in its settings.
+  useEffect(() => { if (!i.code && (!i.error || !near.blocked)) void newInvite(i.far); }, [near.blocked]);
   return <>
-    {near.supported && <div class={`beacon ${near.welcoming ? '' : 'off'}`}><Icon name="lantern" size={28} /><span class="grow"><b>{near.welcoming ? 'Friends on this Wi-Fi can see you' : 'Friends on this Wi-Fi cannot see you'}</b><small>{near.welcoming ? `They choose “Join a friend” and tap ${name || 'your name'}. You decide who comes in.` : near.blocked ? 'Android has to let Float Street find nearby devices first. If it no longer asks, allow it in the app’s settings, under permissions.' : 'You can still send a code.'}</small></span>{!near.welcoming && <Btn class="chip" onClick={() => void near.ask().then((ok) => { if (!ok) return; near.welcome(true); if (!invite.value.code) void newInvite(invite.value.far); })}>Try again</Btn>}</div>}
+    {near.supported && <div class={`beacon ${near.welcoming ? '' : 'off'}`}><Icon name="lantern" size={28} /><span class="grow"><b>{near.welcoming ? 'Friends on this Wi-Fi can see you' : opening ? 'Opening your jetty…' : 'Friends on this Wi-Fi cannot see you'}</b><small>{near.welcoming ? `They choose “Join a friend” and tap ${name || 'your name'}. You decide who comes in.` : near.blocked ? 'Android has to let Float Street find nearby devices first. If it no longer asks, allow it in the app’s settings, under permissions.' : 'You can still send a code.'}</small></span>{!near.welcoming && !opening && <Btn class="chip" onClick={() => void near.ask().then((ok) => { if (!ok) return; near.welcome(true); if (!invite.value.code) void newInvite(invite.value.far); })}>Try again</Btn>}</div>}
     <Segments label="Where is your friend?" options={[{ id: 'near', name: 'On this Wi-Fi' }, { id: 'far', name: 'Somewhere else' }]} value={i.far ? 'far' : 'near'} onPick={(v) => { if ((v === 'far') !== i.far) void newInvite(v === 'far'); }} />
     <Step n={1} title="Send this code to one friend">{i.code ? <Code code={i.code} primary={!i.reply} message={`Come and moor beside me in Float Street. Open Friends, choose Join a friend, and paste this whole message.`} /> : !i.error && <p class="note" role="status">Making a code…</p>}</Step>
     {i.code && <Step n={2} title="Paste the reply they send back">
@@ -226,8 +228,8 @@ function JoinPage({ back = true }: { back?: boolean }) {
   return <>
     {near.supported && !j.reply && <section class="step"><h3>On this Wi-Fi</h3>
       {list.map((n) => <button type="button" class="save-row" key={n.id} disabled={!!k && !k.error} onClick={() => { tap('confirm'); void knock(n.id); }}><Icon name="home" size={26} /><span class="grow"><b>{n.name}</b><small>{k?.id === n.id && !k.error ? 'Knocking…' : 'Tap to knock'}</small></span></button>)}
-      {!list.length && <p class="note" role="status">{near.blocked ? 'Android has to let Float Street find nearby devices first. You can allow it in the app’s settings, under permissions.' : 'Looking for jetties… Ask your friend to open Friends and choose Invite a friend.'}</p>}
-      {near.blocked && <div class="line"><Btn class="chip" onClick={() => void near.ask()}>Try again</Btn></div>}
+      {!list.length && <p class="note" role="status">{near.blocked ? 'Android has to let Float Street find nearby devices first. You can allow it in the app’s settings, under permissions.' : near.stuck ? 'Android has stopped looking for jetties.' : 'Looking for jetties… Ask your friend to open Friends and choose Invite a friend.'}</p>}
+      {(near.blocked || near.stuck) && <div class="line"><Btn class="chip" onClick={() => void near.ask().then((ok) => { if (ok) near.look(true); })}>Try again</Btn></div>}
       {k && !k.error && <div class="line"><span class="note grow" role="status">Your friend decides who comes in.</span><Btn class="chip" sound="back" onClick={dropKnock}>Never mind</Btn></div>}
       <Trouble text={k?.error ?? ''} /></section>}
     <Step n={1} title={near.supported ? 'Or paste a code your friend sent' : 'Paste the code your friend sent'}>

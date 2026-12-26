@@ -40,6 +40,8 @@ public class NearbyPlugin extends Plugin {
 
     private static final int LOOKUP_MS = 8_000;
 
+    /** As `found`, but kept when the search stops: the player may close the card while their knock is on its way. */
+    private final Map<String, NsdServiceInfo> known = new ConcurrentHashMap<>();
     private final Map<String, NsdServiceInfo> found = new ConcurrentHashMap<>();
     private Doorstep door;
     private volatile NsdManager.RegistrationListener sign;
@@ -83,6 +85,7 @@ public class NearbyPlugin extends Plugin {
         try {
             hang(call);
         } catch (IOException | RuntimeException e) {
+            wantedName = null;
             takeDown();
             call.reject("Could not open the door.", e);
         }
@@ -171,6 +174,7 @@ public class NearbyPlugin extends Plugin {
         try {
             startSearch(call);
         } catch (RuntimeException e) {
+            wantedSearch = false;
             search = null;
             call.reject("Could not look around.", e);
         }
@@ -190,6 +194,7 @@ public class NearbyPlugin extends Plugin {
             public void onServiceFound(NsdServiceInfo i) {
                 String name = i.getServiceName();
                 if (search != this || name == null || name.equals(ours)) return;
+                known.put(name, i);
                 found.put(name, i);
                 tell("found", name);
             }
@@ -229,13 +234,20 @@ public class NearbyPlugin extends Plugin {
                 // It never started.
             }
         }
-        for (String name : found.keySet()) lose(name);
+        for (String name : found.keySet()) {
+            found.remove(name);
+            tell("gone", name);
+        }
     }
 
     private void failed(PluginCall call, String what) {
         synchronized (this) {
-            if (what.equals("open")) takeDown();
-            else {
+            // Only the game may ask for it again, or it could come back without the game knowing.
+            if (what.equals("open")) {
+                wantedName = null;
+                takeDown();
+            } else {
+                wantedSearch = false;
                 search = null;
                 for (String name : found.keySet()) lose(name);
             }
@@ -250,6 +262,7 @@ public class NearbyPlugin extends Plugin {
     }
 
     private void lose(String name) {
+        known.remove(name);
         if (found.remove(name) != null) tell("gone", name);
     }
 
@@ -263,7 +276,7 @@ public class NearbyPlugin extends Plugin {
     @PluginMethod
     @SuppressWarnings("deprecation") // The newer way to look up an address needs Android 14.
     public void call(PluginCall call) {
-        NsdServiceInfo them = found.get(call.getString("id", ""));
+        NsdServiceInfo them = known.get(call.getString("id", ""));
         String code = call.getString("code", "");
         if (them == null) {
             call.reject("That jetty has gone.");
@@ -287,7 +300,7 @@ public class NearbyPlugin extends Plugin {
                 Doorstep.start("call", () -> {
                     try {
                         JSObject out = new JSObject();
-                        out.put("reply", Doorstep.ask(wayTo(i), host, i.getPort(), code, Doorstep.PATIENCE_MS));
+                        out.put("reply", ask(i, host, code));
                         out.put("from", Doorstep.address(host));
                         call.resolve(out);
                     } catch (IOException | RuntimeException e) {
@@ -314,6 +327,17 @@ public class NearbyPlugin extends Plugin {
             }
             call.reject("That jetty did not answer. Try again.");
         });
+    }
+
+    private static String ask(NsdServiceInfo i, InetAddress host, String code) throws IOException {
+        long began = System.nanoTime();
+        try {
+            return Doorstep.ask(wayTo(i), host, i.getPort(), code, Doorstep.PATIENCE_MS);
+        } catch (IOException e) {
+            // A VPN may forbid choosing the network, and says so at once. Then go whichever way Android sends us.
+            if (System.nanoTime() - began > 1_000_000_000L) throw e;
+            return Doorstep.ask(SocketFactory.getDefault(), host, i.getPort(), code, Doorstep.PATIENCE_MS);
+        }
     }
 
     /** Wi-Fi without internet is not Android's first choice for new connections, so say which network we mean. */
@@ -381,9 +405,13 @@ public class NearbyPlugin extends Plugin {
     protected synchronized void handleOnStart() {
         try {
             if (wantedName != null && door == null) hang(null);
-            if (wantedSearch && search == null) startSearch(null);
         } catch (IOException | RuntimeException e) {
             failed(null, "open");
+        }
+        try {
+            if (wantedSearch && search == null) startSearch(null);
+        } catch (RuntimeException e) {
+            failed(null, "look");
         }
     }
 

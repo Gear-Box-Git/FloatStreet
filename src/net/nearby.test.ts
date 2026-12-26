@@ -5,11 +5,11 @@ import type { Link } from './link';
 import { Nearby } from './nearby';
 import type { Radio } from './radio';
 
-const fake = vi.hoisted(() => ({ guest: null as unknown, host: null as unknown, answers: 0, broken: false }));
+const fake = vi.hoisted(() => ({ guest: null as unknown, host: null as unknown, answers: 0, broken: false, stall: false }));
 vi.mock('./rtc', () => ({
   canConnect: () => true,
-  makeInvitation: async () => ({ code: 'offer', cancel() {}, accept: async () => fake.guest }),
-  answerInvitation: async () => { if (fake.broken) throw new Error('nonsense'); fake.answers++; return { reply: 'answer', cancel() {}, link: Promise.resolve(fake.host) }; },
+  makeInvitation: async () => ({ code: 'offer', cancel() {}, accept: () => (fake.stall ? new Promise(() => {}) : Promise.resolve(fake.guest)) }),
+  answerInvitation: async () => { if (fake.broken) throw new Error('nonsense'); fake.answers++; return { reply: 'answer', cancel() {}, link: fake.stall ? new Promise(() => {}) : Promise.resolve(fake.host) }; },
 }));
 
 /** The air both devices share. */
@@ -48,7 +48,7 @@ async function street() {
 }
 const caller = (p: Player) => p.friends.knocks()[0].id;
 const outcome = (p: Promise<void>) => { const o = { is: 'waiting' }; p.then(() => { o.is = 'in'; }, (e: Error) => { o.is = e.message; }); return o; };
-beforeEach(() => { fake.answers = 0; fake.broken = false; });
+beforeEach(() => { fake.answers = 0; fake.broken = fake.stall = false; });
 
 describe('nearby', () => {
   it('a guest who is looking sees the jetty open, knocks and is let in', async () => {
@@ -73,7 +73,7 @@ describe('nearby', () => {
   });
   it('one device cannot fill the gangway, and four is the most that wait', async () => {
     const { w, ann, a } = await street(), replies: string[] = [], ring = (from: string) => { fake.host = w.line()[1]; a.ring(from, 'offer', (r) => replies.push(r)); };
-    for (let i = 0; i < 5; i++) ring('same');
+    ring('same'); await w.run(0.5); for (let i = 0; i < 4; i++) ring('same');
     await w.run(0.5); expect(replies.filter(Boolean)).toHaveLength(1);
     for (const from of ['b', 'c', 'd', 'e', 'f']) { ring(from); await w.run(0.2); }
     expect(replies.filter(Boolean)).toHaveLength(4); expect(fake.answers).toBe(4);
@@ -93,6 +93,12 @@ describe('nearby', () => {
     lines(); const k = bo.friends.nearby.moor('Ann'), p = outcome(k.moored); await w.run(1);
     expect(bo.friends.state).toBe('waiting'); k.cancel(); await w.run(1);
     expect(p.is).toBe('Cancelled.'); expect(bo.friends.state).toBe('alone'); expect(ann.friends.knocks()).toEqual([]);
+  });
+  it('a guest who gave up before the line was up can knock again at once', async () => {
+    const { w, ann, bo, lines } = await street(); fake.stall = true;
+    const k = bo.friends.nearby.moor('Ann'); await w.run(0.5); k.cancel();
+    fake.stall = false; lines(); const o = outcome(bo.friends.nearby.moor('Ann').moored); await w.run(1);
+    expect(ann.friends.knocks()).toHaveLength(1); ann.friends.letIn(caller(ann), true); await w.run(1); expect(o.is).toBe('in');
   });
   it('gives up on a device that never answers', async () => {
     const { w, air, bo } = await street(); air.dead = true;
@@ -114,9 +120,18 @@ describe('nearby', () => {
     (more[0].line as unknown as Link).close(); await w.run(0.5);
     expect(a.opened).toBe('Ann'); await expect(ann.friends.invite()).resolves.toBeDefined();
   });
+  it('says so when Android stops looking, and can look again', async () => {
+    const { w, bo, b } = await street(), n = bo.friends.nearby; b.tell('failed', { what: 'look' }); await w.run(0.2);
+    expect(n.stuck).toBe(true); expect(b.looking).toBe(false);
+    n.look(true); await w.run(0.2); expect(n.stuck).toBe(false); expect(n.list()).toHaveLength(1);
+  });
+  it('is not seen before there is a jetty', async () => {
+    const w = new World(), bo = await w.player('Bo'); equip(bo, new Air(), 'bo'); bo.friends.nearby.welcome(true); await w.run(0.2);
+    expect(bo.friends.nearby.welcoming).toBe(false);
+  });
   it('says so when Android stops showing the jetty', async () => {
     const { w, ann, a } = await street(); a.tell('failed', { what: 'open' }); await w.run(0.2);
-    expect(ann.friends.nearby.welcoming).toBe(false);
+    expect(ann.friends.nearby.welcoming).toBe(false); expect(a.opened).toBe(null);
     ann.friends.nearby.welcome(true); await w.run(0.2); expect(ann.friends.nearby.welcoming).toBe(true);
   });
 });

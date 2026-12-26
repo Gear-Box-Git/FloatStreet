@@ -20,6 +20,8 @@ async function player(name) {
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   await page.goto(url);
   await page.waitForFunction(() => document.documentElement.dataset.ready === 'true', null, { timeout: 60_000 });
+  // Six games at once are too much to draw without a graphics card, and nobody looks at these.
+  await page.evaluate(() => { window.game.services.get('world').draw = () => {}; });
   await page.evaluate((n) => window.game.store.dispatch('sim.write', { apply: (s) => { s.player.name = n; } }), name);
   return page;
 }

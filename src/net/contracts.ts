@@ -35,6 +35,8 @@ export interface NearbyService {
   readonly blocked: boolean;
   /** Ask Android again. Only when the player says so: it stops showing the question after a second no. */
   ask(): Promise<boolean>;
+  /** Looking stopped by itself. `look(true)` tries again. */
+  readonly stuck: boolean;
   look(on: boolean): void;
   list(): Near[];
   /** Knock at one of them. `moored` settles once the host has let us in, or not. */
