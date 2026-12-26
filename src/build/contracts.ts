@@ -91,8 +91,8 @@ export interface BuildService {
   /** Does the current way up work for a wheelchair, and if not, why? */
   accessReport(house: Id): { ok: boolean; text: string; slope?: number };   // slope is rise over run: 0.1 is 1 in 10
   /** Lower the selected room, and those joined to it, to the deck, or raise them on the plinth. Null when nothing suitable is selected. */
-  raised(): boolean | null;
-  setRaised(raised: boolean): void;
+  raised?(): boolean | null;
+  setRaised?(raised: boolean): void;
   onChange(fn: () => void): () => void;
 }
 declare module '@/core/services' { interface ServiceMap { build: BuildService } }

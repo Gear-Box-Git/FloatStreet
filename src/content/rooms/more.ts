@@ -32,7 +32,7 @@ rooms.add(
     furniture: [
       { def: 'rug-check', x: 2.3, z: 2.4, look: look('blush', 'white', 'white') },
       { def: 'easel', x: 1.1, z: 1.3, rot: T * 0.5 }, { def: 'stool', x: 1.8, z: 2, rot: T * 2.5, look: look('lagoon', 'oak', 'oak') },
-      { def: 'workbench', x: 3.0, z: 0.45, look: look('oak', 'white', 'slate') }, { def: 'cooking-pot', x: 2.7, z: 0.45, y: 0.9, on: 3, look: look('sun', 'sun', 'ink') },
+      { def: 'workbench', x: 3.0, z: 0.45, look: look('oak', 'white', 'slate') }, { def: 'cooking-pot', x: 2.7, z: 0.45, y: 0.88, on: 3, look: look('sun', 'sun', 'ink') },
       { def: 'bookshelf', x: 0.22, z: 3.1, rot: T, look: look('white', 'coral', 'white') },
       { def: 'plant-spiky', x: 3.42, z: 3.42 },
     ],
@@ -51,7 +51,7 @@ rooms.add(
     id: 'garden', name: 'Garden room', kind: 'garden', w: 4, d: 4, price: 320, floor: look('pebble', 'chalk'), floorStyle: 'tile', wallStyle: 'paint',
     wall: look('sage'), openings: [{ side: 'n', def: 'win-sash', t: 1.1 }, { side: 'n', def: 'win-sash', t: 2.9 }, { side: 'w', def: 'win-sash', t: 2 }],
     furniture: [
-      { def: 'potting-table', x: 1.5, z: 0.42 }, { def: 'flower-pot', x: 1.2, z: 0.42, y: 0.85, on: 0 },
+      { def: 'potting-table', x: 1.5, z: 0.42 }, { def: 'flower-pot', x: 1.2, z: 0.42, y: 0.82, on: 0 },
       { def: 'planter-box', x: 0.36, z: 2, rot: T }, { def: 'plant-bigleaf', x: 3.38, z: 0.6, look: look('fern', 'bottle', 'brick') }, { def: 'plant-spiky', x: 0.58, z: 3.4 },
       { def: 'bench', x: 2.4, z: 3.35, rot: Math.PI, look: look('oak', 'fern', 'oak') },
     ],

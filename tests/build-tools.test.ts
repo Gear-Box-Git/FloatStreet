@@ -67,9 +67,9 @@ describe('the crane', () => {
     fake.finger.up(); wait(2); expect(oda().rooms['oda.bed']).toMatchObject({ x: 0, z: 3, raised: false }); game.store.undo();
   });
   it('lowers joined rooms together with one button', () => {
-    game.setMode('build', { house: 'oda-house', task: 'move' }); b.select({ kind: 'room', house: 'oda-house', id: 'oda.bed' }); expect(b.raised()).toBe(true);
-    b.setRaised(false); expect(b.raised()).toBe(false); expect(oda().rooms['oda.kitchen'].raised).toBe(false); expect(oda().access).toEqual({}); expect(toasts.join()).toMatch(/steps led nowhere/);
-    expect(b.accessReport('oda-house').ok).toBe(true); game.store.undo(); expect(b.raised()).toBe(true);
+    game.setMode('build', { house: 'oda-house', task: 'move' }); b.select({ kind: 'room', house: 'oda-house', id: 'oda.bed' }); expect(b.raised!()).toBe(true);
+    b.setRaised!(false); expect(b.raised!()).toBe(false); expect(oda().rooms['oda.kitchen'].raised).toBe(false); expect(oda().access).toEqual({}); expect(toasts.join()).toMatch(/steps led nowhere/);
+    expect(b.accessReport('oda-house').ok).toBe(true); game.store.undo(); expect(b.raised!()).toBe(true);
   });
   it('carries people with their room, and back again on undo', () => {
     game.actors.set('mara', { id: 'mara', house: 'home', x: 8, y: 0, z: 6, heading: 0, anim: 'idle', using: null, doing: '', speed: 0, held: null });
