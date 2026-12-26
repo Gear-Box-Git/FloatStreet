@@ -96,4 +96,4 @@ export function berthRect(berth: Berth, raft: Raft): { x0: number; z0: number; x
   return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
 }
 /** Where the camera's subject may wander. */
-export const HARBOUR = { x0: -84, z0: -78, x1: 28, z1: 14 };
+export const HARBOUR = { x0: -84, z0: -78, x1: 28, z1: 16 };

@@ -180,7 +180,7 @@ function post(k: Kit, x: number, z: number, r: () => number): void {
 /** Fewer lights out here, and a seat for looking at nothing. */
 function quietLamps(k: Kit, w: Walkway, posts: Vector3[]): void {
   for (const z of [w.z1 - 1.6, w.z1 - 17.2, w.z1 - 32.6, w.z1 - 48]) posts.push(lampPost(k, w.x0 + 0.3, z));
-  bench(k, (w.x0 + w.x1) / 2 + 0.2, w.z1 - 0.6, true); ringStand(k, w.x1 - 0.35, w.z1 - 15);
+  bench(k, (w.x0 + w.x1) / 2 + 0.2, w.z1 - 0.75); ringStand(k, w.x1 - 0.35, w.z1 - 15);
   ropeCoil(k, w.x0 + 0.42, w.z1 - 29); planter(k, w.x1 - 0.9, w.z0 - 1, 1.4, '#a58bc4');
 }
 
