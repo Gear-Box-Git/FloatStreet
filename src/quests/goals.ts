@@ -103,6 +103,10 @@ export const near = (h: House, it: PlacedItem, reach = 2.3): PlacedItem[] => all
 /** Turned towards it, more or less. */
 export const faces = (h: House, a: PlacedItem, b: PlacedItem): boolean => { const [p, q] = [itemBox(h, a), itemBox(h, b)], far = Math.hypot(q.x - p.x, q.z - p.z) || 1; return ((q.x - p.x) * Math.sin(p.rot) + (q.z - p.z) * Math.cos(p.rot)) / far > 0.7; };
 export const onTopOf = (h: House, it: PlacedItem): PlacedItem[] => all(h).filter((i) => i.on === it.id);
+/** What people call where something stands: "living room", "deck". */
+export const placeWord = (h: House, place: string): string => (h.rooms[place] ? rooms.find(h.rooms[place].def)?.name.toLowerCase() ?? 'room' : place);
+/** The colours somebody picked for a piece, leaving out those it comes in. */
+export const chosenColours = (i: PlacedItem): string[] => { const was = items.find(i.def)?.look.c; return i.look.c.filter((c) => !was?.includes(c)); };
 
 /* ---------- Colours, prints and clothes ---------- */
 export const shares = (a: Look, b: Look): string | null => a.c.find((c) => b.c.includes(c)) ?? null;
