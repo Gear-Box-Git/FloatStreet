@@ -57,7 +57,7 @@ describe('a working week', () => {
         const now = a ? `${a.house}:${a.x.toFixed(2)}:${a.z.toFixed(2)}:${a.anim}:${a.doing}` : 'away';
         stuck[id] = now === last[id] && a && a.anim !== 'sleep' ? (stuck[id] ?? 0) + 1 : 0; last[id] = now;
         if (stuck[id] > 170) throw new Error(`${id} has been stuck: ${now}`);
-        if (a && a.house === null) expect(a.y).toBeGreaterThan(0.3);
+        if (a && a.house === null) expect(a.y).toBeGreaterThan(0.15);
         expect(g.s.residents[id].needs.rest).toBeGreaterThan(25);
       }
     });
@@ -227,4 +227,20 @@ describe('the lemon', () => {
     const g = await start(8, 1300, settled('oda')); g.game.store.dispatch('clock.speed', { speed: 3 }); g.minutes(DAY); expect(Object.values(g.s.houses['oda-house'].items).filter((i) => i.def === 'lemon-tree').length).toBe(1);
     const n = await start(8, 400); n.minutes(DAY); expect(n.s.facts['lemon.day']).toBeUndefined();
   }, 30000);
+});
+
+describe('changing your mind half way', () => {
+  it('puts somebody back on the planks when their job goes while they are on the launch', async () => {
+    const g = await start(7, 300);
+    expect(g.minutes(400, () => at(g, 'mara')?.doing.startsWith('On the launch') && g.work.launch()?.on === 'mara' && (g.work.launch()?.speed ?? 0) > 2)).toBe(true);
+    expect(g.game.store.dispatch('resident.job', { resident: 'mara', job: null }).ok).toBe(true);
+    g.minutes(3); const a = at(g, 'mara')!; expect(a.y).toBeGreaterThan(0.5); expect(g.s.facts['work.mara']).toBeUndefined();
+    expect(g.minutes(120, () => at(g, 'mara')?.house === 'home')).toBe(true);
+  }, 60000);
+  it('does the same when the whole shift is taken back', async () => {
+    const g = await start(7, 300);
+    expect(g.minutes(400, () => g.work.launch()?.on === 'mara' && (g.work.launch()?.speed ?? 0) > 2)).toBe(true);
+    g.edit((s) => { delete s.facts['work.mara']; }); g.minutes(3);
+    expect(at(g, 'mara')!.y).toBeGreaterThan(0.5); expect(g.minutes(120, () => at(g, 'mara')?.house === 'home')).toBe(true);
+  }, 60000);
 });

@@ -37,11 +37,12 @@ defineCommand('voyage.gone', {}, (s, a) => {
   const bell = items.get('made-bell'); s.storage[newId('bell')] = { def: bell.id, look: { ...cloneLook(bell.look), c: ['sun', 'walnut', r.tint] } };
 });
 
-/** A cake on the nearest table with room for one, until it has been eaten. */
+/** A cake on the biggest table with room for one, since there will be a crowd round it, until it has been eaten. */
 const CAKE = 'birthday-cake';
 function setCake(s: GameState, years: number): void {
   const h = s.houses[s.player.house], plain = JSON.parse(JSON.stringify(h)) as typeof h;
-  for (const t of Object.values(plain.items)) {
+  const area = (t: PlacedItem) => { const q = items.find(t.def)?.size; return q ? q.w * q.d : 0; };
+  for (const t of Object.values(plain.items).sort((a, b) => area(b) - area(a))) {
     const def = items.find(t.def);
     if (def?.category !== 'tables' || !def.top || t.on) continue;
     const it: PlacedItem = { id: CAKE, def: 'made-cake', look: look('blush', 'red', 'white', null, { layers: 0.5, lean: 0.4, candles: Math.min(1, 0.4 + years / 120) }), at: t.at, x: t.x, z: t.z, y: t.y + def.top, rot: 0, on: t.id };

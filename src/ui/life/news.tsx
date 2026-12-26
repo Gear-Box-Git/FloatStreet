@@ -43,7 +43,7 @@ function Hud() {
   return <div class="fk-hud">
     {x && <Note key={x.id} x={x} />}
     {(out.length > 0 || asks) && <div class="fk-out">
-      {asks && <button type="button" class="fk-pill card" onClick={() => { tap(); openPanel('voyage', { resident: asks.id }); }}><Icon name="suitcase" size={20} class="coral" /><span><b>{asks.name}</b> would like a word, when you have a minute</span></button>}
+      {asks && <button type="button" class="fk-pill card" onClick={() => { tap(); openPanel('voyage', { resident: asks.id }); }}><Icon name="suitcase" size={20} class="coral" /><span><b>{asks.name}</b> would like a word</span></button>}
       {out.map((w) => <button type="button" key={w.resident} class="fk-pill card" onClick={() => { tap(); openPanel('person', { resident: w.resident }); }}><Icon name={jobDef(w.job)?.icon ?? 'suitcase'} size={20} class="coral" /><span><b>{nameOf(w.resident)}</b> {w.doing.charAt(0).toLowerCase()}{w.doing.slice(1)}<small>{w.back.charAt(0).toUpperCase()}{w.back.slice(1)}</small></span></button>)}
     </div>}
   </div>;
@@ -53,7 +53,7 @@ function Note({ x }: { x: News }) {
   // Longer things stay longer. A finger resting on it keeps it there.
   useEffect(() => { let left = 4 + x.text.length * (x.long ? 0.075 : 0.06), held = false; const el = ref.current!, hold = (e: PointerEvent) => { held = e.type === 'pointerdown' || e.type === 'pointerenter'; }, t = setInterval(() => { if (!held && !document.hidden && (left -= 0.25) <= 0) gone(); }, 250); const kinds = ['pointerdown', 'pointerup', 'pointerenter', 'pointerleave', 'pointercancel'] as const; kinds.forEach((k) => el.addEventListener(k, hold)); return () => { clearInterval(t); kinds.forEach((k) => el.removeEventListener(k, hold)); }; }, []);
   return <section class="fk-note card" ref={ref} role="status">
-    <div class="fk-pic">{who ? <Portrait r={who} /> : <Badge icon={x.icon} />}<span class="fk-mark"><Icon name={x.icon} size={17} /></span></div>
+    <div class="fk-pic">{who ? <Portrait r={who} /> : <Badge icon={x.icon} />}{who && <span class="fk-mark"><Icon name={x.icon} size={17} /></span>}</div>
     <div class="grow"><h2>{x.title}</h2><p>{x.quote ? `“${x.text}”` : x.text}</p>{x.shells ? <span class="fk-pay"><Icon name="shell" size={18} class="coral" />{x.shells} shells</span> : null}</div>
     {x.item && <span class="fk-made"><Thumb kind="item" def={x.item.def} look={x.item.look} /></span>}
     <Btn icon="close" label="Put it away" class="round" size={18} sound="back" onClick={gone} />
