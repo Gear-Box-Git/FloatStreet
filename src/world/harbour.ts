@@ -25,10 +25,10 @@ export class Harbour {
     for (const w of WALKWAYS) this.add(this.build((k) => (w.id === 'quay' ? quay(k, w) : jetty(k, w))), { kind: 'jetty', id: w.id });
     const at: Vector3[] = [];
     this.add(this.build((k) => this.lights(k, at)), { kind: 'jetty' });
-    this.bulbs = new InstancedMesh(new SphereGeometry(0.052, 10, 7), this.bulbInk, at.length);
+    this.bulbs = new InstancedMesh(new SphereGeometry(0.062, 7, 5), this.bulbInk, at.length);
     const m = new Matrix4(); at.forEach((p, i) => this.bulbs.setMatrixAt(i, m.makeTranslation(p)));
     const dots = new BufferGeometry(); dots.setAttribute('position', new Float32BufferAttribute(at.flatMap((p) => [p.x, p.y, p.z]), 3));
-    this.halos = new Points(dots, new PointsMaterial({ size: 0.95, map: softDot(), color: '#ffb766', transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }));
+    this.halos = new Points(dots, new PointsMaterial({ size: 1.25, map: softDot(), color: '#ffb766', transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }));
     this.halos.visible = false;
     this.group.add(this.bulbs, this.halos);
     for (const b of Object.values(BERTHS)) {
@@ -49,7 +49,7 @@ export class Harbour {
   setNight(night: number): void {
     const lit = Math.min(1, Math.max(0, (night - 0.3) / 0.4));
     this.bulbInk.color.set('#efe6d2').lerp(LIT, lit);
-    (this.halos.material as PointsMaterial).opacity = lit * 0.5; this.halos.visible = lit > 0.01;
+    (this.halos.material as PointsMaterial).opacity = lit * 0.62; this.halos.visible = lit > 0.01;
   }
 
   private lights(k: Kit, bulbs: Vector3[]): void {
@@ -122,17 +122,19 @@ function quay(k: Kit, w: Walkway): void {
       if (!Object.values(BERTHS).some((b) => b.edge === 's' && s < 0 && Math.abs(b.x - x - 0.8) < 1.1)) bollard(k, x + 0.8, JETTY_Y, z - s * 0.35);
     }
   }
-  bench(k, w.x0 + 7, cz + 1.4); bench(k, 9.5, cz + 1.4); bench(k, -8, cz + 1.4); bench(k, -19, cz + 1.4);
+  bench(k, w.x0 + 7, cz + 1.4); bench(k, 9.5, cz + 1.4); bench(k, -8.6, w.z0 + 0.75, true); bench(k, -16.2, w.z0 + 0.75, true);
 }
 function bollard(k: Kit, x: number, y: number, z: number): void {
   k.lathe([[0, 0], [0.13, 0], [0.13, 0.03], [0.075, 0.06], [0.07, 0.2], [0.12, 0.24], [0.12, 0.29], [0, 0.31]], [x, y, z], { surface: 'metal', colour: '#2b3136', sides: 16 });
 }
-function bench(k: Kit, x: number, z: number): void {
+/** Faces the houses, or the water with its back to them. */
+function bench(k: Kit, x: number, z: number, out = false): void {
+  const s = out ? -1 : 1;
   for (let i = 0; i < 4; i++) k.box([1.7, 0.035, 0.1], [x, JETTY_Y + 0.44, z - 0.17 + i * 0.115], { surface: 'wood', colour: '#c98d54' });
-  for (let i = 0; i < 2; i++) k.box([1.7, 0.1, 0.035], [x, JETTY_Y + 0.6 + i * 0.14, z + 0.25 + i * 0.03], { surface: 'wood', colour: '#c98d54' });
-  for (const s of [-1, 1]) {
-    k.box([0.06, 0.42, 0.42], [x + s * 0.65, JETTY_Y + 0.21, z], { surface: 'metal', colour: '#2f4650' });
-    k.box([0.05, 0.45, 0.05], [x + s * 0.65, JETTY_Y + 0.6, z + 0.29], { surface: 'metal', colour: '#2f4650', rot: [0.12, 0, 0] });
+  for (let i = 0; i < 2; i++) k.box([1.7, 0.1, 0.035], [x, JETTY_Y + 0.6 + i * 0.14, z + s * (0.25 + i * 0.03)], { surface: 'wood', colour: '#c98d54' });
+  for (const e of [-1, 1]) {
+    k.box([0.06, 0.42, 0.42], [x + e * 0.65, JETTY_Y + 0.21, z], { surface: 'metal', colour: '#2f4650' });
+    k.box([0.05, 0.45, 0.05], [x + e * 0.65, JETTY_Y + 0.6, z + s * 0.29], { surface: 'metal', colour: '#2f4650', rot: [s * 0.12, 0, 0] });
   }
 }
 /** Weathered boards from the jetty to the raft, level with both decks. */

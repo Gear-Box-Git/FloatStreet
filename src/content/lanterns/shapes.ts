@@ -9,7 +9,7 @@ const add = (id: string, name: string, about: string, tall: number, l: Look, dra
 const TAU = Math.PI * 2, R2 = Math.SQRT2;
 const ring = (n: number, f: (a: number, i: number) => void) => { for (let i = 0; i < n; i++) f((i / n) * TAU, i); };
 
-add('box', 'Harbour box', 'Four sheets and a lid', 0.44, look('white', 'coral', 'soot'), (p) => {
+add('box', 'Box', 'Four sheets and a lid', 0.44, look('white', 'coral', 'soot'), (p) => {
   const b = 0.145, t = 0.162, y0 = 0.035, y1 = 0.39;
   raft(p, 0.35);
   p.add('paper', loft([[b * R2, y0], [t * R2, y1]], 4));
@@ -73,7 +73,7 @@ add('house', 'Small house', 'For a very small tenant', 0.5, look('peach', 'white
   p.add('frame', block([0.045, 0.11, 0.045], [0.075, 0.375, -0.02])); p.add('trim', block([0.03, 0.012, 0.03], [0.075, 0.436, -0.02]));
 });
 
-add('fish', 'Late herring', 'Swims with the others, slowly', 0.42, look('coral', 'cream', 'soot'), (p) => {
+add('fish', 'Herring', 'Late, as usual', 0.42, look('coral', 'cream', 'soot'), (p) => {
   const y = 0.215, N = 8, body: [number, number, number][] = [[0.235, 0.012, 0.01], [0.205, 0.062, 0.045], [0.14, 0.105, 0.072], [0.05, 0.128, 0.084], [-0.05, 0.112, 0.072], [-0.14, 0.066, 0.042], [-0.2, 0.03, 0.02]];
   const at = (k: number, i: number): V3 => { const [x, ry, rz] = body[k], a = (i / N) * TAU; return [x, y + Math.cos(a) * ry, Math.sin(a) * rz]; }, skin: V3[] = [], head: V3[] = [];
   for (let k = 0; k < body.length - 1; k++) for (let i = 0; i < N; i++) (k < 2 ? head : skin).push(...quad(at(k + 1, i), at(k + 1, i + 1), at(k, i + 1), at(k, i)));
@@ -105,7 +105,7 @@ add('lighthouse', 'Lighthouse', 'Warns off very small ships', 0.62, look('white'
   ring(8, (a) => p.add('frame', stick([Math.sin(a) * 0.094, 0.45, Math.cos(a) * 0.094], [Math.sin(a) * 0.094, 0.49, Math.cos(a) * 0.094], 0.006))); p.add('frame', hoop(0.094, 0.49, 0.005, 16));
   p.add('trim', loft([[0.076, 0.523], [0.05, 0.56], [0.0, 0.59]], 12, { smooth: true })); p.add('frame', stick([0, 0.58, 0], [0, 0.625, 0], 0.01)); p.add('frame', block([0.045, 0.085, 0.012], [0, 0.078, 0.118]));
 }, { locked: later });
-add('cat', 'Harbour cat', 'Will not come when called', 0.48, look('orange', 'cream', 'soot'), (p) => {
+add('cat', 'Cat', 'Will not come when called', 0.48, look('orange', 'cream', 'soot'), (p) => {
   p.add('paper', loft([[0.115, 0.022], [0.142, 0.07], [0.132, 0.15], [0.098, 0.235], [0.066, 0.285]], 14, { smooth: true, squash: 0.86 }), true);
   p.add('paper', place(loft([[0.0, -0.088], [0.062, -0.07], [0.1, -0.02], [0.102, 0.025], [0.066, 0.07], [0.0, 0.085]], 14, { smooth: true }), [0, 0.335, 0.028], [0, 0, 0], [1.06, 0.94, 0.95]));
   for (const s of [-1, 1]) {

@@ -33,7 +33,21 @@ export interface Invite {
 }
 export interface Label { id: Id; title: string; text: string; wish?: string }
 
+/** Somebody of ours setting a lantern down, from picking it up to walking back. Seconds. */
+export interface Act {
+  maker: Id; lantern: Id; t: number;
+  /** World metres, first point to last. The last is the edge of the landing. */
+  path: { x: number; z: number }[];
+  /** When they reach the edge, when paper meets water, and when it is over. */
+  edge: number; touch: number; end: number;
+}
 export interface EveningService {
+  /** The lantern being set down now. */
+  readonly act: Act | null;
+  /** Seconds into the harbour's moment, or 0. */
+  readonly moment: number;
+  /** Somebody is talking to us; the evening waits. */
+  readonly paused: boolean;
   readonly phase: Phase;
   /** The harbour has had its moment tonight. */
   readonly lit: boolean;
@@ -76,7 +90,7 @@ export interface EveningService {
   tookGift(): void;
   onChange(fn: () => void): () => void;
 }
-declare module '@/core/services' { interface ServiceMap { evening: EveningService } }
+declare module '@/core/services' { interface ServiceMap { evening: EveningService; /** Only where there is a screen. World metres. */ eveningView: { whereIs(lantern: Id): import('three').Vector3 | null } } }
 declare module '@/core/store' {
   interface CommandMap {
     /** Bring in anyone from the street who is not in the save yet. */
@@ -97,5 +111,5 @@ declare module '@/core/events' {
   }
 }
 /** Enough to draw tonight's water again after the app was closed. Kept in one fact, as text. */
-export interface Glow { night: Id; day: number; neighbours: number; ours: { id: Id; maker: string; style: string; look: Look; lane: number }[] }
+export interface Glow { night: Id; day: number; neighbours: number; /** The harbour reached its goal, so its stars are up. */ lit?: boolean; ours: { id: Id; maker: string; style: string; look: Look; lane: number }[] }
 export type S = Readonly<GameState>;

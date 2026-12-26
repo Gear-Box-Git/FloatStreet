@@ -52,3 +52,18 @@ export function printImage(id: string, ground: string, ink: string, size = 96): 
   return el.toDataURL();
 }
 const rgb = (c: string) => { const h = hexOf(c); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+/**
+ * Prints players drew themselves. They live in the save, not the registry, so a drawing never makes
+ * two copies of the game look different to each other. One character for each square, row by row from the
+ * top: 0, A or . is bare cloth, 2 or C is the pale wash, anything else is ink.
+ */
+const drawn = new Map<string, string>();
+export function drawPrints(saved: Readonly<Record<string, { size: number; data: string }>>): string[] {
+  const changed: string[] = [];
+  for (const [id, { size, data }] of Object.entries(saved)) {
+    if (drawn.get(id) === data || registry.has(id) || size < 1 || data.length < size) continue;
+    drawn.set(id, data); changed.push(id); dropPrint(id);
+    art.set(id, { id, repeat: 0.3, draw(c, px) { const s = px / size; for (let i = 0; i < Math.min(data.length, size * size); i++) { const q = data[i]; if ('0A. '.includes(q)) continue; c.fillStyle = q === '2' || q === 'C' ? WASH : INK; c.fillRect((i % size) * s, Math.floor(i / size) * s, s + 0.5, s + 0.5); } } });
+  }
+  return changed;
+}

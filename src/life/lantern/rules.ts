@@ -54,8 +54,8 @@ const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
  */
 export function placeOf(l: Lantern, seconds: number, st: Stage, from: { x: number; z: number } = launchFor(st, l.lane), out: Afloat = { x: 0, y: 0, z: 0, turn: 0 }): Afloat {
   const t = Math.max(0, seconds - (l.floated ?? seconds)), d = drift(l, t);
-  let x = d.along * (st.half + 1.5);
-  const z = st.front + 0.9 + 9.2 * (1 - Math.exp(-(d.out - 0.6) / 9)), beside = st.landing.w / 2 + 0.5, near = 1 - ease((z - st.landing.tip - 0.1) / 1.6);
+  let x = d.along * 7.9;
+  const z = st.front + 1.0 + 4.4 * (1 - Math.exp(-(d.out - 0.6) / 9)) ** 1.25, beside = st.landing.w / 2 + 0.5, near = 1 - ease((z - st.landing.tip - 0.1) / 1.6);
   // Those on course for the landing pass to one side of it.
   if (near > 0 && Math.abs(x) < beside + 1.2) { const side = x < 0 ? -1 : 1, clearX = beside + Math.abs(x) * 0.5; x += (side * clearX - x) * near; }
   const k = ease(t / 16);
@@ -85,7 +85,7 @@ const FURTHER: [string, Look['c'], string | null][] = [
   ['the night baker', ['cream', 'brick', 'walnut'], 'check'], ['somebody who signed it with a fish', ['lagoon', 'white', 'ink'], 'fish'], ['the chandler', ['peach', 'wine', 'bark'], 'knots'], ['the choir, in shifts', ['lilac', 'violet', 'ink'], 'stars'],
 ];
 /** In people's hands when the night begins, set down one by one. The rest arrive on the water from either side. */
-export const HANDS: { who: Id; at: number[] }[] = [{ who: 'noor', at: [34, 262] }, { who: 'wren', at: [66, 318] }, { who: 'theo', at: [108, 390] }, { who: 'pip', at: [158, 452] }, { who: 'finn', at: [212, 520] }];
+export const HANDS: { who: Id; at: number[] }[] = [{ who: 'pip', at: [34, 262] }, { who: 'wren', at: [66, 318] }, { who: 'theo', at: [108, 390] }, { who: 'noor', at: [158, 452] }, { who: 'finn', at: [212, 520] }];
 const held = HANDS.length * 2;
 /** Neighbour `i`'s lantern. It can be worked out from the night alone, so nothing has to be sent. */
 export function neighbourLantern(night: Pick<Night, 'id' | 'neighbours'>, i: number): Lantern & { who: Id | null } {

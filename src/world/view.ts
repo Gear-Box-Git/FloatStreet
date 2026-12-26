@@ -21,7 +21,7 @@ import { Water, type Hull } from './water';
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
 interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number; loose?: { x: number; z: number; rot: number } }
 const STEP_KEY = 'float-street.quality-step', LAMPS = 3, SHADOW_SIZES = { low: 1024, medium: 2048, high: 2048 } as const;
-const WARM = new Color('#ffca90');
+const WARM = new Color('#ffbd7c');
 
 export class WorldView implements WorldService {
   readonly scene = new Scene();
@@ -175,6 +175,10 @@ export class WorldView implements WorldService {
   }
   private asIf: number | null = null;
   lightAs(minute: number | null): void { this.asIf = minute; }
+  private staged: Parameters<WorldService['staging']>[0] = null;
+  staging(s: Parameters<WorldService['staging']>[0]): void { this.staged = s; }
+  /** Houses, bulbs and lamps, as bright as the hour and the scene allow. */
+  private get glow(): number { return this.night * (this.staged?.dim ?? 1); }
   house(id: Id): HouseView | undefined { this.syncHouses(); return this.houses.get(id)?.view; }
   focus(house: Id | null, cut: CutMode = 'open', level?: 0 | 1): void {
     this.syncHouses();
@@ -257,16 +261,16 @@ export class WorldView implements WorldService {
     const clock = this.asIf ?? this.game.store.state.clock.minute;
     this.minute = this.frozen ? clock : followMinute(this.minute, clock, dt);
     const d = daylightAt(this.minute, this.day);
-    this.night = d.night; nightUniform.value = d.night;
+    this.night = d.night; nightUniform.value = this.glow;
     this.sun.color.copy(d.sun); this.sun.intensity = d.sunPower;
     this.fill.color.copy(d.sky); this.fill.groundColor.copy(d.ground); this.fill.intensity = d.fill;
     this.renderer.toneMappingExposure = d.exposure;
-    this.sky.set(d); this.water.set(d); this.harbour.setNight(d.night);
+    this.sky.set(d); this.water.set(d); this.harbour.setNight(this.glow);
     this.scene.environmentIntensity = d.env;
     this.envAge += dt;
     const turned = Math.abs(this.minute - this.envMinute);
     if (turned > 60 && this.frozen || turned > 4 && this.envAge > 1.5) { this.scene.environment = this.sky.bakeEnvironment(); this.envMinute = this.minute; this.envAge = 0; }
-    this.placeShadow(); this.placeLamps(d.night);
+    this.placeShadow(); this.placeLamps(this.glow);
   }
   /** The shadow picture covers the house in focus while it is in view, otherwise the middle of the screen. */
   private placeShadow(): void {
@@ -287,6 +291,8 @@ export class WorldView implements WorldService {
   /** Few real lights, moved to wherever the camera looks: one in the open house, the rest on the nearest poles. */
   private placeLamps(night: number): void {
     const lit = Math.min(1, Math.max(0, (night - 0.35) / 0.45)), t = this.rig.shot.target, m = this.focused.id && this.focused.cut === 'open' ? this.houses.get(this.focused.id) : undefined;
+    const set = this.staged?.lamps;
+    if (set) { this.lamps.forEach((l, i) => { const p = set[i]; if (p) l.position.set(p.x, p.y, p.z); l.intensity = p ? lit * (this.staged?.power ?? 19) : 0; }); return; }
     const poles = [...this.harbour.lamps].sort((a, b) => Math.hypot(a.x - t[0], a.z - t[2]) - Math.hypot(b.x - t[0], b.z - t[2]));
     this.lamps.forEach((l, i) => {
       if (i === 0 && m) { l.position.set(m.rest.x + m.house.raft.w / 2, DECK_H + 2.6, m.rest.z + m.house.raft.d * 0.45); l.intensity = lit * 26; }
@@ -314,12 +320,16 @@ export class WorldView implements WorldService {
     if (this.stage) { r.shadowMap.autoUpdate = true; r.render(this.stage.scene, this.stage.camera); return; }
     this.light(dt);
     const cam = this.rig.camera;
-    for (const { view } of this.houses.values()) view.update(dt, cam, this.night);
+    for (const { view } of this.houses.values()) view.update(dt, cam, this.glow);
     const size = r.getDrawingBufferSize(buffer);
     this.frame++;
+    const skip = this.staged?.unmirrored?.filter((o) => o.visible) ?? []; for (const o of skip) o.visible = false;
     this.water.reflect(r, this.scene, cam, size.x, size.y, this.quality === 'high' || dt === 0);
+    for (const o of skip) o.visible = true;
     // Below high, shadows are redrawn every other frame; nobody walks fast enough to show it.
     r.shadowMap.autoUpdate = this.quality === 'high' || this.frozen; r.shadowMap.needsUpdate = this.frame % 2 === 0 || dt === 0;
+    // Between sun and moon nothing casts a shadow worth drawing.
+    if (this.day.sunPower < 0.2 && this.sun.shadow.map) r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false;
     if (this.occlusion) this.occlusion.render(r, this.scene, cam, size.x, size.y); else r.render(this.scene, cam);
   }
   dispose(): void {

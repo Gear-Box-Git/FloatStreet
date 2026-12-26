@@ -121,7 +121,7 @@ function extend(m: MeshStandardMaterial, o: { print: string | null; grout?: stri
     if (o.glow) {
       sh.uniforms.glowNight = nightUniform; // named apart: houses add their own `night` on top of these materials
       add('fragmentShader', 'common', 'uniform float glowNight;');
-      add('fragmentShader', 'emissivemap_fragment', 'totalEmissiveRadiance += vColor.rgb * mix(vec3(0.12), vec3(1.9, 1.45, 0.95), glowNight);');
+      add('fragmentShader', 'emissivemap_fragment', `totalEmissiveRadiance += ${o.print ? 'diffuseColor.rgb' : 'vColor.rgb'} * mix(vec3(0.12), vec3(1.9, 1.45, 0.95), glowNight);`);
     }
   };
 }

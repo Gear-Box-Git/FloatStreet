@@ -90,7 +90,7 @@ function MoreColours({ title, now, pick, onClose }: { title: string; now: string
 }
 
 function Prints({ s }: { s: Subject }) {
-  const art = game.services.find('art'), all = printRegistry.all().filter((p) => !isLocked(state.value, 'print', p));
+  const art = game.services.find('art'), all = [...printRegistry.all().filter((p) => !isLocked(state.value, 'print', p)), ...drawings(state.value.prints)];
   if (!all.length) return null;
   const ink = s.look.c[s.def.printSlot ?? 1], set = (id: string | null) => { tap('select'); s.onLook(withPrint(s.look, id), mergeKey(`${s.key}:print`)); };
   return <div class="prints strip" role="radiogroup" aria-label="Print">
@@ -99,6 +99,9 @@ function Prints({ s }: { s: Subject }) {
       style={art ? { backgroundImage: `url(${art.printImage(p.id, s.look.c[0], ink, 96)})` } : { background: hexOf(ink) }} />)}
   </div>;
 }
+
+/** Prints the player drew, after the ones that came with the game. */
+const drawings = (own: Readonly<Record<string, unknown>>): { id: string; name: string }[] => Object.keys(own).filter((id) => !printRegistry.has(id)).map((id, i) => ({ id, name: `Drawn by hand, ${i + 1}` }));
 
 function Recipes({ s }: { s: Subject }) {
   const all = Object.values(state.value.recipes), [tidy, setTidy] = useState(false);

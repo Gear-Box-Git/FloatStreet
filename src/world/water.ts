@@ -104,6 +104,8 @@ void main() {
   vec3 sky = skyColour(R);
   // Ripples facing us low over the sea mirror the wooded shore, not the bright edge of the sky.
   sky = mix(uShore, sky, 0.25 + 0.75 * smoothstep(0.04, 0.5, R.y));
+  // After dark the sea keeps the sky to itself, so lit windows and lanterns lie on nearly black water.
+  sky *= mix(1.0, 0.17, smoothstep(0.5, 0.9, uNight));
   vec3 mirror = sky; float seen = 0.0;
 #if MIRROR == 2
   vec2 uv = vMirror.xy / vMirror.w, push = vec2(slope.x * 0.03, slope.y * 0.1) * clamp(26.0 / dist, 0.3, 1.5) * mix(1.6, 0.8, flatFacing);

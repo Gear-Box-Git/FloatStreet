@@ -80,6 +80,11 @@ export interface WorldService {
   adrift(house: Id, at: { x: number; z: number; rot: number } | null): void;
   /** Light the harbour as if it were this minute of the day, for scenes. null follows the clock again. */
   lightAs(minute: number | null): void;
+  /**
+   * Light a scene by hand: where the real lamps hang (as many as there are), how far every bulb, window and lamp
+   * is turned down (1 = as usual, 0 = out), and things to leave out of the water's mirror. null gives it all back.
+   */
+  staging(s: { lamps?: { x: number; y: number; z: number }[]; power?: number; dim?: number; unmirrored?: Object3D[] } | null): void;
   /** Draw one frame now; used by tests and screenshots. */
   renderOnce(): void;
 }
