@@ -24,6 +24,13 @@ export function player({ page, context, size, base, pictures }) {
     },
     /** Moves the game on. For pages opened with ?freeze. */
     step: (seconds, slice = 1 / 15) => page.evaluate(([s, d]) => { for (let left = s; left > 0; left -= d) window.game.tick(Math.min(d, left)); }, [seconds, slice]),
+    /** The same, but draws only the last moment, which is far quicker without a graphics card. Good for walks and waits. */
+    skip: (seconds, slice = 1 / 12) => page.evaluate(([s, d]) => {
+      const w = window.game.services.find('world');
+      w.lost = true;
+      try { for (let left = s; left > 0; left -= d) { const dt = Math.min(d, left); window.game.tick(dt); w.rig.update(dt); for (const { view } of w.houses.values()) view.update(dt, w.rig.camera, w.night); } } finally { w.lost = false; }
+      window.game.tick(0.001);
+    }, [seconds, slice]),
     wait: (ms) => page.waitForTimeout(ms),
     /** Reads the save document: `await t.state((s) => s.shells)`. The function runs in the page. */
     state: (pick) => page.evaluate(`(${pick})(window.game.store.state)`),

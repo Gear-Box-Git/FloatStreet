@@ -68,9 +68,9 @@ export async function start(): Promise<void> {
   });
   game.bus.emit('game.loaded', { fresh: !loaded });
 
+  if (!fresh) game.setMode('title');
   if (frozen) await finishLoading(true);
   else {
-    if (!fresh) game.setMode('title');
     game.tick(0); await breathe();
     run(game);
     await finishLoading();

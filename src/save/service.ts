@@ -18,6 +18,8 @@ export interface SaveOptions {
   read(raw: unknown): GameState;
   /** Already on disk as it stands, so there is nothing to write yet. */
   clean: boolean;
+  /** Only scenery behind the title screen. Kept once somebody plays it, or a newcomer would be offered a game they never began. */
+  scenery?: boolean;
   now?: () => number;
 }
 
@@ -30,7 +32,8 @@ export interface Autosave extends SaveService { flush(): Promise<void>; closing(
 
 export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   const { slots, platform } = opts, now = opts.now ?? Date.now;
-  let active = opts.slot, latest = game.store.state, dirty = false, since = 0, warned = false, stopped = false;
+  const idle = () => scenery && game.mode.id === 'title';
+  let scenery = !!opts.scenery, active = opts.slot, latest = game.store.state, dirty = false, since = 0, warned = false, stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined, writing: Promise<void> = Promise.resolve();
   /** Which slot a state we handed out belongs to, so `store.replace(await load(id))` just works. */
   const origin = new WeakMap<object, string>();
@@ -59,7 +62,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   }
   /** Writes the state if it changed. Never throws; it tries again later instead. */
   function flush(): Promise<void> {
-    if (!dirty || stopped) return writing;
+    if (!dirty || stopped || idle()) return writing;
     settled();
     const slot = active;
     return writing = put(slot, latest).catch(() => { if (slot === active) touch('sim'); });
@@ -70,6 +73,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
     if (change.type === 'replace') {
       // The old game goes to its own slot first, then autosave follows the new one.
       void flush();
+      scenery = false;
       const from = origin.get(s);
       active = from ?? newId('slot'); latest = s; settled();
       if (!from) touch('command');
@@ -128,7 +132,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
     closing() {
       if (stopped) return;
       game.bus.emit('save.before', {});
-      if (!dirty) return;
+      if (!dirty || idle()) return;
       slots.jot(active, latest);
       void flush();
     },
