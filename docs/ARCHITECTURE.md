@@ -37,5 +37,6 @@ Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k tr
 ## Testing
 - `npm test`: rules, sim, quests and content, with no screen. Systems must run in Node when the view is absent.
 - `lab.html`: one thing at a time. Areas add views in `src/<area>/lab.ts`.
+- `ui.html`: every interface screen alone with pretend services, for example `/ui.html?screen=decorate`. Options are listed in `src/ui/dev/main.ts`.
 - `tools/shot.mjs`: pictures at tablet and phone size. `/?freeze` stops the clock so a script can step it with `game.tick(dt)`. `window.game` is the running game.
 - `tests/play/`: scripts that play the game through the real interface.

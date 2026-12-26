@@ -1,0 +1,133 @@
+import { signal } from '@preact/signals';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Hit } from '@/world/contracts';
+import type { Id } from '@/core/types';
+import { items } from '@/data/defs';
+import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
+import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
+import { Icon } from '../icons';
+import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
+import { frameHouse, framePerson, layout, useCover, viewing, whereIs } from '../stage';
+
+const card = signal<Id | null>(null);
+/** The little menu beside a finger. */
+const spot = signal<{ hit: Hit; x: number; y: number } | null>(null);
+
+export function Live() {
+  void questTick.value;
+  const s = state.value, h = s.houses[s.player.house], up = layout.value === 'upright', bottom = useCover<HTMLElement>(up ? 'bottom' : null), top = useCover<HTMLElement>(up ? 'top' : null);
+  useEffect(() => { if (!viewing.value) viewing.value = s.player.house; }, []);
+  useEffect(() => game.services.find('world')?.addGestures({ priority: 5, tap: (p, hit) => {
+    const known = (hit.kind === 'actor' && hit.id) || (hit.kind === 'item' && usesOf(hit).length) || (['floor', 'deck', 'item', 'jetty'].includes(hit.kind) && (hit.local || hit.kind === 'jetty')) || (hit.kind === 'flag' && hit.house);
+    spot.value = known ? { hit, x: p.x, y: p.y } : null;
+    if (known) tap('select');
+    return !!known;
+  } }), []);
+  useEffect(() => () => { spot.value = null; card.value = null; }, []);
+  const quest = game.services.find('quests')?.pinned(), family = Object.values(s.residents).filter((r) => r.home === s.player.house);
+  const away = viewing.value && viewing.value !== s.player.house;
+  const pick = (id: Id) => { if (s.player.active === id) { card.value = card.value === id ? null : id; return; } act('player.active', { resident: id }); if (card.value) card.value = id; framePerson(id); };
+  return <>
+    <header class="hud-top" ref={top}>
+      <Clock />
+      <div class="pill card" role="img" aria-label={`${shells(s.shells)} shells`}><Icon name="shell" size={26} class="coral" /><span>{shells(s.shells)}</span></div>
+    </header>
+    <Btn class="hud-gear card" icon="gear" label="Settings and saves" size={26} onClick={() => { overlay.value = 'settings'; }} />
+    <div class="hud-side">
+      <div class="crew" role="group" aria-label={`People at ${h.name}`}>{family.map((r) => { const f = moodFlag(r), on = r.id === s.player.active; return <button type="button" key={r.id} class="who" aria-pressed={on} aria-label={`${r.name}, ${FLAGS[f].label}${on ? '. Tap again for more' : ''}`} onClick={() => { tap('select'); pick(r.id); }}><Portrait r={r} /><FlagTag flag={f} /></button>; })}</div>
+      {card.value && s.residents[card.value] ? <PersonCard id={card.value} /> : quest && <section class="quest card" aria-label="Your favour">
+        <h2>{quest.title}</h2><p>{quest.task}</p>{quest.hint && <p class="hint">{quest.hint}</p>}
+        <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(quest.progress * 100)} aria-label="How far along"><i style={{ width: `${Math.max(4, quest.progress * 100)}%` }} /></div></section>}
+    </div>
+    {away && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
+    <nav class="hud-main" ref={bottom} aria-label="Main">
+      <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build')}>Build</Btn>
+      <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate')}>Decorate</Btn>
+      <Btn class="main card" icon="tee" size={32} onClick={() => game.setMode('dress', { resident: s.player.active })}>Dress</Btn>
+      <Btn class="main teal" icon="map" size={32} onClick={() => game.setMode('harbour')}>Harbour</Btn>
+    </nav>
+    {spot.value && <TapMenu key={`${spot.value.x},${spot.value.y}`} {...spot.value} />}
+  </>;
+}
+
+const SPEEDS = [{ id: 0, name: 'Pause', icon: 'pause' }, { id: 1, name: 'Normal pace', icon: 'play' }, { id: 2, name: 'Quicker', icon: 'fast' }, { id: 3, name: 'Quickest', icon: 'faster' }] as const;
+function Clock() {
+  const [open, setOpen] = useState(false), ref = useDismiss(() => setOpen(false), open), c = state.value.clock, t = tide(c), still = c.speed === 0;
+  return <div class="menu" ref={ref}>
+    <button type="button" class="pill card clock" aria-expanded={open} aria-label={`${t.text}. ${SPEEDS[c.speed].name}. Change the pace`} onClick={() => { tap(); setOpen(!open); }}><Icon name={still ? 'pause' : t.icon} size={28} class="coral" /><span>{t.text}</span></button>
+    {open && <div class="pop card centre pace"><Segments label="Pace of the day" options={[...SPEEDS]} value={c.speed} onPick={(v) => void act('clock.speed', { speed: v })} /></div>}
+  </div>;
+}
+
+function PersonCard({ id }: { id: Id }) {
+  void slowTick.value;
+  const r = state.value.residents[id], f = moodFlag(r), doing = game.actors.get(id)?.doing, ref = useDismiss(() => { card.value = null; }, true, '.crew');
+  return <section class="person card" ref={ref} aria-label={`About ${r.name}`}>
+    <h2>{r.name}<FlagTag flag={f} /></h2><p>{doing || FLAGS[f].label.replace(/^./, (c) => c.toUpperCase())}</p>
+    {NEED_IDS.map((n) => { const v = r.needs[n], w = needWords(n, v); return <div class="need" key={n}><span><b>{w.name}</b>{w.word}</span><div class={`progress ${v < 35 ? 'low' : ''}`} role="img" aria-label={`${w.name}: ${w.word}`}><i style={{ width: `${Math.max(4, v)}%` }} /></div></div>; })}
+    {r.quirks.length > 0 && <div class="quirks">{r.quirks.map((q) => { const k = quirkOf(q); return <span key={q} title={k.text}>{k.name}</span>; })}</div>}
+    <Btn class="chip" icon="tee" size={20} onClick={() => game.setMode('dress', { resident: id })}>Change clothes</Btn>
+  </section>;
+}
+
+/* ---------- Tapping people and things ---------- */
+const itemOf = (hit: Hit) => (hit.house && hit.id ? state.value.houses[hit.house]?.items[hit.id] : undefined);
+function usesOf(hit: Hit) {
+  const it = itemOf(hit), me = state.value.residents[state.value.player.active], wheels = me?.aids.some((a) => a.def.includes('wheelchair'));
+  return (it && items.find(it.def)?.uses?.filter((u) => !wheels || u.fromChair !== false).filter((u, i, all) => all.findIndex((v) => v.label === u.label) === i)) || [];
+}
+function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
+  const s = state.value, me = s.residents[s.player.active], sim = game.services.find('sim'), close = () => { spot.value = null; }, ref = useDismiss(close), at = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = at.current!; el.style.left = `${Math.max(12, Math.min(innerWidth - el.offsetWidth - 12, x - el.offsetWidth / 2))}px`; el.style.top = `${y - el.offsetHeight - 18 > 12 ? y - el.offsetHeight - 18 : Math.min(innerHeight - el.offsetHeight - 12, y + 24)}px`; el.style.visibility = 'visible'; if (keys) el.querySelector('button')?.focus({ preventScroll: true }); }, []);
+  const order = (run: Promise<boolean> | undefined) => { close(); void run?.then((ok) => { if (!ok) toast(`${me.name} can’t get there from here.`); }); };
+  let title = '', rows: ComponentChildren = null;
+  if (hit.kind === 'actor' && hit.id && s.residents[hit.id]) {
+    const them = s.residents[hit.id], mine = them.home === s.player.house;
+    title = them.name;
+    rows = <>
+      {them.id !== me.id && <MenuRow icon="chat" name="Chat" onClick={() => { close(); if (!game.services.find('quests')?.startTalk(them.id)) order(sim?.talk(me.id, them.id)); }} />}
+      {mine && <MenuRow icon="person" name={`How ${them.name} is doing`} onClick={() => { close(); act('player.active', { resident: them.id }); card.value = them.id; }} />}
+      {mine && <MenuRow icon="tee" name="Change clothes" onClick={() => { close(); game.setMode('dress', { resident: them.id }); }} />}
+    </>;
+  } else if (hit.kind === 'flag' && hit.house) {
+    title = s.houses[hit.house]?.name ?? ''; rows = <p class="note">{sim?.flagReason(hit.house) || 'All quiet.'}</p>;
+  } else {
+    const it = itemOf(hit), p = hit.local ?? hit.point;
+    title = it ? items.find(it.def)?.name ?? '' : '';
+    rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id))} />)}
+      <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
+      {it && hit.house === s.player.house && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', it.at.kind === 'room' ? { room: it.at.id } : {}); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
+  }
+  return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}</div></div>;
+}
+const USE_ICON: Record<string, string> = { sit: 'armchair', 'sit-relax': 'armchair', sleep: 'bed', cook: 'pot', eat: 'pot', drink: 'mug', wash: 'bath', read: 'book', type: 'table', garden: 'plant', dance: 'star', 'work-hands': 'hammer' };
+
+/* ---------- Speech over heads ---------- */
+const said = signal<{ id: number; who: Id; text: string }[]>([]);
+let n = 0;
+export const listenForSpeech = (): (() => void) => game.bus.on('resident.says', ({ resident, text }) => {
+  const id = ++n;
+  said.value = [...said.value.filter((b) => b.who !== resident), { id, who: resident, text }].slice(-4);
+  setTimeout(() => { said.value = said.value.filter((b) => b.id !== id); }, 2600 + text.length * 60);
+});
+export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble key={b.id} who={b.who} text={b.text} />)}</div>;
+function Bubble({ who, text }: { who: Id; text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const follow = () => {
+      const el = ref.current, w = game.services.find('world'), chair = state.value.residents[who]?.aids.some((a) => a.def.includes('wheelchair'));
+      const p = w && whereIs(who, (game.services.find('characters')?.view(who)?.headHeight ?? (chair ? 1.35 : 1.75)) + 0.12), at = p && w.toScreen(p);
+      if (!el) return;
+      el.style.visibility = at?.visible && at.x > -40 && at.x < innerWidth + 40 && at.y > 0 && at.y < innerHeight + 40 ? 'visible' : 'hidden';
+      if (!at) return;
+      // The square corner points at the speaker; it swaps sides near the left edge.
+      const flip = at.x - el.offsetWidth + 24 < 12, left = flip ? at.x - 24 : at.x - el.offsetWidth + 24;
+      el.classList.toggle('flip', flip);
+      el.style.transform = `translate(${Math.min(innerWidth - el.offsetWidth - 12, Math.max(12, left))}px,${Math.max(8, at.y - el.offsetHeight - 6)}px)`;
+    };
+    onFrame.add(follow); follow();
+    return () => void onFrame.delete(follow);
+  }, []);
+  return <div class="bubble" ref={ref} role="status"><span class="sr">{possessive(state.value.residents[who]?.name ?? 'Someone')} words: </span>{text}</div>;
+}
