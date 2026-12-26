@@ -65,6 +65,8 @@ export function decode(text: string, lenient = false): { header: Header; raw: un
   catch { throw new SaveError('damaged', 'That save is damaged and can’t be opened.'); }
 }
 
-/** A file name that every system accepts: "Float Street - The Kittiwake - day 5.floatstreet". */
+/** The save counts days from 0. Players count from 1. */
+export const dayNumber = (h: Pick<Header, 'day'>): number => h.day + 1;
+/** A file name that every system accepts: "Float Street - The Kittiwake - day 6.floatstreet". */
 export const fileName = (h: Pick<Header, 'name' | 'day'>): string =>
-  `Float Street - ${h.name.replace(/[^\p{L}\p{N} '’-]/gu, '').trim().slice(0, 40) || 'My house'} - day ${h.day}${FILE_EXTENSION}`;
+  `Float Street - ${h.name.replace(/[^\p{L}\p{N} '’-]/gu, '').trim().slice(0, 40) || 'My house'} - day ${dayNumber(h)}${FILE_EXTENSION}`;

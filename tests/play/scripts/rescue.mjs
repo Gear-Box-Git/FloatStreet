@@ -6,7 +6,7 @@ export default async (t) => {
   await t.page.route(/main(-[\w-]+)?\.(ts|js)/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const start = () => { throw new Error("Pretend the game is broken"); };' }));
   await t.page.reload(); await t.see('We’ve run aground'); await t.shot('aground');
   const got = t.page.waitForEvent('download'); await t.tap('Keep a copy of my save');
-  t.same((await got).suggestedFilename(), 'Float Street - The Kittiwake - day 5.floatstreet', 'file name');
+  t.same((await got).suggestedFilename(), 'Float Street - The Kittiwake - day 6.floatstreet', 'file name');
   await t.see('Copy kept.');
   const { readFileSync } = await import('node:fs'), text = readFileSync(await (await got).path(), 'utf8');
   t.ok(text.startsWith('{"game":"Float Street"') && text.includes('"The Kittiwake"'), 'a whole save in the file');

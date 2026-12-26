@@ -2,7 +2,7 @@
  * What the player sees when the game cannot start or cannot carry on: a way to keep their save, and
  * ways back in. It reads the saves by itself, so it works when no part of the game does.
  */
-import { fileName, SaveError } from '@/save/format';
+import { dayNumber, fileName, SaveError } from '@/save/format';
 import { Slots, type Found } from '@/save/slots';
 import { deviceNote, deviceVault } from '@/save/vault';
 import { platform } from './platform';
@@ -29,7 +29,7 @@ export async function showRescue(error: unknown): Promise<void> {
   box.id = 'rescue'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'The game has stopped');
   card.append(el('h1', 'We’ve run aground'));
   card.append(el('p', plain ? error.message : 'Something went wrong and the game has stopped.'));
-  if (best) card.append(el('p', best.intact ? `${best.header.name}, day ${best.header.day}, is safe on this device. Keep a copy before you try anything else.` : 'Your save has some damage. Keep a copy, in case it can be mended.'));
+  if (best) card.append(el('p', best.intact ? `${best.header.name}, day ${dayNumber(best.header)}, is safe on this device. Keep a copy before you try anything else.` : 'Your save has some damage. Keep a copy, in case it can be mended.'));
   const button = (text: string, act: () => unknown, main = false) => { const b = el('button', text); b.type = 'button'; if (main) b.className = 'main'; b.onclick = act; card.append(b); };
   if (best) {
     button('Keep a copy of my save', async () => {

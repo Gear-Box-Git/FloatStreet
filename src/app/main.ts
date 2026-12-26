@@ -8,7 +8,7 @@ import { netSystem } from '@/net';
 import { questsSystem } from '@/quests';
 import { beginSlot, loadLatest, saveService, saveSystem } from '@/save';
 import { simSystem } from '@/sim';
-import { uiSystem } from '@/ui';
+import * as ui from '@/ui';
 import { worldSystem } from '@/world';
 import { createGame } from './createGame';
 import { breathe, finishLoading, progress } from './loading';
@@ -28,7 +28,7 @@ declare module '@/core/events' {
   }
 }
 
-const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, buildSystem, questsSystem, audioSystem, netSystem, uiSystem];
+const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, buildSystem, questsSystem, audioSystem, netSystem, ui.uiSystem];
 const SAYING: Record<string, string> = {
   save: 'Finding your house', art: 'Mixing the paint', world: 'Filling the harbour', characters: 'Waking everyone up', sim: 'Winding the clocks',
   build: 'Oiling the crane', quests: 'Raising the flags', audio: 'Asking the gulls to keep it down', net: 'Checking the post', ui: 'Putting the kettle on',
@@ -61,7 +61,10 @@ export async function start(): Promise<void> {
     step = i; progress(at(0), SAYING[s.id]); await breathe();
   });
   (window as unknown as { game: typeof game }).game = game;
-  window.floatStreetBack ??= () => goBack(game);
+  window.floatStreetBack = (ui as { goBack?: () => boolean }).goBack ?? (() => {
+    if (game.mode.id === 'live' || game.mode.id === 'title') return false;
+    game.setMode('live'); return true;
+  });
   game.bus.emit('game.loaded', { fresh: !loaded });
 
   if (frozen) await finishLoading(true);
@@ -104,11 +107,4 @@ function run(game: Game & { tick(dt: number): void }): void {
     });
   }, true);
   go();
-}
-
-/** Used until the interface sets its own. */
-function goBack(game: Game): boolean {
-  if (game.mode.id === 'live' || game.mode.id === 'title') return false;
-  game.bus.emit('ui.tap', { kind: 'back' }); game.setMode('live');
-  return true;
 }

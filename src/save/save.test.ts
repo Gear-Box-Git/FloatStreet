@@ -38,8 +38,8 @@ describe('format', () => {
     for (const bad of ['', 'hello', '{"a":1}\n{}', '\n\n', 'null\nnull']) expect(() => decode(bad)).toThrow(/isn’t a Float Street save/);
   });
   it('makes safe file names', () => {
-    expect(fileName({ name: 'The Kittiwake', day: 5 })).toBe('Float Street - The Kittiwake - day 5.floatstreet');
-    expect(fileName({ name: '../../<b>:*', day: 1 })).toBe('Float Street - b - day 1.floatstreet');
+    expect(fileName({ name: 'The Kittiwake', day: 5 })).toBe('Float Street - The Kittiwake - day 6.floatstreet');
+    expect(fileName({ name: '../../<b>:*', day: 1 })).toBe('Float Street - b - day 2.floatstreet');
     expect(fileName({ name: '///', day: 1 })).toContain('My house');
   });
 });
@@ -187,7 +187,7 @@ describe('autosave', () => {
     expect(back.shells).toBe(1241); expect(g.save.active).toBe('one'); expect((await g.save.list()).length).toBe(1);
     await expect(g.save.importFile(new Blob(['nope']))).rejects.toThrow(/isn’t a Float Street save/);
     expect(await g.save.pickFile()).toBeNull();
-    await g.save.keepCopy('share'); expect(g.platform.give).toHaveBeenCalledWith('Float Street - The Kittiwake - day 5.floatstreet', expect.stringContaining('"shells":1241'), 'share');
+    await g.save.keepCopy('share'); expect(g.platform.give).toHaveBeenCalledWith('Float Street - The Kittiwake - day 6.floatstreet', expect.stringContaining('"shells":1241'), 'share');
   });
   it('restarts into a slot only if it opens, and guards the one in play', async () => {
     const g = start(); await g.save.save('two');
