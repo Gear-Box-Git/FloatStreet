@@ -20,3 +20,10 @@ export interface SimService {
   flagReason(house: Id): string;
 }
 declare module '@/core/services' { interface ServiceMap { sim: SimService } }
+declare module '@/core/store' {
+  interface CommandMap {
+    'clock.speed': { speed: 0 | 1 | 2 | 3 };
+    'player.active': { resident: Id };
+    'settings.set': { patch: Partial<import('@/core/types').Settings> };
+  }
+}

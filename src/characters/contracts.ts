@@ -1,5 +1,5 @@
 import type { Object3D, Vector3 } from 'three';
-import type { Resident } from '@/core/types';
+import type { Body, ClothingLayer, Id, Look, Occasion, Resident, WornPiece } from '@/core/types';
 
 /** Every animation the sim or a quest may ask for. All must exist for standing and, where it makes sense, wheelchair users. */
 export const ANIMS = [
@@ -29,3 +29,22 @@ export interface CharacterView {
 }
 export interface CharacterService { create(r: Resident): CharacterView; view(id: string): CharacterView | undefined }
 declare module '@/core/services' { interface ServiceMap { characters: CharacterService } }
+
+declare module '@/core/store' {
+  interface CommandMap {
+    'resident.wear': { resident: Id; occasion: Occasion; layer: ClothingLayer; piece: WornPiece | null };
+    'resident.occasion': { resident: Id; occasion: Occasion };
+    'resident.hair': { resident: Id; hair?: { def: string; look: Look }; beard?: { def: string; look: Look } | null };
+    'resident.body': { resident: Id; patch: Partial<Body> };
+    'resident.aid': { resident: Id; aids: { def: string; look: Look }[] };
+    'resident.about': { resident: Id; patch: Partial<Pick<Resident, 'name' | 'pronouns' | 'voice' | 'voicePitch' | 'walk' | 'quirks' | 'tint'>> };
+  }
+}
+/** The dressing room with the mirror. Opens when mode is 'dress' ({ resident }) and follows the save while open. */
+export interface DressingRoom {
+  turn(byRadians: number): void;
+  focus(on: 'whole' | 'face' | 'top' | 'feet'): void;
+  /** Which clothing part is under the finger, so a tap on the dress selects its colours. */
+  pick(x: number, y: number): { layer: ClothingLayer | 'hair' | 'beard' | 'skin'; slot: 0 | 1 | 2 } | null;
+}
+declare module '@/core/services' { interface ServiceMap { dressing: DressingRoom } }
