@@ -1,4 +1,4 @@
-import type { Access, House, Side } from '@/core/types';
+import type { Access, House, Id, Side } from '@/core/types';
 import { PLINTH } from './contracts';
 import { roomRect, turnSide } from './layout';
 
@@ -65,10 +65,12 @@ export function accessSlope(access: Access): number {
 
 /** A break in the deck railing: `from`..`to` metres along that side of the raft (x for n/s, z for e/w). */
 export interface RailGap { side: Side; from: number; to: number }
-/** Where the gangway to the jetty meets the raft: the right-hand side, near the front. */
+/** Which edge the gangway crosses at each berth, by berth id. The world fills this in from its harbour plan; unknown berths use the right-hand side. */
+export const gangwayEdges = new Map<Id, Side>();
+/** Where the gangway to the jetty meets the raft: near the front of a side, or the middle of the front. */
 export function gangwayOf(house: House): RailGap {
-  const { d } = house.raft;
-  return { side: 'e', from: d - 2.3, to: d - 0.7 };
+  const { w, d } = house.raft, side = gangwayEdges.get(house.berth) ?? 'e';
+  return side === 's' || side === 'n' ? { side, from: w / 2 - 0.95, to: w / 2 + 0.95 } : { side, from: d - 2.25, to: d - 0.35 };
 }
 /** Every place people get on and off: the gangway, the swimming gap at the front, and any ramp that meets the edge. */
 export function railGaps(house: House): RailGap[] {

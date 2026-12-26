@@ -44,8 +44,8 @@ export const accessBoxes = (house: House, a: Access): Box[] => accessLegs(house,
 export const slopeLength = (a: Access): number => (a.legs ?? []).reduce((sum, l) => sum + l.length, 0);
 /** The deck in front of the gangway, which has to stay clear for people coming aboard. */
 export function gangwayBox(house: House): Box {
-  const g = gangwayOf(house), deep = 0.9;
-  return { x: house.raft.w - deep / 2, z: (g.from + g.to) / 2, w: deep, d: g.to - g.from, rot: 0 };
+  const { side, from, to } = gangwayOf(house), deep = 0.9, along = side === 'n' || side === 's', far = side === 's' ? house.raft.d - deep / 2 : side === 'e' ? house.raft.w - deep / 2 : deep / 2;
+  return along ? { x: (from + to) / 2, z: far, w: to - from, d: deep, rot: 0 } : { x: far, z: (from + to) / 2, w: deep, d: to - from, rot: 0 };
 }
 
 /** What on the raft this way up runs into, or null. */
