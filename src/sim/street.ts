@@ -442,7 +442,7 @@ export function worksDuring(s: Readonly<GameState>, id: Id, day: number, from: n
 }
 
 interface Call { who: Id; house: Id; at: number; minutes: number }
-const jettyTotal = (minute: number): number => (minute < 390 || minute > 1290 ? 0 : minute < 540 ? 1 : minute < 930 ? 2 : minute < 1110 ? 4 : 2);
+const jettyTotal = (minute: number): number => (minute < 390 || minute > 1290 ? 0 : minute < 540 ? 1 : minute < 660 ? 2 : minute < 1110 ? 4 : 2);
 
 export class Street {
   private begun = new Map<string, number>();
@@ -502,6 +502,7 @@ export class Street {
       this.send(k.who, { id: 'call', who: [k.who], act: 'call', from: 0, to: 1440, house: () => k.house, minutes: k.minutes }, k.house, 'call');
     }
     if (minute % 4 === 0) this.amble(busy.people);
+    this.passing();
   }
   private closeness(a: Id | undefined, b: Id): number { const s = this.c.game.store.state; return a && s.houses[a] ? this.c.game.services.find('moorings')?.closeness(a, b) ?? 0.5 : 0.5; }
   private feelsNear(r: Routine, id: Id, house: Id, day: number): boolean { return (hash(`${r.id} ${day}`) % 100) / 100 < this.closeness(this.c.game.store.state.residents[id]?.home, house) * 2; }
@@ -543,6 +544,31 @@ export class Street {
     }
     return out;
   }
+  /** Two people going opposite ways stop for a word, if they like each other and nobody is waiting for them. */
+  private passing(): void {
+    const c = this.c, s = c.game.store.state, t = c.now();
+    const out = [...c.minds.values()].filter((m) => !m.actor.house && m.moving && !m.aside && !m.chat && m.kind === 'auto' && !m.actor.held && !m.id.includes('~') && m.visit?.act !== 'gathering' && !s.facts[`visit.${m.id}`]);
+    for (const a of out) for (const b of out) {
+      if (a.id >= b.id || a.aside || b.aside || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) > 2.4 || rowBetween(s, a.id, b.id) || t - (a.recent.get(`pass:${b.id}`) ?? -1e6) < 300) continue;
+      a.recent.set(`pass:${b.id}`, t);
+      if (c.rand() * 100 > 25 + likes(s, a.id, b.id) * 0.7) continue;
+      const talk = { speaker: null as Id | null, over: false }, was = [a.actor.doing, b.actor.doing], names = [a, b].map((m) => resident(c, m.id)?.name ?? 'someone');
+      for (const [i, m] of [a, b].entries()) { m.moving = false; m.actor.speed = 0; m.actor.anim = 'idle'; m.actor.doing = `Stopping for a word with ${names[1 - i]}`; }
+      const done = () => { talk.over = true; for (const [i, m] of [a, b].entries()) if (m.actor.doing.startsWith('Stopping for')) Object.assign(m.actor, { anim: 'idle', doing: was[i] }); };
+      a.aside = (function* (): Script {
+        try {
+          for (let k = 0; k < 0.7;) { const dt = yield; k += dt; turnTowards(a, angleTo(a.actor, b.actor), dt, 5); }
+          const said = pickTopic(c, a, b);
+          if (said.tiff) return true;
+          for (const m of [a, b]) m.recent.set(`topic:${said.id}`, c.now());
+          yield* exchange(c, a, b, said, talk);
+          bond(c, a.id, b.id, 1);
+          return true;
+        } finally { done(); }
+      })();
+      b.aside = (function* (): Script { for (let k = 0; !talk.over && k < 60;) { const dt = yield; k += dt; turnTowards(b, angleTo(b.actor, a.actor), dt, 5); } return true; })();
+    }
+  }
   /** Idle feet find the jetty: a sit on the quay, a lean on the rail, or a natter with somebody. */
   private amble(busy: Set<Id>): void {
     const c = this.c, s = c.game.store.state, { day, minute } = s.clock;
@@ -558,7 +584,7 @@ export class Street {
     const note = (id: Id) => { const o = this.outings.get(id); this.outings.set(id, { day, n: o?.day === day ? o.n + 1 : 1, last: minute }); };
     // Company first: somebody else at a loose end whom they get on with.
     const pal = idle.filter((o) => o !== m && resident(c, o.id)!.home !== resident(c, m.id)!.home && !rowBetween(s, m.id, o.id)).map((o) => ({ o, w: 10 + likes(s, m.id, o.id) + c.rand() * 50 })).sort((a, b) => b.w - a.w)[0]?.o;
-    if (pal && about + 2 <= jettyTotal(minute) && c.rand() < 0.6) {
+    if (pal && about + 2 <= jettyTotal(minute) && c.rand() < 0.8) {
       const a = nearHome(c, m), b = nearHome(c, pal), p = book.pick('natter', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, c.rand);
       if (p) {
         const [one, two] = natter(c, m, pal, p);

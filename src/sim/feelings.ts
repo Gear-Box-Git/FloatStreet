@@ -57,7 +57,7 @@ export function mayFallOut(s: Readonly<GameState>, a: Resident, b: Resident): bo
   return !Object.values(s.residents).some((r) => Object.values(r.bonds).some((k) => k.feud));
 }
 /** Rare at the best of times, and likelier between two tired people who never quite suited. */
-export const temper = (a: Resident, b: Resident): number => 0.006 * (Math.min(a.needs.rest, b.needs.rest) < 50 ? 2.5 : 1) * (1.5 - suit(a, b));
+export const temper = (a: Resident, b: Resident): number => 0.011 * (Math.min(a.needs.rest, b.needs.rest) < 50 ? 2.5 : 1) * (1.5 - suit(a, b));
 /** What someone says when they come to make it up. */
 export function sorry(s: Readonly<GameState>, by: Id, to: Id, rand: () => number): Topic {
   const r = rowBetween(s, by, to), t = TOPICS.find((p) => p.id === r?.cause), own = r?.b === by ? t?.sorry : undefined;
