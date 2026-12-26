@@ -4,7 +4,7 @@ import { DECK_H } from '@/build/contracts';
 /**
  * The harbour's plan, as data. World metres: x right, z towards the default camera, water at y = 0.
  * Finger jetties run back to a wide quay. Most houses lie alongside a finger; the last three face
- * the quay, which is where Lantern Night happens.
+ * the quay, which is where Lantern Night happens. The finger to the east is kept for friends.
  */
 export interface Berth {
   id: string;
@@ -33,7 +33,8 @@ export const MAX_RAFT: Raft = { w: 16, d: 14 };
 export const WALKWAYS: Walkway[] = [
   { id: 'main', x0: 0, z0: -51, x1: 2.6, z1: 16 },
   { id: 'west', x0: -26.6, z0: -51, x1: -24, z1: -21 },
-  { id: 'quay', x0: -44, z0: -57, x1: 18, z1: -51 },
+  { id: 'quay', x0: -44, z0: -57, x1: 49, z1: -51 },
+  { id: 'friends', x0: 42.5, z0: -51, x1: 46.5, z1: -5 },
 ];
 
 const left = (id: string, jettyX: number, front: number): Berth => ({ id, x: jettyX - GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'e', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
@@ -43,6 +44,8 @@ const facing = (id: string, x: number): Berth => ({ id, x, z: -57 - GAP, rot: 0,
 export const BERTHS: Record<string, Berth> = Object.fromEntries([
   left('b1', 0, 0), left('b2', 0, -20), right('b3', 2.6, -14), right('b4', 2.6, -34), left('b5', -26.6, -24),
   facing('b6', -32), facing('b7', -13), facing('b8', 6),
+  // Four houses moored together. Every device puts a friend in the same place.
+  left('f1', 42.5, -8), right('f2', 46.5, -8), left('f3', 42.5, -30), right('f4', 46.5, -30),
 ].map((b) => [b.id, b]));
 
 /** Where the gangway steps on board, in house space, and which edge it crosses. */
@@ -62,4 +65,4 @@ export function berthRect(berth: Berth, raft: Raft): { x0: number; z0: number; x
   return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
 }
 /** Where the camera's subject may wander. */
-export const HARBOUR = { x0: -52, z0: -78, x1: 28, z1: 14 };
+export const HARBOUR = { x0: -52, z0: -78, x1: 74, z1: 14 };

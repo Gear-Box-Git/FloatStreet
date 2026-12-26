@@ -16,11 +16,11 @@ One device hosts. Each guest has one line, to the host, who passes messages on a
 
 ## In the save while moored
 - Friends' houses and people are in `houses` and `residents` under full names, `<friend>~<id>`, with owner `guest`. Use `isForeign(id)` from `net/doc` to spot them.
-- Our house's berth becomes `f1` to `f4`. Its real berth waits in `facts['net.berth']`.
+- Our house's berth becomes `f1` to `f4`, on the friends' finger at the east end of the quay (`src/world/berths.ts`). Its real berth waits in `facts['net.berth']`.
 - Permission to help is the fact `lend.<house>`, the same one quests use.
 - All of it goes when we untie, or at the next load if the app was closed first.
 
-Ids *inside* a house are not renamed, and every new game starts with the same ones. Always look an item up by house and id.
+Ids *inside* a house are not renamed, and every new game starts with the same ones. Always look an item up by house and id, and tell the sim's `use` which house you mean.
 
 ## Things to know
 - Friends' people have `actor.held === 'friend'`. Their own device moves them, so leave them be.

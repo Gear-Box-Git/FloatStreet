@@ -95,7 +95,7 @@ function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
   } else {
     const it = itemOf(hit), p = hit.local ?? hit.point;
     title = it ? items.find(it.def)?.name ?? '' : '';
-    rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id))} />)}
+    rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id, hit.house))} />)}
       <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
       {it && hit.house === s.player.house && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', it.at.kind === 'room' ? { room: it.at.id } : {}); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
   }
