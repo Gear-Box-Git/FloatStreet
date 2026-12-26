@@ -5,7 +5,7 @@
  */
 import { TAIL } from './body';
 
-export const CAT_ANIMS = ['stand', 'walk', 'trot', 'sit', 'watch', 'stare', 'loaf', 'curl', 'sprawl', 'stretch', 'groom', 'bat', 'hunt', 'jump', 'stroked', 'rub', 'greet', 'eat'] as const;
+export const CAT_ANIMS = ['stand', 'walk', 'trot', 'sit', 'watch', 'stare', 'loaf', 'curl', 'sprawl', 'stretch', 'groom', 'bat', 'hunt', 'jump', 'stroked', 'rub', 'greet', 'eat', 'reach'] as const;
 export type CatAnim = (typeof CAT_ANIMS)[number];
 
 /** hips x y z, pitch (nose up), roll, yaw; shoulder drop; neck pitch and yaw; head pitch (from level), yaw, roll; ears back, ears out; lids; under lids; pupil. */
@@ -130,6 +130,13 @@ export function catPose(p: Pose, anim: CatAnim, c: CatCtx): void {
       stand(p); const w = sin(t * 1.9), s = side;
       p[Q.roll] = 0.13 * s; p[Q.hx] = -0.012 * s; all(p, Q.sy, 0.08 * s * w, 0.08 * s, 0.08 * s, 0.05 * s); p[Q.np] = 0.16; p[Q.ny] = 0.15 * s; p[Q.hp] = 0.1 + 0.08 * w; p[Q.hyaw] = 0.2 * s; p[Q.hr] = (0.38 + 0.12 * w) * s; p[Q.lid] = 0.85; p[Q.under] = 0.5;
       tail(p, [1.1, 0.36, 0.1, 0, 0, -0.25, -0.6], [0.05 * s, 0.05 * s, 0.05 * s, 0.1 * s, 0.1 * s, 0.1 * s, 0]); sway(p, c, 0.12, 2.6, 2); break;
+    }
+    case 'reach': {
+      // Up on its back legs, with both paws on somebody's knee.
+      stand(p); const w = sin(t * 2.1), up = ease(0, 0.5, t); breathe(p, c);
+      all(p, 0, 0, 0.213 - 0.03 * up, -0.118, 1.12 * up); all(p, Q.sp, 0.04 * up, 0.02, -0.05 * up, -0.1 * up); p[Q.drop] = 0.01; p[Q.np] = -0.1 * up; p[Q.hp] = 0.42 * up + 0.05 * w; p[Q.hr] = 0.12 * side + 0.05 * w; p[Q.lid] = 0.5; p[Q.under] = 0.45;
+      const knead = 0.012 * sin(t * 3); paw(p, 0, 0.05, 0.018 + (0.375 + Math.max(0, knead)) * up, 0.106 + 0.085 * up, -0.3 * up, -0.5 * up); paw(p, 1, -0.05, 0.018 + (0.375 + Math.max(0, -knead)) * up, 0.106 + 0.085 * up, -0.3 * up, -0.5 * up); paw(p, 2, 0.055, 0.018, -0.15, -0.35 * up); paw(p, 3, -0.055, 0.018, -0.13, -0.35 * up);
+      tail(p, [-0.75, 0.2, 0.35, 0.2, 0.1, -0.1, -0.2], [0, 0, 0, 0, 0, 0, 0]); sway(p, c, 0.16, 2, 2); break;
     }
     case 'eat': {
       stand(p); const chew = sin(t * 7); p[Q.hy] = 0.165; p[Q.hz] = -0.105; p[Q.pitch] = -0.28; all(p, Q.sp, 0.06, 0.04, 0, -0.05); p[Q.drop] = -0.055; p[Q.np] = -0.62; p[Q.hp] = -0.62 + 0.05 * chew; p[Q.lid] = 0.55; p[Q.back] = 0.1;

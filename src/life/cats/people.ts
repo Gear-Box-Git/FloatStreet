@@ -7,7 +7,8 @@ import { FISH } from './contracts';
 import type { Herd } from './herd';
 import { dry, type Puss } from './puss';
 
-const REACH = 0.46, FISH_GAP = 0.86;
+/** How far off the cat stands: by a crouching hand, by the knees of somebody in a wheelchair, and with a fish in between. */
+const REACH = 0.46, KNEE = 0.7, FISH_GAP = 0.86;
 const pick = <T,>(c: Ctx, l: readonly T[]): T => l[Math.floor(c.rand() * l.length)];
 const FOND = ['Hello, you.', 'Who’s this, then?', 'There. Behind the ears.', 'You’re warm. Where have you been?', 'Oh, you like that.'];
 const PASSED = ['Suit yourself.', 'No? All right.', 'Another time, then.'];
@@ -47,25 +48,26 @@ function* reach(c: Ctx, herd: Herd, m: Mind, p: Puss): Script {
 /** Side on, so a hand can go all the way from ears to tail. */
 const sideOn = (m: Mind, p: Puss): number => { const a = m.actor.heading; return Math.abs(turnGap(p.heading, a + Math.PI / 2)) < Math.abs(turnGap(p.heading, a - Math.PI / 2)) ? a + Math.PI / 2 : a - Math.PI / 2; };
 
+const missed = (c: Ctx, herd: Herd, m: Mind, p: Puss, own = false): false => { if (!own) c.game.bus.emit('toast', { text: `${resident(c, m.id)?.name ?? 'They'} can’t get to ${herd.name(p.id)} just now.` }); return false; };
 export interface Fuss { /** Nobody sent them. */ own?: boolean; /** The cat has just chosen them. */ chosen?: boolean }
 export function* strokeCat(c: Ctx, herd: Herd, m: Mind, p: Puss, o: Fuss = {}): Script {
   const name = herd.name(p.id), a = m.actor;
   a.doing = `Off to see ${name}`; m.light = false;
   try {
-    if (!(yield* reach(c, herd, m, p))) return false;
-    const q = inReach(c, m, p, m.wheels ? 0.62 : REACH);
-    if (!q) return false;
+    if (!(yield* reach(c, herd, m, p))) return missed(c, herd, m, p, o.own || o.chosen);
+    const q = inReach(c, m, p, m.wheels ? KNEE : REACH);
+    if (!q) return missed(c, herd, m, p, o.own || o.chosen);
     if (!o.chosen && herd.wary(p, m.id)) {
       a.doing = `Holding out a hand to ${name}`; yield* face(m, angleTo(a, p.at)); yield* wait(1.6);
       p.agree(p.backAway(a), null); c.says(m.id, pick(c, PASSED)); herd.trust(p, m.id, 0.8, !o.own);
       yield* wait(1.2);
       return true;
     }
-    p.agree(p.comeTo(q, () => sideOn(m, p)), m.id, 30);
+    p.agree(p.comeTo(q, () => (m.wheels ? angleTo(q, a) : sideOn(m, p))), m.id, 30);
     for (let t = 0; t < 9 && !p.ready;) { const dt = yield; t += dt; turnTowards(m, angleTo(a, q), dt); }
     if (!p.ready) return false;
     a.doing = `Making a fuss of ${name}`; a.anim = 'pet-cat'; m.gain = { company: 26, rest: 4 };
-    p.agree(p.fussed(m.wheels ? 'rub' : 'stroked'), m.id, 30);
+    p.agree(p.fussed(m.wheels ? 'reach' : 'stroked'), m.id, 30);
     if (o.chosen) c.says(m.id, pick(c, CHOSEN), 'love'); else if (c.rand() < (o.own ? 0.35 : 0.6)) c.says(m.id, pick(c, FOND), 'happy');
     yield* wait(o.own ? 8 : 6.5, () => { if (a.anim !== 'pet-cat') a.anim = 'pet-cat'; });
     herd.stroked(p, m.id, !!o.own);
@@ -77,9 +79,9 @@ export function* feedCat(c: Ctx, herd: Herd, m: Mind, p: Puss): Script {
   const name = herd.name(p.id), a = m.actor;
   a.doing = `Taking ${name} a little fish`; m.light = false;
   try {
-    if (!(yield* reach(c, herd, m, p))) return false;
+    if (!(yield* reach(c, herd, m, p))) return missed(c, herd, m, p);
     const q = inReach(c, m, p, FISH_GAP) ?? inReach(c, m, p, REACH + 0.12);
-    if (!q) return false;
+    if (!q) return missed(c, herd, m, p);
     p.agree(p.comeTo(q, () => angleTo(q, a)), m.id, 30);
     for (let t = 0; t < 9 && !p.ready;) { const dt = yield; t += dt; turnTowards(m, angleTo(a, q), dt); }
     if (!p.ready) return false;

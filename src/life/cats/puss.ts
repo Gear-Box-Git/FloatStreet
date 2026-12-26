@@ -11,7 +11,7 @@ import { angleTo, turnGap, type Ctx, type Mind, type Script } from '@/sim/mind';
 import { fromItem, navOf, type HouseNav } from '@/sim/nav';
 import { JETTY_Y, WALKWAYS } from '@/world/berths';
 import type { Place } from './places';
-import { stillThere } from './places';
+import { fit, stillThere } from './places';
 import type { CatAnim } from './pose';
 
 export const CAT_PACE = { amble: 0.5, trot: 1.25, dash: 1.9 };
@@ -287,7 +287,7 @@ export class Puss {
   private *cross(to: NavPoint, pace: number): Script { this.crossing = true; try { return yield* this.along([this.at, to], Math.max(pace, 0.8), null); } finally { this.crossing = false; } }
   /** People keep to the middle of the planks, so cats keep to the edge. Every leg stays on boards. */
   private route(from: NavPoint, to: NavPoint): NavPoint[] {
-    const a = walkOf(from), b = walkOf(to), quay = walkOf({ x: 0, z: -54 }), edge = (w: Walk, p: Pt) => (p.x < (w.x0 + w.x1) / 2 ? w.x0 + 0.42 : w.x1 - 0.42), lane = (a === quay ? from.z : -99) > -53 || (b === quay ? to.z : -99) > -53 ? quay.z1 - 0.65 : quay.z0 + 1.7, pts: Pt[] = [from];
+    const a = walkOf(from), b = walkOf(to), quay = walkOf({ x: 0, z: -54 }), edge = (w: Walk, p: Pt) => (p.x < (w.x0 + w.x1) / 2 ? w.x0 + 0.42 : w.x1 - 0.42), lane = (a === quay ? from.z : -99) > -53 || (b === quay ? to.z : -99) > -53 ? quay.z1 - 1 : quay.z0 + 1.7, pts: Pt[] = [from];
     if (a === b && Math.hypot(to.x - from.x, to.z - from.z) < 2.5) return [from, to];
     if (a === quay) pts.push({ x: from.x, z: lane }); else { const x = edge(a, from); pts.push({ x, z: Math.min(a.z1 - 0.3, Math.max(a.z0, from.z)) }); if (b !== a) pts.push({ x, z: lane }); }
     if (b === quay) pts.push({ x: to.x, z: lane }); else { const x = a === b ? edge(a, from) : edge(b, to); if (b !== a) pts.push({ x, z: lane }); pts.push({ x, z: Math.min(b.z1 - 0.3, Math.max(b.z0, to.z)) }); }
@@ -349,7 +349,7 @@ export class Puss {
     keep();
     if (p.from) { this.anim = 'stand'; yield* this.wait(0.25 + this.w.rand() * 0.5); yield* this.leap(p.at, p.face); if (p.house && (!this.nav || !this.w.house(p.house))) return false; }
     this.place = p; this.goal = null;
-    yield* this.face(p.face);
+    yield* this.face(p.from || !this.nav || p.draw === 'wall' ? p.face : fit(this.nav, p.at, p.face));
     return true;
   }
 }

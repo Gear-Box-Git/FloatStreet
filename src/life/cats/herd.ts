@@ -15,7 +15,7 @@ import { JETTY_Y } from '@/world/berths';
 import type { CatService } from '../contracts';
 import { chosenOne, FISH, household } from './contracts';
 import { ashore, CAT_PACE, dry, Puss, straight, type CatWorld } from './puss';
-import { placesIn, placesOut, restful, type Place } from './places';
+import { fit, placesIn, placesOut, restful, type Place } from './places';
 import { feedCat, strokeCat } from './people';
 import type { CatAnim } from './pose';
 
@@ -275,6 +275,7 @@ export class Herd implements CatService, CatWorld {
     p.anim = 'loaf'; yield* p.wait(8 + this.rand() * 14);
     if (q.sleepy) {
       const flat = (q.draw === 'sun' && this.rand() < 0.45) || (q.draw === 'warm' && this.rand() < 0.3);
+      if (flat && p.nav && !q.from) yield* p.face(fit(p.nav, p.at, p.heading, p.side));
       p.anim = flat ? 'sprawl' : 'curl'; p.asleep = true; p.doing = this.says(p, q.draw, q.naps);
       yield* p.wait(Math.max(12, left()));
     } else { p.doing = q.naps; yield* p.wait(Math.max(5, left())); }

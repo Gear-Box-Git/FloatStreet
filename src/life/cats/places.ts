@@ -121,6 +121,13 @@ export function placesIn(house: House, nav: HouseNav, minute: number, rand: () =
   return out;
 }
 
+/** Turn a little, if need be, so that no tail or leg ends up in a wall. `flat` means stretched out on its side. */
+export function fit(nav: HouseNav, at: NavPoint, face: number, flat: 1 | -1 | 0 = 0): number {
+  const room = (h: number) => { const s = Math.sin(h), c = Math.cos(h), spots: [number, number][] = [[0, 0.24], [0, -0.42], ...(flat ? [[flat * 0.26, 0.12], [flat * 0.26, -0.16]] as [number, number][] : [])]; return Math.min(...spots.map(([x, z]) => nav.clearance({ x: at.x + c * x + s * z, y: at.y, z: at.z - s * x + c * z }))); };
+  let best = face, score = -Infinity;
+  for (let i = 0; i < 16; i++) { const by = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 8), n = Math.min(-0.17, room(face + by)) * 12 - Math.abs(by) * 0.35; if (n > score) { score = n; best = face + by; } }
+  return best;
+}
 /** Is this place still there after somebody has moved the furniture? */
 export function stillThere(p: Place, nav: HouseNav): boolean {
   if (p.draw === 'rail') return nav.house.exterior.railing === 'rail-cable' && !!p.from && nav.clearance(p.from) >= -0.02 && p.at.x < nav.house.raft.w && p.at.z < nav.house.raft.d && !railGaps(nav.house).some((g) => { const t = g.side === 's' || g.side === 'n' ? p.at.x : p.at.z, near = g.side === 's' ? p.at.z > nav.house.raft.d - 0.2 : g.side === 'e' ? p.at.x > nav.house.raft.w - 0.2 : g.side === 'w' ? p.at.x < 0.2 : p.at.z < 0.2; return near && t > g.from && t < g.to; });
@@ -135,12 +142,20 @@ export function stillThere(p: Place, nav: HouseNav): boolean {
 /** Lamp posts and the ends of gangways need leaving clear. */
 const onJetty = (x: number, z: number): boolean => !Object.values(BERTHS).some((b) => Math.hypot(b.jetty.x - x, b.jetty.z - z) < 1.5);
 const BENCHES = [[-37, -52.6], [9.5, -52.6], [-8, -52.6], [-19, -52.6]];
+/** Lamp posts and mooring bollards, set out as world/harbour.ts puts them. */
+const POSTS: [number, number][] = (() => {
+  const [main, west, q] = WALKWAYS, line = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n), out: [number, number][] = [];
+  for (const z of line(14.2, q.z1, 6)) out.push([main.x1 - 0.12, z]); for (const z of line(west.z1 - 0.6, q.z1, 3)) out.push([west.x0 + 0.12, z]);
+  for (const x of line(q.x0 + 1, q.x1 - 1, 6)) out.push([x, q.z1 - 0.7], [x, q.z0 + 0.7]);
+  for (let x = q.x0 + 3.3; x < q.x1; x += 5) out.push([x, q.z1 - 0.35], [x, q.z0 + 0.35]);
+  return out;
+})();
 /** Spots within a walk of a point. */
 export function placesOut(near: { x: number; z: number }, minute: number, rand: () => number, far = 24): Place[] {
   const out: Place[] = [], close = (x: number, z: number) => Math.hypot(x - near.x, z - near.z) < far, sun = !!sunAt(minute);
   for (let i = 0; i < 10; i++) for (const w of WALKWAYS) {
     const quay = w.id === 'quay', left = rand() < 0.5, x = quay ? w.x0 + 1 + rand() * (w.x1 - w.x0 - 2) : left ? w.x0 + 0.33 : w.x1 - 0.42, z = quay ? (left ? w.z0 + 0.35 : w.z1 - 0.35) : w.z0 + 1 + rand() * (w.z1 - w.z0 - 2);
-    if (!close(x, z) || !onJetty(x, z)) continue;
+    if (!close(x, z) || !onJetty(x, z) || POSTS.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.55)) continue;
     // Along the quay's front edge the finger jetties join it: people come that way.
     if (quay && !left && WALKWAYS.some((q) => q !== w && x > q.x0 - 0.4 && x < q.x1 + 0.4)) continue;
     const face = quay ? (left ? Math.PI : 0) : left ? -HALF : HALF;
