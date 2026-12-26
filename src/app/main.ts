@@ -13,6 +13,7 @@ import { worldSystem } from '@/world';
 import { createGame } from './createGame';
 import { breathe, finishLoading, progress } from './loading';
 import { newGame } from './newGame';
+import { soundCuesSystem } from './soundCues';
 import { PlainError, showRescue } from './rescue';
 
 declare global {
@@ -28,10 +29,10 @@ declare module '@/core/events' {
   }
 }
 
-const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, buildSystem, questsSystem, audioSystem, netSystem, ui.uiSystem];
+const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, buildSystem, questsSystem, audioSystem, netSystem, soundCuesSystem, ui.uiSystem];
 const SAYING: Record<string, string> = {
   save: 'Finding your house', art: 'Mixing the paint', world: 'Filling the harbour', characters: 'Waking everyone up', sim: 'Winding the clocks',
-  build: 'Oiling the crane', quests: 'Raising the flags', audio: 'Asking the gulls to keep it down', net: 'Checking the post', ui: 'Putting the kettle on',
+  build: 'Oiling the crane', quests: 'Raising the flags', audio: 'Asking the gulls to keep it down', net: 'Checking the post', cues: 'Tuning the kettle', ui: 'Putting the kettle on',
 };
 
 /**
@@ -69,6 +70,7 @@ export async function start(): Promise<void> {
 
   if (frozen) await finishLoading(true);
   else {
+    if (!fresh) game.setMode('title');
     game.tick(0); await breathe();
     run(game);
     await finishLoading();

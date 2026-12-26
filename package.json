@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:net": "node tests/net/devices.mjs",
-        "shot": "node tools/shot.mjs",
+    "shot": "node tools/shot.mjs",
     "play": "node tests/play/run.mjs",
     "icon": "node tools/icon.mjs",
     "apk": "node tools/apk.mjs",

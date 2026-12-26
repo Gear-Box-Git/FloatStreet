@@ -87,7 +87,7 @@ export function fakeServices(q: URLSearchParams): System {
     const quest: QuestService = {
       offer() {}, begin() {}, pinned: () => ({ id: 'oda-step', title: 'Oda’s front step', task: 'Find a way up without stairs', progress: 0.33, dots: { done: 1, total: 3 } }),
       talk: () => (line < 0 ? null : { quest: 'oda-step', with: 'oda', line: { who: 'oda', text: TALK[line].text }, choices: TALK[line].choices, more: line < TALK.length - 1 }),
-      startTalk: () => { line = 0; bump(); return true; }, next: () => { line = line < TALK.length - 1 ? line + 1 : -1; bump(); }, choose: (id) => { console.log('chose', id); line = -1; bump(); }, onChange,
+      follow: () => false, startTalk: () => { line = 0; bump(); return true; }, next: () => { line = line < TALK.length - 1 ? line + 1 : -1; bump(); }, choose: (id) => { console.log('chose', id); line = -1; bump(); }, onChange,
     };
     const handlers: GestureHandler[] = [], shot: CameraShot = { target: [0, 0, 0], yaw: 0, pitch: 0.6, distance: 30 };
     const hitAt = (x: number, y: number): Hit => { const point = new THREE.Vector3(), local = { x: 1, y: 0, z: 1 }; return x < W() / 3 ? { kind: 'item', house: 'home', id: 'sofa', point, local } : x < W() * 2 / 3 ? { kind: 'actor', id: 'ellis', point } : y < H() / 2 ? { kind: 'flag', house: 'home', point } : { kind: 'deck', house: 'home', point, local }; };
@@ -98,8 +98,8 @@ export function fakeServices(q: URLSearchParams): System {
     } as unknown as WorldService;
     document.getElementById('view')!.addEventListener('click', (e) => { for (const h of handlers) if (h.tap?.({ x: e.clientX, y: e.clientY, fingers: 1, id: 1 }, hitAt(e.clientX, e.clientY))) break; });
     game.services.provide('build', build); game.services.provide('quests', quest); game.services.provide('world', world); game.services.provide('thumbs', fakeThumbs(game.services.get('art')));
-    game.services.provide('sim', { path: () => null, canReach: () => ({ ok: false }), goTo: async () => false, use: async () => true, talk: async () => true, hold() {}, place() {}, flagOf: (h) => (h === 'home' ? 'sun' : 'waves'), flagReason: (h) => (h === 'home' ? 'Everyone is getting along.' : 'Oda can’t get up her own steps.') });
-    game.services.provide('save', { list: async () => [{ id: 'a', name: 'The Kittiwake', day: 5, savedAt: Date.now() - 7e6 }, { id: 'b', name: 'Second try', day: 12, savedAt: Date.now() - 3e8 }], load: async () => structuredClone(s()) as GameState, save: async () => {}, remove: async () => {}, exportFile: async () => new Blob(['{}']), importFile: async () => structuredClone(s()) as GameState });
+    game.services.provide('sim', { path: () => null, canReach: () => ({ ok: false }), goTo: async () => false, use: async () => true, talk: async () => true, meet: async () => true, hold() {}, place() {}, flagOf: (h) => (h === 'home' ? 'sun' : 'waves'), flagReason: (h) => (h === 'home' ? 'Everyone is getting along.' : 'Oda can’t get up her own steps.') });
+    game.services.provide('save', { list: async () => [{ id: 'a', name: 'The Kittiwake', day: 5, savedAt: Date.now() - 7e6 }, { id: 'b', name: 'Second try', day: 12, savedAt: Date.now() - 3e8 }], load: async () => structuredClone(s()) as GameState, save: async () => {}, remove: async () => {}, exportFile: async () => new Blob(['{}']), importFile: async () => structuredClone(s()) as GameState, active: 'a', lasting: true, open: async () => {}, startNew: async () => {}, keepCopy: async () => true, pickFile: async () => null });
     game.actors.set('mara', { id: 'mara', house: 'home', x: 0, y: 0, z: 0, heading: 0, anim: 'idle', using: null, doing: 'Wondering about shelves', speed: 0, held: null } as Actor);
   } };
 }

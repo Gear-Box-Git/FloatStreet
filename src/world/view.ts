@@ -1,5 +1,5 @@
-import { AgXToneMapping, Color, DirectionalLight, Euler, HemisphereLight, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
-import { nightUniform, surfaceMaterial } from '@/art/materials';
+import { AgXToneMapping, Color, DirectionalLight, Euler, HemisphereLight, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
+import { nightUniform } from '@/art/materials';
 import { DECK_H, WALL_H } from '@/build/contracts';
 import { roomRect } from '@/build/layout';
 import type { Game } from '@/core/game';
@@ -258,8 +258,6 @@ export class WorldView implements WorldService {
     this.envAge += dt;
     const turned = Math.abs(this.minute - this.envMinute);
     if (turned > 60 && this.frozen || turned > 4 && this.envAge > 1.5) { this.scene.environment = this.sky.bakeEnvironment(); this.envMinute = this.minute; this.envAge = 0; }
-    // Lamps, bulbs and lit windows share one glow material; it brightens as the light goes.
-    glow().emissiveIntensity = 0.25 + d.night * 2.4;
     this.placeShadow(); this.placeLamps(d.night);
   }
   /** The shadow picture covers the house in focus while it is in view, otherwise the middle of the screen. */
@@ -323,7 +321,6 @@ export class WorldView implements WorldService {
   }
 }
 const turn = new Quaternion(), lean = new Euler(), mid = new Vector3(), buffer = new Vector2();
-const glow = () => surfaceMaterial('glow') as MeshStandardMaterial;
 function remembered(): number | null {
   try { const v = localStorage.getItem(STEP_KEY); return v === null ? null : Math.min(LADDER.length - 1, Math.max(0, Number(v) || 0)); } catch { return null; }
 }

@@ -5,7 +5,8 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <supports-screens android:smallScreens="true" android:normalScreens="true" android:largeScreens="true" android:xlargeScreens="true" />
 
-    <!-- No permissions yet: the whole game is inside the app. Playing with friends will need INTERNET. -->
+    <!-- Friends mooring alongside connect device to device. Nothing else goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- fullUser: all four ways up, unless the player has locked rotation. -->
     <application

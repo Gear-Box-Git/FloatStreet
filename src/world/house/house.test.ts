@@ -74,13 +74,14 @@ describe('house view', () => {
     settle(v, camera(200)); expect(pick(v, [2.9, 0.6, 1.8], camera(200))?.room).toBe('home.bed');
   });
   it('closes up behind a room on the crane', () => {
-    const v = createHouseView(home(), game); v.setCut('open'); settle(v);
+    const bare = home(); bare.items = {};
+    const v = createHouseView(bare, game); v.setCut('open'); settle(v);
     v.setHidden('home.kitchen', true);
     expect(pick(v, [8, 0, 7])?.kind).toBe('deck');
     v.setHidden('home.kitchen', false); expect(pick(v, [8, 0, 7])?.kind).toBe('floor');
   });
   it('shows the upper floor over a closed ground floor', () => {
-    const h = home(), { room } = makeRoom('bedroom', { x: 1, z: 5, level: 1 }, false, 'up'); h.rooms.up = room;
+    const h = home(), { room } = makeRoom('bedroom', { x: 1, z: 5, level: 1 }, false, 'up'); h.rooms.up = room; h.items = {};
     const v = createHouseView(h, game);
     v.setCut('open', 1); settle(v);
     expect(pick(v, [3, 2.8, 7])).toEqual({ kind: 'floor', id: 'up', room: 'up' });

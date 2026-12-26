@@ -1,24 +1,15 @@
 /** Several whole games in one process, joined by pretend lines that can be slow or cut. */
+import '@/build/commands';
 import '@/content';
 import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
-import { defineCommand, reject } from '@/core/store';
 import type { Game } from '@/core/game';
 import type { GameState, Id } from '@/core/types';
-import { items } from '@/data/defs';
 import { createNetSystem } from '@/net';
 import type { FriendsService } from '@/net/contracts';
 import type { Friends } from '@/net/friends';
 import type { Link } from '@/net/link';
 
-/** Stand-ins until the building area's commands reach main. */
-defineCommand('item.look', { undo: true }, (s, a) => { const it = s.houses[a.house]?.items[a.item]; if (!it) return reject('That is not here any more.'); it.look = a.look; });
-defineCommand('item.add', { undo: true }, (s, a) => {
-  const h = s.houses[a.house], price = s.facts[`lend.${a.house}`] ? 0 : items.get(a.item.def).price;
-  if (s.shells < price) return reject('You need a few more shells.');
-  s.shells -= price; h.items[a.item.id] = a.item;
-});
-defineCommand('exterior.set', { undo: true }, (s, a) => void Object.assign(s.houses[a.house].exterior, a.patch));
 
 export class World {
   now = 0;
