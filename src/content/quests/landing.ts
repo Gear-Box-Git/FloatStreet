@@ -4,6 +4,7 @@ import type { Access, ClothingLayer, GameState, House, Id, PlacedItem } from '@/
 import { look } from '@/data/palette';
 import { quests, sites, type Effect, type GoalStatus } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
+import { noorAbout } from '@/sim/street';
 import { cutTo, derelict, siteOf, toSite } from '@/quests/sites';
 import { answerOf, canSit, checklist, colourWord, facesWater, freshItems, isA, lookSign, noteItems, openTool, placeOf, remember, rested, seatCount, setFacts, setVars, tally, thank, varsOf, worn } from '@/quests/goals';
 
@@ -171,7 +172,7 @@ quests.add({
       id: 'hello', lines: [
         { who: 'oda', text: 'I’ve timed it. You wait eleven minutes for the ferry. In that room, it’s about a fortnight.' },
         { who: 'pip', text: 'I counted the ceiling. There’s one.' },
-        { who: 'noor', text: 'People have started queueing at my stall just for something to stand near.' },
+        { who: 'noor', text: 'People have started queueing at my kitchen door just for something to stand near.' },
         { who: 'oda', text: 'It wants seats, and something to rest the eyes on. And leave a gap in the row. I bring my own.' },
       ],
       choices: [
@@ -202,7 +203,7 @@ quests.add({
     { id: 'end-out', to: 'gap', lines: [{ who: 'pip', text: 'The heron came. It looked at all {seats} seats, and then at me. I think I work for it now.', mood: 'happy' }] },
     { id: 'gap', to: 'bye', lines: [{ who: 'oda', text: 'And there was my gap. I pulled into it like a bus. The person beside me moved their bag. It was perfect.', mood: 'happy' }] },
     { id: 'end-buns', to: 'bye', lines: [
-      { who: 'noor', text: 'Nineteen people missed the ferry on purpose. One of them was the ferryman.', mood: 'happy' },
+      { who: 'noor', text: 'Twenty-six people missed the ferry on purpose. One of them was the ferryman.', mood: 'happy' },
       { who: 'pip', text: 'I was the queue. Then there was a real one, and I got sent to the back.' },
     ] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, TWO, { 'landing.wait': answerOf(g.store.state, TWO) ?? 'buns' }) }, thank(TWO, 'oda', 8), thank(TWO, 'noor', 6), thank(TWO, 'pip', 6)], lines: [
@@ -274,7 +275,7 @@ quests.add({
       { who: 'player', text: 'Are you really?' },
       { who: 'oda', text: 'No. But that’s what one says. And nobody has ever once asked about the boat.', mood: 'happy' },
     ] },
-    { id: 'again', lines: [{ who: 'oda', text: 'I’ve been ready since four. I’ve said goodbye to the owls twice, and now it’s awkward. Are we done?' }], choices: [
+    { id: 'again', lines: [{ who: 'oda', text: 'I’ve been ready since four. I’ve said goodbye to the small owl twice, and now it’s awkward. Are we done?' }], choices: [
       { id: 'on', text: 'One more thing', icon: 'star', tone: 'primary', effects: [openTool] },
       { id: 'dress', text: 'You need travelling clothes', icon: 'tee', tone: 'warm', when: (s) => answerOf(s, THREE) !== 'dress', answer: 'dress', to: 'dress' },
       { id: 'light', text: 'You need a light to come back to', icon: 'lamp', tone: 'warm', when: (s) => answerOf(s, THREE) !== 'light', answer: 'light', to: 'light' },
@@ -314,7 +315,7 @@ smallTalk(
   { id: 'landing-oda', who: 'oda', to: 'finn', lines: ['You may ask me where I went.', 'Where did you go?', 'No, I don’t think I’ll say.'], mood: 'happy', when: been },
 );
 habits(
-  { id: 'landing-buns', who: ['noor'], act: 'tea', from: 520, to: 600, house: there, when: is('landing.wait', 'buns'), minutes: 60, days: (d) => d % 2 === 1 },
+  { id: 'landing-buns', who: ['noor'], act: 'tea', from: 520, to: 600, house: there, when: (s) => is('landing.wait', 'buns')(s) && noorAbout(s), minutes: 60, days: (d) => d % 2 === 1 },
   { id: 'landing-heron', who: ['pip'], act: 'tea', from: 640, to: 740, house: there, when: is('landing.wait', 'out'), minutes: 45, days: (d) => d % 3 === 1 },
   { id: 'landing-snug', who: ['theo'], act: 'tea', from: 840, to: 920, house: there, when: is('landing.wait', 'in'), minutes: 45, days: (d) => d % 3 === 1 },
   { id: 'landing-oda', who: ['oda'], act: 'stroll', from: 560, to: 640, house: there, when: been, minutes: 0, days: (d) => d % 7 === 3 },

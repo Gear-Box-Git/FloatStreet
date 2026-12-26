@@ -2,7 +2,7 @@ import type { Game } from '@/core/game';
 import type { GameState, PlacedItem } from '@/core/types';
 import { hexOf, look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
-import { answerOf, canSit, changedClothes, checklist, chosenColours, colourWord, freshItems, freshRooms, homeOf, inPlace, isA, isBed, isBright, lookSign, near, noteClothes, noteItems, noteRooms, onTopOf, openTool, outfitOf, placeOf, placeWord, remember, rested, seatCount, setFacts, setVars, tally, thank, varsOf } from '@/quests/goals';
+import { answerOf, canSit, changedClothes, checklist, chosenColours, colourWord, freshItems, freshRooms, homeOf, inPlace, isA, isDone, isBed, isBright, lookSign, near, noteClothes, noteItems, noteRooms, onTopOf, openTool, outfitOf, placeOf, placeWord, remember, rested, seatCount, setFacts, setVars, tally, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 import { shortName } from '@/sim/words';
 
@@ -18,7 +18,7 @@ const desks = (s: Readonly<GameState>) => {
 quests.add({
   id: ONE, title: 'Dear Finder', kind: 'story', giver: 'pip', order: 71, series: { ...SERIES, part: 1 }, visitors: ['pip'],
   summary: 'Pip is dripping on your deck, holding a bottle',
-  when: (s) => s.facts['oda.home'] === true && tally(s) >= 15,
+  when: (s) => s.facts['oda.home'] === true && isDone(s, 'pip-museum') && tally(s) >= 15,
   answers: [
     { id: 'table', label: 'Lay out the evidence', designed: true, legacy: 'Exhibit B is still a person of interest.' },
     { id: 'sleuth', label: 'Dress a proper detective', designed: true, legacy: 'Pip has a detecting coat.' },
@@ -29,7 +29,7 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Ask Pip about the bottle', talk: { with: 'pip', start: 'hello' }, marker: () => ({ resident: 'pip' }) },
     {
       id: 'table', phase: 1, task: 'Give the evidence a table and a good light', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
-      goal: (game) => { const d = desks(game.store.state)[0]; return checklist([[!!d, 'A table, a desk or a cabinet. New, or moved for the purpose.'], [!!d?.lit, 'Light it. A lamp on it, or close by. Detectives lean into lamps.'], [(d?.laid.length ?? 0) >= 2, `Lay out two things as evidence. It hardly matters what. ${d?.laid.length ?? 0} so far.`]]); },
+      goal: (game) => { const d = desks(game.store.state)[0]; return checklist([[!!d, 'A table, a desk or a cabinet. New, or moved for the purpose.'], [!!d?.lit, 'Light it. A lamp on it, or close by. Detectives lean into lamps.'], [(d?.laid.length ?? 0) >= 2, `Put two things on it, as evidence. Anything will do. ${d?.laid.length ?? 0} so far.`]]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, d = desks(s)[0]; if (d?.laid[0]) setVars(g, ONE, { thing: shortName(d.laid[0].def), room: placeWord(homeOf(s), placeOf(d.t)) }); } }, { do: 'step', step: 'end' }],
     },
     {
@@ -68,8 +68,8 @@ quests.add({
     ] },
     { id: 'end', lines: [], go: (s) => { const v = varsOf(s, ONE), a = answerOf(s, ONE); return a === 'sleuth' ? (v.loud ? 'sleuth-loud' : 'sleuth-plain') : a === 'guess' ? 'end-guess' : 'end-table'; } },
     { id: 'end-table', to: 'found', lines: [{ who: 'pip', text: 'I’ve done all of it. Exhibit A is the letter. Exhibit B is your {thing}. It’s got no alibi, but I don’t think it can write.', mood: 'happy' }] },
-    { id: 'sleuth-loud', to: 'found', lines: [{ who: 'pip', text: 'You can’t follow people in that {colour} coat. They see you. But then they come up and tell you things, so it’s better, actually.', mood: 'happy' }] },
-    { id: 'sleuth-plain', to: 'found', lines: [{ who: 'pip', text: 'I followed Theo for an hour in the {colour} coat, and he only offered me a sandwich twice.', mood: 'happy' }] },
+    { id: 'sleuth-loud', to: 'found', lines: [{ who: 'pip', text: 'I stood outside Theo’s window in the {colour} coat for an hour. He waved. I’ve put “waved”, under Suspicious.', mood: 'happy' }] },
+    { id: 'sleuth-plain', to: 'found', lines: [{ who: 'pip', text: 'Nobody noticed me in the {colour} coat. I questioned four people and a duck. The duck’s hiding something.', mood: 'happy' }] },
     { id: 'end-guess', to: 'found', lines: [{ who: 'pip', text: 'We got nine endings. I’ve put them all in the bottle with the letter, so now it’s about five letters.', mood: 'happy' }] },
     { id: 'found', to: 'bye', lines: [
       { who: 'pip', text: 'Findings. It’s in pencil, because pencil doesn’t run. It came in past the far buoy. And the sevens have got belts on.' },
@@ -114,7 +114,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const c = homeOf(g.store.state).exterior.flagLook.c.map(colourWord); setVars(g, TWO, { colour: c[0], other: c[1] }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'light', phase: 1, task: 'Put out a light that can’t be mistaken for anyone else’s', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'light', phase: 1, task: 'Put out a lamp in an odd colour', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const b = beacons(game.store.state)[0]; return checklist([[!!b, 'A new lamp, outside on the deck, where a ship could see it.'], [!!b?.own, 'Give it a colour of its own, or it’s only somebody’s lamp.'], [!!b?.seat, 'A seat beside it. Somebody has to keep watch.']]); },
       then: [{ do: 'run', fn: (g) => { const b = beacons(g.store.state)[0]; if (b?.own) setVars(g, TWO, { colour: colourWord(b.own) }); } }, { do: 'step', step: 'end' }],
     },
@@ -203,8 +203,8 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Pip what’s happened', talk: { with: 'pip', start: 'hello' }, marker: () => ({ resident: 'pip' }) },
     {
-      id: 'room', phase: 1, task: 'Do up a room for two people with a week to catch up on', talk: { with: 'pip', start: 'again' }, tool: (s) => ({ mode: homeOf(s).raft.maxRooms > Object.keys(homeOf(s).rooms).length ? 'build' : 'decorate' }),
-      goal: (game) => { const d = dens(game.store.state)[0]; return checklist([[!!d?.two, 'One room with a place for two: a bed or a couple of seats, and something new among them.'], [!!d?.show, 'A shelf or a table in there, new or moved, for showing somebody fifty-two things.'], [!!d?.painted, 'Paint its walls or its floor. It should look as if someone was expected.']]); },
+      id: 'room', phase: 1, task: 'Do up a room for Pip and her mum', talk: { with: 'pip', start: 'again' }, tool: (s) => ({ mode: homeOf(s).raft.maxRooms > Object.keys(homeOf(s).rooms).length ? 'build' : 'decorate' }),
+      goal: (game) => { const d = dens(game.store.state)[0]; return checklist([[!!d?.two, 'One room with a bed, or two seats. At least one of them new.'], [!!d?.show, 'A shelf or a table in there, new or moved, for showing somebody fifty-two things.'], [!!d?.painted, 'Paint its walls or its floor. It should look as if someone was expected.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, d = dens(s)[0]; if (d) setVars(g, THREE, { colour: colourWord(d.r.wall.c[0]), beds: d.beds }); } }, { do: 'step', step: 'end' }],
     },
     {
@@ -258,9 +258,9 @@ quests.add({
     { id: 'taller-plain', to: 'week', lines: [{ who: 'pip', text: 'She looked at the {colour}, and then she looked UP a bit. She said, “I left a smaller one.” I said that one’s gone.', mood: 'happy' }] },
     { id: 'end-jetty', to: 'week', lines: [{ who: 'pip', text: 'I was there at five. It came at eleven. I’d practised a wave. Then I forgot to do it, because I was running.', mood: 'happy' }] },
     { id: 'week', to: 'bye', lines: [
-      { who: 'theo', text: 'She measured the harbour while she was here. It was her week off. It’s eleven centimetres deeper than they say.' },
-      { who: 'theo', text: 'Then she measured Pip, against the door frame. Then she went and stood outside for a bit, and I made soup.', mood: 'love' },
-      { who: 'pip', text: 'She’s gone to do the other half now. It’s fine. It’s five months, and I’ve got nineteen bottles.' },
+      { who: 'theo', text: 'She measured the harbour while she was here. It was her week off. It’s four centimetres deeper than they say.' },
+      { who: 'theo', text: 'Then she measured Pip, against the door frame. Then she measured her again, to make it last, and I made soup.', mood: 'love' },
+      { who: 'pip', text: 'She’s gone to do the other half now. It’s fine. It’s five months, and I’ve got twenty-two bottles.' },
       { who: 'player', text: 'Is that enough?' },
       { who: 'pip', text: 'Theo’s drinking more squash.', mood: 'happy' },
     ] },
@@ -270,13 +270,13 @@ quests.add({
   ],
   rewards: [{ do: 'shells', amount: 240 }, { do: 'unlock', key: 'opening:door-porthole' }],
   rewardText: 'A porthole door, from the survey ship. 240 shells.',
-  after: { title: 'The other half', task: 'Hang the porthole door somewhere you’d like to see who’s coming' },
+  after: { title: 'The other half', task: 'Hang the porthole door where you’d like to see who’s coming.' },
 });
 
 const over = (s: Readonly<GameState>, ...how: string[]) => how.includes(String(s.facts['bottle.end']));
 smallTalk(
   { id: 'bottle-ears', who: 'pip', lines: ['What would you tell someone to dry?', 'Their hands?', 'That’s what I thought. It’s not that.'], when: (s) => typeof s.facts['bottle.letter'] === 'string' && !s.facts['bottle.reply'] },
-  { id: 'bottle-soup', who: 'pip', to: 'theo', lines: ['Is this soup?', 'It’s just soup.', 'What do you know?'], when: (s) => typeof s.facts['bottle.reply'] === 'string' },
+  { id: 'bottle-soup', who: 'pip', to: 'theo', lines: ['Is this soup?', 'It’s just soup.', 'What do you know?'], when: (s) => typeof s.facts['bottle.reply'] === 'string' && !s.facts['bottle.end'] },
   { id: 'bottle-post', who: 'pip', lines: ['I had a bottle from Mum.', 'What did she say?', 'Nine hundred metres. And ears.'], when: (s) => over(s, 'room', 'taller', 'jetty'), mood: 'happy' },
   { id: 'bottle-room', who: 'pip', lines: ['Mum’s in again in the spring.', 'Staying with us?', 'Obviously. I’ve got twelve new things.'], when: (s) => over(s, 'room'), mood: 'happy' },
   { id: 'bottle-taller', who: 'theo', lines: ['Pip’s grown again.', 'How much?', 'I’m not allowed to say. It’s for the bottle.'], when: (s) => over(s, 'taller') },

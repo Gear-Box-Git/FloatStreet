@@ -4,6 +4,7 @@ import { look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
 import { all, answerOf, apart, changedClothes, checklist, chosenColours, colourWord, freshItems, homeOf, isA, isBright, isDone, near, noteClothes, noteItems, onTopOf, openTool, outfitOf, placeOf, placeWord, canSit, rested, seatCount, setFacts, setVars, tally, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { noorAbout } from '@/sim/street';
 
 const SERIES = { id: 'first-lemon', title: 'The first lemon', of: 3 };
 const odas = (s: Readonly<GameState>) => s.facts['lemon.end'] === 'oda';
@@ -101,7 +102,7 @@ quests.add({
   answers: [
     { id: 'table', label: 'A table for the whole claim', designed: true, legacy: 'Forty-seven people have held the lemon.' },
     { id: 'judge', label: 'Dress a judge', designed: true, legacy: 'Oda’s ruling still stands.' },
-    { id: 'truth', label: 'Tell them all at once', designed: false, legacy: 'Finn owes eleven people a whale.' },
+    { id: 'truth', label: 'Tell them all at once', designed: false, legacy: 'Finn owes nine people a whale.' },
   ],
   start: 'hello',
   steps: [
@@ -160,7 +161,7 @@ quests.add({
     { id: 'judge-stern', to: 'ruling', lines: [{ who: 'theo', text: 'She came in all that {colour}, and forty-seven people stood up. She hasn’t told them they can sit down.', mood: 'surprised' }] },
     { id: 'judge-bright', to: 'ruling', lines: [{ who: 'theo', text: 'She came in {colour}. She said justice had been drab for long enough, and that Finn was to take his elbows off it.', mood: 'happy' }] },
     { id: 'ruling', to: 'noor', lines: [{ who: 'theo', text: 'She ruled that the first slice belongs to whoever can wait the longest. So they’ve all gone home to wait.', mood: 'happy' }] },
-    { id: 'end-truth', to: 'noor', lines: [{ who: 'theo', text: 'I said it. It went very quiet. Then Finn said he’d once promised eleven people the same whale, and they all put their plates down.', mood: 'happy' }] },
+    { id: 'end-truth', to: 'noor', lines: [{ who: 'theo', text: 'I said it. It went very quiet. Then Finn said he’d once promised nine people the same whale, and they all put their plates down.', mood: 'happy' }] },
     { id: 'noor', lines: [], go: (s) => (varsOf(s, TWO).noor === 'kind' ? 'noor-kind' : 'noor-fair') },
     { id: 'noor-kind', to: 'bye', lines: [{ who: 'noor', text: 'He says it’s got my name on. I thought that was just an expression. It’s in pencil. He’s done the double O like two lemons.', mood: 'love' }] },
     { id: 'noor-fair', to: 'bye', lines: [{ who: 'noor', text: 'I looked at the list. I’m under N. It’s a very tidy list. I’d have put the N a bit nearer the top, but I’m not a list person.' }] },
@@ -191,14 +192,14 @@ quests.add({
   when: (s) => rested(s, TWO, 2),
   answers: [
     { id: 'tart', label: 'One tart, for everybody', designed: true, legacy: 'Forty-seven people remember a forkful.' },
-    { id: 'plant', label: 'Plant it', designed: true, legacy: 'There are eleven small lemons coming, eventually.' },
+    { id: 'plant', label: 'Plant it', designed: true, legacy: 'There are eight small lemon trees coming, eventually.' },
     { id: 'leave', label: 'Don’t pick it', designed: false, legacy: 'The first lemon is still the first lemon.' },
   ],
   start: 'hello',
   steps: [
     { id: 'ask', phase: 0, task: 'See what Theo and Noor are looking at', talk: { with: 'theo', start: 'hello' }, marker: () => ({ resident: 'theo' }) },
     {
-      id: 'tart', phase: 1, task: 'Dress Theo and Noor to carry in a very small tart', talk: { with: 'theo', start: 'again' },
+      id: 'tart', phase: 1, task: 'Dress Theo and Noor in one shared colour', talk: { with: 'theo', start: 'again' },
       tool: (s) => ({ mode: 'dress', args: { resident: changedClothes(s, THREE, 'theo') ? 'noor' : 'theo' } }), marker: () => ({ resident: 'theo' }),
       goal: (game) => { const s = game.store.state; return checklist([[changedClothes(s, THREE, 'theo'), 'Find Theo something to carry a tart in.'], [changedClothes(s, THREE, 'noor'), 'Now Noor. Tap the tick, then the quest card, to dress her.'], [!!together(s), 'Give them one main colour in common, so it’s clear who is with the tart.']]); },
       then: [{ do: 'run', fn: (g) => { const c = together(g.store.state); if (c) setVars(g, THREE, { colour: colourWord(c) }); } }, { do: 'step', step: 'end' }],
@@ -230,7 +231,7 @@ quests.add({
       ],
     },
     { id: 'tart', effects: [{ do: 'step', step: 'tart' }, openTool], lines: [{ who: 'noor', text: 'It’ll be four inches across. For forty-seven. It’ll need carrying in as if it’s much bigger. We should look like we’re with it.', mood: 'surprised' }] },
-    { id: 'plant', effects: [{ do: 'step', step: 'plant' }, openTool], lines: [{ who: 'theo', text: 'Eleven pips. I counted through the skin. They’ll want somewhere to be small, and somebody sitting with them.', mood: 'happy' }] },
+    { id: 'plant', effects: [{ do: 'step', step: 'plant' }, openTool], lines: [{ who: 'theo', text: 'Eight pips. I counted through the skin. They’ll want somewhere to be small, and somebody sitting with them.', mood: 'happy' }] },
     { id: 'leave', effects: [{ do: 'step', step: 'end' }], lines: [
       { who: 'theo', text: 'Not pick it? What would I tell people?' },
       { who: 'player', text: 'That it’s still the first one.' },
@@ -244,13 +245,13 @@ quests.add({
     ] },
     { id: 'end', lines: [], go: (s) => { const a = answerOf(s, THREE); return a === 'plant' ? (varsOf(s, THREE).room === 'deck' ? 'plant-deck' : 'plant-in') : `end-${a ?? 'leave'}`; } },
     { id: 'end-tart', to: 'us', lines: [{ who: 'theo', text: 'We carried it in, both in {colour}. It was four inches across. Everybody stood up.', mood: 'happy' }, { who: 'noor', text: 'I cut it with a ruler. Forty-seven forkfuls. There weren’t any crumbs. Not one. They ate the crumbs.', mood: 'happy' }] },
-    { id: 'plant-deck', to: 'us', lines: [{ who: 'theo', text: 'Eleven pips, out on the deck, among the {colour}. They know they’re family. One of them’s already sulking.', mood: 'happy' }, { who: 'noor', text: 'I got the peel. It made exactly one bun. We had half each.' }] },
-    { id: 'plant-in', to: 'us', lines: [{ who: 'theo', text: 'Eleven pips, in the {room}, all in {colour} so they know they’re family. I’ve promised nobody anything. It’s been hard.', mood: 'happy' }, { who: 'noor', text: 'I got the peel. It made exactly one bun. We had half each.' }] },
+    { id: 'plant-deck', to: 'us', lines: [{ who: 'theo', text: 'Eight pips, out on the deck, among the {colour}. They know they’re family. One of them’s already sulking.', mood: 'happy' }, { who: 'noor', text: 'I got the peel. It made exactly one bun. We had half each.' }] },
+    { id: 'plant-in', to: 'us', lines: [{ who: 'theo', text: 'Eight pips, in the {room}, all in {colour} so they know they’re family. I’ve promised nobody anything. It’s been hard.', mood: 'happy' }, { who: 'noor', text: 'I got the peel. It made exactly one bun. We had half each.' }] },
     { id: 'end-leave', to: 'us', lines: [{ who: 'theo', text: 'It’s still up there. People come and look at it, and go home quieter. Pip saluted it.', mood: 'happy' }, { who: 'noor', text: 'I bring a bun over and we sit underneath. It smells better than anything I’ve made. I’m trying to be glad for it.' }] },
     { id: 'us', lines: [], go: (s) => (s.facts['lemon.noor'] === 'kind' ? 'sweet' : 'friends') },
     // Said for each of them, so that both of them know.
     { id: 'sweet', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 40, love: 55 }, { do: 'fact', key: 'lemon.sweet', value: true }], lines: [
-      { who: 'theo', text: 'Then she asked if I’d had any supper, and I hadn’t, so we did. And it got dark, and neither of us noticed.', mood: 'love' },
+      { who: 'theo', text: 'Then she asked if I’d had any supper, and I hadn’t, so we did. I’d washed up twice before I saw it was tomorrow.', mood: 'love' },
       { who: 'noor', text: 'I noticed.', mood: 'love' },
     ] },
     { id: 'friends', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 25 }], lines: [
@@ -263,23 +264,23 @@ quests.add({
   ],
   rewards: [{ do: 'shells', amount: 240 }, { do: 'recipe', id: 'gift.first-lemon', name: 'The day it turned', maker: 'Theo', look: look('lemon', 'marigold', 'fern', 'lemons') }],
   rewardText: 'A finish from Theo, called The day it turned. 240 shells.',
-  after: { title: 'The day it turned', task: 'Theo’s yellow is with your finishes. It goes on anything' },
+  after: { title: 'The day it turned', task: 'Theo’s yellow is with your finishes. It goes on anything.' },
 });
 
 const fate = (s: Readonly<GameState>, ...how: string[]) => how.includes(String(s.facts['lemon.fate']));
 smallTalk(
   { id: 'first-lemon-pea', who: 'theo', lines: ['It was bigger this morning.', 'The lemon?', 'I’ve started measuring it in peas.'], when: (s) => typeof s.facts['lemon.flower'] === 'string' && !s.facts['lemon.slices'] },
   { id: 'first-lemon-whale', who: 'finn', lines: ['I had my hands on that lemon.', 'And?', 'Lighter than a whale.'], when: (s) => s.facts['lemon.slices'] === 'table' },
-  { id: 'first-lemon-court', who: 'oda', lines: ['Are you still waiting?', 'For the lemon? Yes.', 'Good. The court is watching.'], when: (s) => s.facts['lemon.slices'] === 'judge' && !fate(s, 'tart') },
+  { id: 'first-lemon-court', who: 'oda', lines: ['Are you still waiting?', 'For the lemon? Yes.', 'Good. The court is watching.'], when: (s) => s.facts['lemon.slices'] === 'judge' && !fate(s, 'tart', 'plant') },
   { id: 'first-lemon-truth', who: 'theo', lines: ['I told somebody the truth again.', 'How was it?', 'Quicker.'], when: (s) => s.facts['lemon.slices'] === 'truth' },
   { id: 'first-lemon-tart', lines: ['Did you get a forkful?', 'Of the lemon? I had crumb thirty-one.', 'Thirty-one was a good crumb.'], when: (s) => fate(s, 'tart') },
-  { id: 'first-lemon-pips', who: 'theo', lines: ['Nine of the pips are up.', 'And the other two?', 'Thinking.'], when: (s) => fate(s, 'plant') },
+  { id: 'first-lemon-pips', who: 'theo', lines: ['Six of the pips are up.', 'And the other two?', 'Thinking.'], when: (s) => fate(s, 'plant') },
   { id: 'first-lemon-still', lines: ['Is it still on the tree?', 'Still on the tree.', 'Good for it.'], when: (s) => fate(s, 'leave') },
   { id: 'first-lemon-sweet', who: 'noor', to: 'theo', lines: ['You’ve got flour on your ear.', 'I haven’t been near the flour.', 'No. I have.'], when: (s) => s.facts['lemon.sweet'] === true, mood: 'love' },
 );
 /** Wherever the lemon lives is where they go. */
 const lemons = (s: Readonly<GameState>) => (odas(s) ? 'oda-house' : s.player.house);
 habits(
-  { id: 'first-lemon-two', who: ['theo', 'noor'], act: 'tea', from: 1020, to: 1080, house: lemons, when: (s) => s.facts['lemon.sweet'] === true, minutes: 80, days: (d) => d % 3 === 2 },
-  { id: 'first-lemon-noor', who: ['noor'], act: 'tea', from: 1020, to: 1080, house: lemons, when: (s) => fate(s, 'tart', 'plant', 'leave') && s.facts['lemon.sweet'] !== true, minutes: 45, days: (d) => d % 4 === 2 },
+  { id: 'first-lemon-two', who: ['theo', 'noor'], act: 'tea', from: 1020, to: 1080, house: lemons, when: (s) => s.facts['lemon.sweet'] === true && noorAbout(s, true), minutes: 80, days: (d) => d % 3 === 2 },
+  { id: 'first-lemon-noor', who: ['noor'], act: 'tea', from: 1020, to: 1080, house: lemons, when: (s) => fate(s, 'tart', 'plant', 'leave') && s.facts['lemon.sweet'] !== true && noorAbout(s, true), minutes: 45, days: (d) => d % 4 === 2 },
 );

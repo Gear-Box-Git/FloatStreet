@@ -17,11 +17,15 @@ export interface Routine {
   days?(day: number): boolean;
 }
 const home = (s: Readonly<GameState>) => s.player.house, odas = () => 'oda-house';
+/** The city has Noor on weekdays: all week once she takes the job there, and in the daytime while she is trying it out. */
+export const noorAbout = (s: Readonly<GameState>, evening = false): boolean => s.clock.day % 7 >= 5 || !(s.facts['noor.job'] === 'city' || (!evening && typeof s.facts['oven.interview'] === 'string' && !s.facts['noor.job']));
+/** Unless she has gone to sea for the year. */
+export const junoAshore = (s: Readonly<GameState>): boolean => s.facts['juno.end'] !== 'sails';
 const is = (key: string, value: unknown) => (s: Readonly<GameState>) => s.facts[key] === value;
 
 export const ROUTINES: Routine[] = [
   // What each way of helping Oda leaves behind.
-  { id: 'cakes', who: ['noor', 'theo'], act: 'cakes', from: 900, to: 1020, house: odas, when: is('oda.fix', 'ramp'), minutes: 70 },
+  { id: 'cakes', who: ['noor', 'theo'], act: 'cakes', from: 900, to: 1020, house: odas, when: (s) => s.facts['oda.fix'] === 'ramp' && noorAbout(s), minutes: 70 },
   { id: 'hoist', who: ['pip'], act: 'hoist', from: 930, to: 1050, house: odas, when: is('oda.fix', 'hoist'), minutes: 40 },
   { id: 'story-guests', who: ['pip', 'finn', 'mara'], act: 'story', from: 1000, to: 1080, house: odas, when: is('oda.fix', 'move'), minutes: 75 },
   { id: 'story', who: ['oda'], act: 'tale', from: 1000, to: 1080, house: odas, when: is('oda.fix', 'move'), minutes: 75 },
@@ -29,17 +33,17 @@ export const ROUTINES: Routine[] = [
   { id: 'lemon', who: ['theo'], act: 'lemon', from: 600, to: 720, house: home, when: (s) => s.facts['lemon.end'] === 'window' || s.facts['lemon.end'] === 'deck', minutes: 45 },
   { id: 'lemon-lesson', who: ['theo'], act: 'tea', from: 660, to: 760, house: odas, when: is('lemon.end', 'oda'), minutes: 45, days: (d) => d % 2 === 1 },
   { id: 'museum', who: ['pip'], act: 'museum', from: 840, to: 900, house: home, when: (s) => s.facts['museum.end'] === 'shelf', minutes: 50, days: (d) => d % 2 === 0 },
-  { id: 'bread', who: ['noor'], act: 'tea', from: 500, to: 580, house: home, when: (s) => typeof s.facts['crumbs.end'] === 'string', minutes: 40, days: (d) => d % 3 === 0 },
+  { id: 'bread', who: ['noor'], act: 'tea', from: 500, to: 580, house: home, when: (s) => typeof s.facts['crumbs.end'] === 'string' && s.facts['noor.job'] !== 'city' && noorAbout(s), minutes: 40, days: (d) => d % 3 === 0 },
   { id: 'party', who: ['wren', 'finn'], act: 'party', from: 1140, to: 1230, house: home, when: (s) => typeof s.facts['party.end'] === 'string', minutes: 110, days: (d) => d % 7 === 4 },
   // Company for Oda, now that people can find her in. She returns the calls.
-  { id: 'finn-oda', who: ['finn'], act: 'tea', from: 680, to: 760, house: odas, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 !== 1 },
+  { id: 'finn-oda', who: ['finn'], act: 'tea', from: 680, to: 760, house: odas, when: (s) => s.facts['oda.home'] === true && s.residents.finn?.home !== 'oda-house', minutes: 60, days: (d) => d % 3 !== 1 },
   { id: 'mara-oda', who: ['mara'], act: 'tea', from: 640, to: 700, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 3 },
   { id: 'ellis-oda', who: ['ellis'], act: 'tea', from: 860, to: 920, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 1 },
   { id: 'oda-calls', who: ['oda'], act: 'tea', from: 680, to: 740, house: home, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 === 1 },
   // Everyday life on the jetty.
   { id: 'finn-tea', who: ['finn'], act: 'tea', from: 930, to: 1000, house: home, minutes: 60, days: (d) => d % 3 === 1 },
   { id: 'finn-stroll', who: ['finn'], act: 'stroll', from: 550, to: 660, house: home, minutes: 0 },
-  { id: 'noor-stroll', who: ['noor'], act: 'stroll', from: 430, to: 520, house: home, minutes: 0, days: (d) => d % 2 === 0 },
+  { id: 'noor-stroll', who: ['noor'], act: 'stroll', from: 430, to: 520, house: home, when: (s) => noorAbout(s), minutes: 0, days: (d) => d % 2 === 0 },
   { id: 'wren-stroll', who: ['wren'], act: 'stroll', from: 1080, to: 1180, house: home, minutes: 0, days: (d) => d % 2 === 1 },
   { id: 'pip-stroll', who: ['pip'], act: 'stroll', from: 760, to: 900, house: home, minutes: 0, days: (d) => d % 3 === 0 },
 ];

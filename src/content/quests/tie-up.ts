@@ -5,6 +5,7 @@ import { look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
 import { all, answerOf, canSit, changedClothes, checklist, chosenColours, colourWord, family, freshItems, freshRooms, hasTag, homeOf, inPlace, isA, isBed, isBright, isDone, near, nearWindow, noteClothes, noteItems, noteRooms, onTopOf, openTool, outfitOf, placeOf, placeWord, rested, setFacts, setVars, tally, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { hasBerth } from '@/quests/locks';
 import { shortName } from '@/sim/words';
 
 const SERIES = { id: 'tie-up', title: 'Somewhere to tie up', of: 3 };
@@ -30,7 +31,8 @@ const homes = (s: State) => {
 quests.add({
   id: ONE, title: 'The bag by the door', kind: 'story', giver: 'juno', order: 81, series: { ...SERIES, part: 1 }, visitors: ['juno'],
   summary: 'Juno is on your deck with the bag she arrived with',
-  when: (s) => s.facts['oda.home'] === true && isDone(s, 'juno-bunk') && tally(s) >= 17,
+  // She may be gone for a year by the end of this, so everything else that needs her comes first.
+  when: (s) => s.facts['oda.home'] === true && isDone(s, 'juno-bunk', 'noor-dawn', 'fog-lamp', 'juno-tune', 'two-parties-3') && (isDone(s, 'light-3') || !hasBerth(quests.get('light-1'))) && tally(s) >= 17,
   answers: [
     { id: 'place', label: 'A place for what’s in it', designed: true, legacy: 'Juno’s jumper has a hook.' },
     { id: 'clothes', label: 'Clothes that won’t fit in it', designed: true, legacy: 'Juno owns a coat that doesn’t fold.' },
@@ -41,11 +43,11 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Ask Juno about the bag', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
       id: 'place', phase: 1, task: 'Give Juno’s things somewhere to live', talk: { with: 'juno', start: 'again' }, tool: at,
-      goal: (game) => { const p = homes(game.store.state)[0], n = p?.list.length ?? 0; return checklist([[n >= 2, `Two new places to put things, in the same room: hooks, a shelf, a wardrobe. ${n} so far.`], [!!p?.mark, 'Paint one in a colour she wears, so it’s plainly hers.']]); },
+      goal: (game) => { const p = homes(game.store.state)[0], n = p?.list.length ?? 0; return checklist([[n >= 2, `Two new things in one room: hooks, a shelf, a wardrobe. ${n} so far.`], [!!p?.mark, 'Paint one in a colour she wears, so it’s plainly hers.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, p = homes(s)[0]; if (p?.mark) setVars(g, ONE, { colour: colourWord(p.mark.c), thing: shortName(p.mark.i.def) }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'clothes', phase: 1, task: 'Find Juno clothes that would never fit in a bag', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'juno' } }), marker: () => ({ resident: 'juno' }),
+      id: 'clothes', phase: 1, task: 'Find Juno clothes too big for a bag', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'juno' } }), marker: () => ({ resident: 'juno' }),
       goal: (game) => { const s = game.store.state, o = outfitOf(s, 'juno'); return checklist([[!!o.coat, 'A proper coat. Coats don’t fold.'], [!!(o.hat || o.scarf), 'Something else that won’t pack: a hat, or a great deal of scarf.'], [changedClothes(s, ONE, 'juno'), 'Something new. The bag knows the old ones.']]); },
       then: [{ do: 'run', fn: (g) => { const o = outfitOf(g.store.state, 'juno'); if (o.coat) setVars(g, ONE, { colour: colourWord(o.coat.look.c[0]), hat: !!o.hat }); } }, { do: 'step', step: 'end' }],
     },
@@ -61,7 +63,7 @@ quests.add({
         { who: 'player', text: 'You could unpack it.' },
         { who: 'juno', text: 'It is unpacked. I take a thing out, I use it, I put it back.' },
         { who: 'player', text: 'That’s called packed.' },
-        { who: 'juno', text: 'Huh. Well, that’s eleven boats for you. Bag by the door, and nobody ever has to ask you to shift.', mood: 'surprised' },
+        { who: 'juno', text: 'Huh. Well, that’s thirteen boats for you. Bag by the door, and nobody ever has to ask you to shift.', mood: 'surprised' },
       ],
       choices: [
         { id: 'place', text: 'Let’s give your things a place', icon: 'shelf', tone: 'primary', answer: 'place', to: 'place' },
@@ -178,7 +180,7 @@ quests.add({
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, TWO, { 'tie-up.exam': answerOf(g.store.state, TWO) ?? 'swot' }) }, thank(TWO, 'juno', 12), thank(TWO, 'finn', 4)], lines: [
       { who: 'juno', text: 'She came down the steps after me. She’s got a ship. A tall one, with all the string. She wants a mate, for a year.' },
       { who: 'player', text: 'What did you say?' },
-      { who: 'juno', text: 'I said I’d think about it. I’ve never said that before. I’ve always just gone.', mood: 'surprised' },
+      { who: 'juno', text: 'I said I’d think about it. That’s not like me. I’ve always just gone.', mood: 'surprised' },
     ] },
   ],
   rewards: [{ do: 'shells', amount: 140 }, { do: 'give', def: 'coat-hooks' }],
@@ -214,14 +216,14 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Ask Juno what the papers are', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
       id: 'stays', phase: 1, task: 'Make a room that’s properly Juno’s', talk: { with: 'juno', start: 'again' }, tool: (s) => (siteOf(s) === s.player.house && homeOf(s).raft.maxRooms > Object.keys(homeOf(s).rooms).length ? { mode: 'build' } : at(s)),
-      goal: (game) => { const c = cabins(game.store.state)[0]; return checklist([[!!c?.bed, 'A bed, or a sofa she can stretch out on: new, moved or done up. In a new room or an old one.'], [!!c?.hung, 'Hang something in there: a picture, a shelf, hooks. She has never had a wall.'], [!!c?.painted, 'Paint that room’s walls or floor. It has to look like it was done for someone.']]); },
+      goal: (game) => { const c = cabins(game.store.state)[0]; return checklist([[!!c?.bed, 'A bed or a sofa for her, new, moved or done up. Any room.'], [!!c?.hung, 'Hang something in there: a picture, a shelf, hooks. She has never had a wall.'], [!!c?.painted, 'Paint that room’s walls or floor. It has to look like it was done for someone.']]); },
       then: [{ do: 'run', fn: (g) => { const c = cabins(g.store.state)[0]; if (c?.hung) setVars(g, THREE, { colour: colourWord(c.r.wall.c[0]), thing: ({ 'coat-hooks': 'row of hooks', 'picture-abstract': 'picture' } as Record<string, string>)[c.hung.def] ?? shortName(c.hung.def) }); } }, { do: 'step', step: 'end' }],
     },
     {
       id: 'sails', phase: 1, task: 'Kit Juno out for a year at sea', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'juno' } }), marker: () => ({ resident: 'juno' }),
       goal: (game) => {
         const s = game.store.state, o = outfitOf(s, 'juno'), warm = wears(s, 'juno').reduce((n, p) => n + (clothing.get(p.def).warmth ?? 0), 0);
-        return checklist([[warm >= 5, 'Warmer. A coat to start with, and a jumper, a scarf or a hat to go with it.'], [changedClothes(s, THREE, 'juno'), 'Something new for the voyage.'], [!!(o.scarf || o.hat || o.coat) && !!keepsake(s), 'Make her scarf, hat or coat the main colour of something you, Oda or Finn wear. To remember.']]);
+        return checklist([[warm >= 5, 'Warmer. A coat to start with, and a jumper, a scarf or a hat to go with it.'], [changedClothes(s, THREE, 'juno'), 'Something new for the voyage.'], [!!(o.scarf || o.hat || o.coat) && !!keepsake(s), 'Match her scarf, hat or coat to something you, Oda or Finn wear.']]);
       },
       then: [{ do: 'run', fn: (g) => { const k = keepsake(g.store.state); if (k) setVars(g, THREE, k); } }, { do: 'step', step: 'end' }],
     },
@@ -275,13 +277,13 @@ quests.add({
     { id: 'bag-toss', to: 'bye', lines: [{ who: 'juno', text: 'The bag’s halfway to the door. I think that’s where it lives.' }] },
     { id: 'bye', lines: [], effects: [{ do: 'run', fn: (g: Game) => setFacts(g, THREE, { 'juno.end': answerOf(g.store.state, THREE) ?? 'toss' }) }, thank(THREE, 'juno', 15)], go: (s) => (varsOf(s, THREE).moved ? 'bye-moved' : `bye-${['home', 'oda-house', 'ferry'].includes(berth(s)) ? berth(s) : 'home'}`) },
     { id: 'bye-home', lines: [{ who: 'juno', text: 'There’s a mug of mine in your kitchen. It’s staying where it is. That’s the rule now, whatever I’m doing.', mood: 'happy' }] },
-    { id: 'bye-oda-house', lines: [{ who: 'juno', text: 'Oda says the room’s mine whether I’m in it or not. If I’m ever late, she’s putting an owl in the bed.', mood: 'happy' }] },
+    { id: 'bye-oda-house', lines: [{ who: 'juno', text: 'Oda says the room’s mine whether I’m in it or not. If I’m ever late, she’s putting the small owl in my bed.', mood: 'happy' }] },
     { id: 'bye-ferry', lines: [{ who: 'juno', text: 'The captain’s keeping my hammock up. He says it isn’t sentiment. He’s ironed it.', mood: 'happy' }] },
     { id: 'bye-moved', lines: [{ who: 'juno', text: 'I slept in it last night, and nothing swung. The captain’s keeping the hammock for best. Right. Where do you keep the mugs?', mood: 'happy' }] },
   ],
   rewards: [{ do: 'shells', amount: 240 }, { do: 'recipe', id: 'gift.tie-up', name: 'In pen', maker: 'Juno', look: look('navy', 'sun', 'white', 'knots') }],
   rewardText: 'A finish from Juno, called In pen. 240 shells.',
-  after: { title: 'In pen', task: 'Juno’s navy and yellow is with your finishes. It ties up well' },
+  after: { title: 'In pen', task: 'Juno’s navy and yellow is with your finishes. It ties up well.' },
 });
 /** The room is at yours, so if she had only a hammock, or nothing, this is the day she moves in. */
 function settleIn(g: Game): void {

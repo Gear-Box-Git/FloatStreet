@@ -4,6 +4,7 @@ import { itemBox } from '@/build/layout';
 import { quests } from '@/quests/contracts';
 import { all, answerOf, changedClothes, checklist, colourWord, dressFor, freshItems, homeOf, isA, isDone, isLoud, lightness, noteClothes, noteItems, openTool, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { noorAbout } from '@/sim/street';
 
 const ID = 'noor-dawn';
 const RUN = 5;
@@ -17,7 +18,7 @@ const lit = (s: Readonly<GameState>) => { const fresh = new Set(freshItems(s, ID
 const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.facts[`${ID}.end`]));
 
 quests.add({
-  id: ID, title: 'The end of the jetty', kind: 'favour', giver: 'noor', order: 15, visitors: ['noor', 'juno'],
+  id: ID, title: 'The end of the jetty', kind: 'favour', giver: 'noor', order: 10, visitors: ['noor', 'juno'],
   summary: 'Noor is on your deck, wringing out a sleeve',
   when: (s) => s.facts['oda.home'] === true && isDone(s, 'lost-luggage'),
   answers: [
@@ -29,7 +30,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Noor why she’s wet', talk: { with: 'noor', start: 'hello' }, marker: () => ({ resident: 'noor' }) },
     {
-      id: 'wear', phase: 1, task: 'Dress Noor so that she shows up in the dark', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'noor' } }),
+      id: 'wear', phase: 1, task: 'Dress Noor to be seen in the dark', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'noor' } }),
       goal: (game) => {
         const s = game.store.state, n = shining(s);
         return checklist([[changedClothes(s, ID, 'noor') && n >= 2, `Pale things, or loud ones. Three of them ought to do it. ${n} so far.`], [glows(biggest(s)), 'Start with the biggest thing she has on. That’s most of what there is to see.'], [n >= 3, `One more thing that shows in the dark. ${n} so far.`]]);
@@ -111,4 +112,4 @@ smallTalk(
   { id: 'dawn-lights', who: 'noor', lines: ['You’ve left your lights on.', 'They’re for you.', 'I know. I just like saying it.'], when: (s, _a, b) => ended('lights')(s) && b.home === s.player.house, mood: 'happy' },
   { id: 'dawn-ferry', who: 'noor', lines: ['I slept until five.', 'How was it?', 'Bright.'], when: ended('ferry') },
 );
-habits({ id: 'dawn-buns', who: ['noor'], act: 'tea', from: 470, to: 540, house: (s) => s.player.house, when: ended('lights'), minutes: 35, days: (d) => d % 3 === 1 });
+habits({ id: 'dawn-buns', who: ['noor'], act: 'tea', from: 470, to: 540, house: (s) => s.player.house, when: (s) => ended('lights')(s) && noorAbout(s), minutes: 35, days: (d) => d % 3 === 1 });

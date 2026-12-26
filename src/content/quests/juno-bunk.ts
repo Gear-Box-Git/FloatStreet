@@ -3,6 +3,7 @@ import type { ClothingLayer, GameState, House, PlacedItem } from '@/core/types';
 import { quests, type Effect } from '@/quests/contracts';
 import { all, answerOf, checklist, colourWord, freshItems, homeOf, inPlace, isGrownBed, isDone, near, nearWindow, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore } from '@/sim/street';
 
 const ID = 'juno-bunk', ODA = 'oda-house';
 const oda = (s: Readonly<GameState>): House => s.houses[ODA];
@@ -40,16 +41,16 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Juno why she’s swaying', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
-      id: 'home', phase: 1, task: 'Make Juno a bed at home, with her colours on it', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'home', phase: 1, task: 'Make Juno a bed at home, in her colours', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, b = berths(s)[0];
-        return checklist([[!!b, 'One more bed, indoors. The ones you’ve got have people in them. If it’s a squeeze, put something in storage.'], [!!b && !!touch(s, b), `Something there in one of her colours: ${[...new Set(hers(s).map(colourWord))].join(' or ')}. A blanket counts, or anything new beside it.`]]);
+        return checklist([[!!b, 'One more bed, indoors. The others have people in them. Short of space? Put something in storage.'], [!!b && !!touch(s, b), `Something there in one of her colours: ${[...new Set(hers(s).map(colourWord))].join(' or ')}. A blanket counts, or anything new beside it.`]]);
       },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, h = homeOf(s), b = berths(s)[0]; if (b) setVars(g, ID, { colour: colourWord(touch(s, b) ?? 'navy'), spot: beds(h).filter((o) => placeOf(o) === placeOf(b)).length > 1 ? 'shared' : nearWindow(h, b, 2.2) ? 'window' : 'own' }); } }, { do: 'step', step: 'end' }],
     },
     {
       id: 'oda', phase: 1, task: 'Find room for Juno at Oda’s', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'build', args: { house: ODA } }),
-      goal: (game) => { const l = lodgings(game.store.state)[0]; return checklist([[!!l, 'A second bed at Oda’s. It can go in a room she has, or in a new one. Building there is free.'], [!!l?.apart, 'Not in with Oda. Neither of them would stop talking. Another room, or upstairs.']]); },
+      goal: (game) => { const l = lodgings(game.store.state)[0]; return checklist([[!!l, 'A second bed at Oda’s, in any room or a new one. It’s all free there.'], [!!l?.apart, 'Not in with Oda. Neither of them would stop talking. Another room, or upstairs.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, l = lodgings(s)[0]; if (l) setVars(g, ID, { up: oda(s).rooms[placeOf(l.bed)].level === 1 }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ house: ODA }),
     },
@@ -108,8 +109,8 @@ function settleIn(g: Game): void {
 
 smallTalk(
   { id: 'bunk-home', who: 'juno', lines: ['I’ve tied the chairs down.', 'Why?', 'You’ll thank me in October.'], when: lives('home') },
-  { id: 'bunk-bag', who: 'juno', lines: ['I’ve not unpacked yet.', 'It’s been weeks.', 'I’ve undone the zip.'], when: lives('home') },
-  { id: 'bunk-oda', who: 'oda', lines: ['My lodger whistles.', 'Do you mind?', 'I’ve started putting words to it.'], when: lives(ODA) },
-  { id: 'bunk-ferry', who: 'juno', lines: ['I woke up at the other end again.', 'What’s it like there?', 'Same as here, but they’ve got a bandstand.'], when: lives('ferry') },
+  { id: 'bunk-bag', who: 'juno', lines: ['I’ve not unpacked yet.', 'It’s been weeks.', 'I’ve undone the zip.'], when: (s) => lives('home')(s) && !s.facts['tie-up.bag'] },
+  { id: 'bunk-oda', who: 'oda', lines: ['My lodger whistles.', 'Do you mind?', 'I’ve started putting words to it.'], when: (s) => lives(ODA)(s) && junoAshore(s) },
+  { id: 'bunk-ferry', who: 'juno', lines: ['I woke up at the other end again.', 'What’s it like there?', 'Same as here, but they’ve got a bandstand.'], when: (s) => lives('ferry')(s) && junoAshore(s) },
 );
-habits({ id: 'juno-tea', who: ['juno'], act: 'tea', from: 1060, to: 1140, house: (s) => s.player.house, when: (s) => lives(ODA)(s) || lives('ferry')(s), minutes: 50, days: (d) => d % 4 === 2 });
+habits({ id: 'juno-tea', who: ['juno'], act: 'tea', from: 1060, to: 1140, house: (s) => s.player.house, when: (s) => (lives(ODA)(s) || lives('ferry')(s)) && junoAshore(s), minutes: 50, days: (d) => d % 4 === 2 });

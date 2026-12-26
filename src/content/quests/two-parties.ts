@@ -4,6 +4,7 @@ import { prints } from '@/data/defs';
 import { look } from '@/data/palette';
 import { quests, type Effect } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore } from '@/sim/street';
 import {
   answerOf, checklist, clearing, colourWord, dressFor, family, freshItems, freshPieces, freshRooms, homeOf, instead, isA, isDone, noteItems, noteOutfit, noteRooms, openTool,
   outfitOf, placeOf, remember, rested, setFacts, setVars, tally, thank, varsOf,
@@ -46,7 +47,7 @@ const floorSign = (r: { id: string; floorStyle: string; floor: Look }): string =
 quests.add({
   id: ONE, title: 'Friday', kind: 'story', giver: 'wren', order: 31, series: series(1), visitors: ['wren', 'juno'],
   summary: 'Two neighbours are on your deck, being very polite',
-  when: (s) => tally(s) >= 10 && isDone(s, 'lost-luggage'),
+  when: (s) => tally(s) >= 10 && isDone(s, 'lost-luggage', 'wren-party'),
   answers: [
     { id: 'wren', label: 'Help Wren', designed: true, legacy: 'Juno has let it go, and says so daily.' },
     { id: 'juno', label: 'Help Juno', designed: true, legacy: 'Wren has risen above it.' },
@@ -56,7 +57,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Find out what is going on', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
-      id: 'wren', phase: 1, task: 'Give Wren’s party its one idea, all over your deck', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'wren', phase: 1, task: 'Match three things on your deck, for Wren', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const n = idea(game.store.state, ONE).count; return checklist([[n >= 1, 'Pick one colour, or one print. Put it on something out on the deck.'], [n >= 3, `Now the same again on two more things. New, or repainted. ${n} so far.`]]); },
       then: [{ do: 'run', fn: (g) => { const i = idea(g.store.state, ONE); setVars(g, ONE, { colour: colourWord(i.colour ?? 'coral'), print: i.print ? prints.find(i.print)?.name ?? '' : '' }); } }, { do: 'step', step: 'end' }],
     },
@@ -64,7 +65,7 @@ quests.add({
       id: 'juno', phase: 1, task: 'Make Juno a dance floor, indoors', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const f = dancefloors(game.store.state)[0];
-        return checklist([[!!f?.clear, 'Clear a space in one room, two and a half metres across. Move things, or pack them away. Rugs can stay.'], [!!f?.new, 'Now make it look like a night out: a new floor, walls, a rug or a lamp in there.']]);
+        return checklist([[!!f?.clear, 'Clear a space in one room, two and a half metres across. Rugs can stay.'], [!!f?.new, 'Now make it look like a night out: a new floor, walls, a rug or a lamp in there.']]);
       },
       then: [{ do: 'run', fn: (g) => { const f = dancefloors(g.store.state)[0]; setVars(g, ONE, { colour: f?.floor ? colourWord(f.floor) : '' }); } }, { do: 'step', step: 'end' }],
     },
@@ -118,7 +119,7 @@ quests.add({
     ] },
     { id: 'end-hats', to: 'bye', lines: [
       { who: 'juno', text: 'You came to mine in the wrong hat.' },
-      { who: 'wren', text: 'You came to mine in the right hat, with their sandwich in it.' },
+      { who: 'wren', text: 'You came to mine in the right hat, with her sandwich in it.' },
     ] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ONE, { 'parties.side': answerOf(g.store.state, ONE) ?? 'hats' }) }, fly(false), thank(ONE, 'wren', 8), thank(ONE, 'juno', 8)], lines: [
       { who: 'player', text: 'So you’ve both had your party. That’s that.' },
@@ -153,14 +154,14 @@ quests.add({
   when: (s) => rested(s, ONE, 2),
   answers: [
     { id: 'envoy', label: 'Send Pip, properly dressed', designed: true, legacy: 'Pip is an ambassador.' },
-    { id: 'deck', label: 'Something neither can beat', designed: true, legacy: 'The captain steers by your house.' },
+    { id: 'deck', label: 'Something neither can beat', designed: true, legacy: 'Neither of them has topped your house.' },
     { id: 'tell', label: 'Pass on the compliments', designed: false, legacy: 'Juno and Wren each think the other started it.' },
   ],
   start: 'hello',
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Pip about the fluttering', talk: { with: 'pip', start: 'hello' }, marker: () => ({ resident: 'pip' }) },
     {
-      id: 'envoy', phase: 1, task: 'Dress Pip so that both sides will trust her', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'pip' } }),
+      id: 'envoy', phase: 1, task: 'Dress Pip in both sides’ colours', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'pip' } }),
       goal: (game) => {
         const s = game.store.state, b = badges(s);
         return checklist([
@@ -176,7 +177,7 @@ quests.add({
       goal: (game) => {
         const s = game.store.state, d = decoration(s);
         return checklist([
-          [d.changed >= 2, `New colours for two parts of the outside: the flag, the rail, the hull, the walls. ${d.changed} so far.`], [d.count >= 2, 'Make two of them the same colour, so it’s one enormous decoration.'],
+          [d.changed >= 2, `Repaint two parts of the outside: flag, rail, hull or walls. ${d.changed} so far.`], [d.count >= 2, 'Make two of them the same colour, so it’s one enormous decoration.'],
           [d.count >= 2 && d.neutral, `Not ${wordsFor(sides(s))}. One of them is wearing that, and the other will notice.`],
         ]);
       },
@@ -280,7 +281,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'See which end is pulling harder', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
-      id: 'one', phase: 1, task: 'Get your deck ready for a party with two hosts', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'one', phase: 1, task: 'Get your deck ready for all three of them', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, n = idea(s, THREE).count;
         return checklist([[clearing(homeOf(s), 'deck', 2.2), 'Juno’s half: a clear bit of deck to dance on, two metres and a bit across.'], [n >= 2, `Wren’s half: two things in the same colour or print, new or repainted. ${n} so far.`], [lampOut(s, THREE), 'Pip’s half: a new lamp out there, or one you have, repainted.']]);
@@ -303,7 +304,7 @@ quests.add({
   talk: [
     { id: 'hello', lines: [], effects: [noteItems(THREE), everybodyHome((id) => noteOutfit(THREE, id, 'party')), FEUD, fly('There is one bunting and two parties')], go: (s) => `hello-${['envoy', 'deck'].includes(String(s.facts['parties.bunting'])) ? s.facts['parties.bunting'] : 'tell'}` },
     { id: 'hello-envoy', to: 'plan', lines: [{ who: 'wren', text: 'Pip has drawn up a treaty. It’s nine pages. Eight of them are about sandwiches.' }] },
-    { id: 'hello-deck', to: 'plan', lines: [{ who: 'juno', text: 'The captain steers by your house now. We’ve stopped missing the jetty.' }] },
+    { id: 'hello-deck', to: 'plan', lines: [{ who: 'juno', text: 'Captain asked who won, me or Wren. I said the house did.' }] },
     { id: 'hello-tell', to: 'plan', lines: [
       { who: 'wren', text: 'Juno sent me a note. It said, “Nice hat.”' },
       { who: 'juno', text: 'It was a long note, for me.' },
@@ -384,7 +385,7 @@ const is = (key: string, value?: string) => (s: Readonly<GameState>) => (value ?
 smallTalk(
   { id: 'parties-which', who: 'wren', lines: ['You’re free on Friday, I hope.', 'For which one?', 'I’ll pretend you didn’t say that.'], when: (s) => is('parties.side')(s) && !is('parties.end')(s) },
   { id: 'parties-bunting', who: 'pip', lines: ['The bunting’s all one piece now.', 'Won’t it untie?', 'It doesn’t want to.'], when: is('parties.bunting') },
-  { id: 'parties-colleagues', who: 'wren', lines: ['Juno is bringing a bucket on Friday.', 'What for?', 'Percussion. I’ve agreed to it. In writing.'], when: is('parties.end'), mood: 'happy' },
+  { id: 'parties-colleagues', who: 'wren', lines: ['Juno is bringing a bucket on Friday.', 'What for?', 'Percussion. I’ve agreed to it. In writing.'], when: (s) => is('parties.end')(s) && junoAshore(s), mood: 'happy' },
   { id: 'parties-cup', who: 'juno', lines: ['I came second.', 'Out of how many?', 'Two. It was close.'], when: is('parties.end', 'contest'), mood: 'happy' },
 );
-habits({ id: 'juno-friday', who: ['juno'], act: 'party', from: 1150, to: 1240, house: (s) => s.player.house, when: is('parties.end'), minutes: 100, days: (d) => d % 7 === 4 });
+habits({ id: 'juno-friday', who: ['juno'], act: 'party', from: 1150, to: 1240, house: (s) => s.player.house, when: (s) => is('parties.end')(s) && junoAshore(s), minutes: 100, days: (d) => d % 7 === 4 });

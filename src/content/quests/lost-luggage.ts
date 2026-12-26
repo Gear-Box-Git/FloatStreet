@@ -6,6 +6,7 @@ import { look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
 import { answerOf, checklist, colourWord, family, isLoud, openTool, putOn, setFacts, setVars, takeOff, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore } from '@/sim/street';
 
 const ID = 'lost-luggage';
 const ABOVE = ['coat', 'top', 'dress', 'hat', 'scarf'] as const, SHOWN = [...ABOVE, 'legs', 'shoes'] as const;
@@ -18,7 +19,7 @@ const shod = (s: Readonly<GameState>) => !!outfitOf(s, 'juno').shoes;
 const ended = (how: string) => (s: GameState) => s.facts[`${ID}.end`] === how;
 
 quests.add({
-  id: ID, title: 'Travelling light', kind: 'favour', giver: 'juno', order: 7, visitors: ['juno'],
+  id: ID, title: 'Travelling light', kind: 'favour', giver: 'juno', order: 8, visitors: ['juno'],
   summary: 'Somebody new is dripping on your deck',
   when: (s) => s.facts['oda.home'] === true,
   answers: [
@@ -30,7 +31,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'See who is dripping', talk: { with: 'juno', start: 'overboard' }, marker: () => ({ resident: 'juno' }) },
     {
-      id: 'ropes', phase: 1, task: 'Dress Juno warmly, and so she can’t be missed', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'juno' } }),
+      id: 'ropes', phase: 1, task: 'Dress Juno in something warm and loud', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'juno' } }),
       goal: (game) => {
         const s = game.store.state;
         return checklist([[warmth(s) >= 3, 'Warmer than that. A thick coat would do it, or a jumper and something woolly.'], [!!beacon(s), 'Something above the waist in a loud colour, so the wheelhouse can find her.'], [shod(s), 'And something on her feet. Decks have splinters.']]);
@@ -105,4 +106,4 @@ smallTalk(
   { id: 'luggage-match', who: 'juno', lines: ['I got asked the way again.', 'What did you say?', 'Left. It’s usually left.'], when: ended('match') },
   { id: 'luggage-tea', who: 'juno', lines: ['Is my chair free?', 'It’s still damp.', 'It knows me.'], when: ended('tea') },
 );
-habits({ id: 'juno-stroll', who: ['juno'], act: 'stroll', from: 980, to: 1080, house: (s) => s.player.house, when: (s) => s.facts['juno.met'] === true && s.residents.juno?.home !== s.player.house, minutes: 0, days: (d) => d % 2 === 0 });
+habits({ id: 'juno-stroll', who: ['juno'], act: 'stroll', from: 980, to: 1080, house: (s) => s.player.house, when: (s) => s.facts['juno.met'] === true && s.residents.juno?.home !== s.player.house && junoAshore(s), minutes: 0, days: (d) => d % 2 === 0 });

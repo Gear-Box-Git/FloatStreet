@@ -7,7 +7,7 @@ import { look } from '@/data/palette';
 import { quests, scenes, type Effect, type SceneTools } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
 import {
-  answerOf, apart, checklist, colourWord, dressFor, freshItems, freshPieces, freshRooms, homeOf, inPlace, instead, isA, isBed, nearWindow, noteItems, noteOutfit, noteRooms, onTopOf,
+  answerOf, apart, checklist, colourWord, dressFor, freshItems, freshPieces, freshRooms, homeOf, inPlace, instead, isA, isDone, isBed, nearWindow, noteItems, noteOutfit, noteRooms, onTopOf,
   openTool, outfitFor, outfitOf, placeOf, rested, seatCount, setFacts, setVars, tally, thank, varsOf,
 } from '@/quests/goals';
 import { navOf } from '@/sim/nav';
@@ -66,7 +66,7 @@ quests.add({
         const p = suppers(game.store.state)[0];
         return checklist([
           [!!p, 'Start with a table out on the deck, high enough for soup.'], [!!p?.seat, 'Pull up one seat, for Finn.'],
-          [!!p?.gap, 'Leave the side across from him clear. Oda brings her own chair, and has to get it in.'],
+          [!!p?.gap, 'Leave the side across from him clear, for Oda’s own chair.'],
           [!!p?.on, 'Put something on the table to look at: a pot, a lamp, some flowers.'], [!!p?.fresh, 'Make it an occasion. Move the table, or give it or the seat a new colour.'],
         ]);
       },
@@ -171,7 +171,8 @@ const lampAt = (s: Readonly<GameState>, h: House | undefined, key: string): Plac
 quests.add({
   id: TWO, title: 'Two front doors', kind: 'story', giver: 'finn', order: 12, series: series(2), visitors: ['finn', 'oda'],
   summary: 'Finn and Oda are on your deck, not quite arguing',
-  when: (s) => rested(s, ONE, 2) && !!odas(s),
+  // He cannot lie awake under a drip on the boat once he has gone to live at Oda’s.
+  when: (s) => rested(s, ONE, 2) && isDone(s, 'finn-drip') && !!odas(s),
   answers: [
     { id: 'corner', label: 'A place for Finn at Oda’s', designed: true, legacy: 'There is a hook at Oda’s with Finn’s coat on it.' },
     { id: 'lights', label: 'A light on each deck', designed: true, legacy: 'Two lights go on along the jetty every evening.' },
@@ -185,7 +186,7 @@ quests.add({
       goal: (game) => {
         const s = game.store.state, b = berths(s)[0], way = odaCanGetHome(game);
         return checklist([
-          [!!b?.seat, 'Somewhere for Finn to sit or sleep, indoors at Oda’s: something new, or something moved.'],
+          [!!b?.seat, 'A seat or a bed for Finn, indoors at Oda’s. New, or moved.'],
           [(b?.more ?? 0) >= 2, `Two more things for him in the same room: a lamp, a shelf, some hooks. ${b?.more ?? 0} so far.`],
           [(b?.his ?? 0) >= 2, `Make two of them his, in ${finnWords(s)}. ${b?.his ?? 0} so far.`],
           [way.done, way.hint ?? 'Leave Oda a way through.'],
@@ -199,11 +200,11 @@ quests.add({
       marker: () => ({ house: HOUSE }),
     },
     {
-      id: 'lights', phase: 1, task: 'Put a light on Oda’s deck, and one on yours for Finn', talk: { with: 'finn', start: 'again' },
+      id: 'lights', phase: 1, task: 'Put a lamp on Oda’s deck and one on yours', talk: { with: 'finn', start: 'again' },
       tool: (s) => (lampAt(s, odas(s), 'hers') ? { mode: 'decorate' } : { mode: 'decorate', args: { house: HOUSE } }),
       goal: (game) => {
         const s = game.store.state;
-        return checklist([[!!lampAt(s, odas(s), 'hers'), 'Stand a lamp out on Oda’s deck.'], [!!lampAt(s, homeOf(s), 'had'), 'Now one on your own deck. Finn can reach it from the boat, and Oda can see it from her window.']]);
+        return checklist([[!!lampAt(s, odas(s), 'hers'), 'Stand a lamp out on Oda’s deck.'], [!!lampAt(s, homeOf(s), 'had'), 'Now one on your own deck, where Oda can see it from her window.']]);
       },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, a = colourWord(lampAt(s, odas(s), 'hers')?.look.c[0] ?? 'cream'), b = colourWord(lampAt(s, homeOf(s), 'had')?.look.c[0] ?? 'cream'); setVars(g, TWO, { hers: a, his: b, same: a === b }); } }, { do: 'step', step: 'end' }],
     },
@@ -303,7 +304,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Oda about the list', talk: { with: 'oda', start: 'hello' }, marker: () => ({ resident: 'oda' }) },
     {
-      id: 'match', phase: 1, task: 'Dress Finn and Oda for a wedding, to match somehow', talk: { with: 'oda', start: 'again' }, tool: (s) => ({ mode: 'dress', args: { resident: inBest(s, 'finn') && !inBest(s, 'oda') ? 'oda' : 'finn' } }),
+      id: 'match', phase: 1, task: 'Dress Finn and Oda to match', talk: { with: 'oda', start: 'again' }, tool: (s) => ({ mode: 'dress', args: { resident: inBest(s, 'finn') && !inBest(s, 'oda') ? 'oda' : 'finn' } }),
       goal: (game) => {
         const s = game.store.state, t = together(s);
         return checklist([
@@ -314,10 +315,10 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const t = together(g.store.state); setVars(g, THREE, { colour: colourWord(t.colour ?? 'white'), print: !!t.print }); } }, ...wed],
     },
     {
-      id: 'deck', phase: 1, task: 'Get your deck ready for everyone who won’t fit', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'deck', phase: 1, task: 'Put seats for five and decorations on deck', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, n = seatCount(inPlace(homeOf(s), 'deck')), f = festive(s).length;
-        return checklist([[n >= 5, `Seats for five, out on the deck. ${n} so far. A bench takes two.`], [f >= 2, `Two things to make it a wedding: lights, flowers, a rug. New ones, or your own repainted. ${f} so far.`]]);
+        return checklist([[n >= 5, `Seats for five, out on the deck. ${n} so far. A bench takes two.`], [f >= 2, `Two decorations: lights, plants or a rug, new or repainted. ${f} so far.`]]);
       },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, n = seatCount(inPlace(homeOf(s), 'deck')); setVars(g, THREE, { seats: COUNT[n] ?? 'dozens', lit: festive(s).some((i) => isA(i, 'lights')) }); } }, ...wed],
     },
@@ -462,7 +463,7 @@ scenes.add({
 const is = (key: string, value?: string) => (s: Readonly<GameState>) => (value ? s.facts[key] === value : typeof s.facts[key] === 'string'), wedded = is('finnoda.wed');
 smallTalk(
   { id: 'boat-two-bowls', who: 'finn', lines: ['I’ve two bowls now.', 'When did you buy another?', 'I didn’t. It arrived.'], when: (s) => is('finnoda.soup')(s) && !wedded(s), mood: 'happy' },
-  { id: 'boat-finn-hook', who: 'finn', lines: ['I’ve a hook at Oda’s.', 'Only the one?', 'It was only the one bowl, to begin with.'], when: is('finnoda.live', 'together'), mood: 'happy' },
+  { id: 'boat-finn-hook', who: 'finn', lines: ['I’ve a hook at Oda’s.', 'Only the one?', 'It was only the one bowl, to begin with.'], when: (s) => is('finnoda.live', 'together')(s) && !wedded(s), mood: 'happy' },
   { id: 'boat-odas-light', who: 'finn', lines: ['Oda’s light’s on.', 'Are you going over?', 'No. I just like it on.'], when: is('finnoda.doors', 'lights'), mood: 'happy' },
   { id: 'boat-thursday', who: 'oda', lines: ['It’s Thursday tomorrow.', 'What happens on Thursday?', 'I win. Don’t tell Finn, he’s been practising.'], when: (s) => s.facts['finnoda.doors'] === 'argue' && s.clock.day % 7 === 2 },
   { id: 'boat-moved-bowl', who: 'finn', lines: ['Oda’s moved my bowl.', 'Where to?', 'Next to hers.'], when: wedded, mood: 'happy' },

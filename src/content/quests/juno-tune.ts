@@ -3,6 +3,7 @@ import type { GameState, Room } from '@/core/types';
 import { quests, type Effect } from '@/quests/contracts';
 import { answerOf, changedClothes, checklist, colourWord, freshItems, hasTag, homeOf, inPlace, isA, isDone, isLoud, livesHere, noteClothes, noteItems, openTool, outfitOf, setFacts, setVars, shares, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore } from '@/sim/street';
 
 const ID = 'juno-tune', END = `${ID}.end`;
 const isCurtain = (i: { def: string }) => i.def.startsWith('curtain');
@@ -16,7 +17,7 @@ const muffler = (s: Readonly<GameState>) => outfitOf(s, 'juno').scarf;
 const ends = (how: string): Effect[] => [{ do: 'set', key: 'how', value: how }, { do: 'step', step: 'end' }];
 
 quests.add({
-  id: ID, title: 'A tune with no end', kind: 'favour', giver: 'juno', order: 25, visitors: ['juno', 'theo'],
+  id: ID, title: 'A tune with no end', kind: 'favour', giver: 'juno', order: 20, visitors: ['juno', 'theo'],
   summary: 'Juno is whistling, and your foot is tapping',
   when: (s) => s.facts['oda.home'] === true && isDone(s, 'lost-luggage'),
   answers: [
@@ -92,7 +93,7 @@ quests.add({
 
 smallTalk(
   { id: `${ID}.chorus`, who: 'juno', lines: ['Mind if I use your soft room?', 'Is it urgent?', 'It’s the chorus.'], when: (s, _a, b) => s.facts[END] === 'room' && b.home === s.player.house },
-  { id: `${ID}.quiet`, lines: ['Is Juno whistling?', 'I can’t hear anything.', 'Then yes.'], when: (s, a, b) => s.facts[END] === 'scarf' && a.id !== 'juno' && b.id !== 'juno' },
+  { id: `${ID}.quiet`, lines: ['Is Juno whistling?', 'I can’t hear anything.', 'Then yes.'], when: (s, a, b) => s.facts[END] === 'scarf' && a.id !== 'juno' && b.id !== 'juno' && junoAshore(s) },
   { id: `${ID}.verse`, who: 'juno', lines: ['It’s finished, you know. The tune.', 'So what do you whistle now?', 'The second verse. It hasn’t got a middle.'], when: (s) => s.facts[END] === 'ending' },
 );
-habits({ id: `${ID}.chorus`, who: ['juno'], act: 'tea', from: 1040, to: 1120, house: (s) => s.player.house, when: (s) => s.facts[END] === 'room' && !livesHere(s, 'juno'), minutes: 45, days: (d) => d % 4 === 2 });
+habits({ id: `${ID}.chorus`, who: ['juno'], act: 'tea', from: 1040, to: 1120, house: (s) => s.player.house, when: (s) => s.facts[END] === 'room' && !livesHere(s, 'juno') && junoAshore(s), minutes: 45, days: (d) => d % 4 === 2 });

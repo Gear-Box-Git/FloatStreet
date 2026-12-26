@@ -3,6 +3,7 @@ import type { GameState, PlacedItem } from '@/core/types';
 import { quests } from '@/quests/contracts';
 import { answerOf, apart, checklist, colourWord, freshItems, homeOf, isA, isDone, isLoud, livesHere, lookSign, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore } from '@/sim/street';
 
 const ID = 'fog-lamp', END = `${ID}.end`, MANY = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const lamps = (s: Readonly<GameState>): PlacedItem[] => freshItems(s, ID, homeOf(s)).filter((i) => placeOf(i) === 'deck' && isA(i, 'lights'));
@@ -22,7 +23,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Juno where the ferry is', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
-      id: 'lights', phase: 1, task: 'Light up the deck, so the ferry can find it', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'lights', phase: 1, task: 'Put three lamps out along your deck', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const s = game.store.state, n = lamps(s).length; return checklist([[n >= 3, `Three lamps or more, new or moved, out on the deck. ${n} so far.`], [spread(s) >= 3, 'Spread them out, so it doesn’t look like one big lamp.']]); },
       then: [{ do: 'run', fn: (g) => { const l = lamps(g.store.state), c = colourWord(l[0]?.look.c[0] ?? 'cream'); setVars(g, ID, { count: MANY[l.length] ?? 'Dozens of', colour: c, alike: l.every((i) => colourWord(i.look.c[0]) === c) }); } }, { do: 'step', step: 'end' }],
     },
@@ -66,7 +67,7 @@ quests.add({
       { who: 'player', text: 'The ferry’s lost in the fog. We need you to bang a pot.' },
       { who: 'oda', text: 'Which pot?' },
       { who: 'player', text: 'The loudest.' },
-      { who: 'oda', text: 'That’s the jam pan. It was my mother’s. She could call my father in from Norway with it.' },
+      { who: 'oda', text: 'That’s the jam pan. It was my mother’s. She could call my father in from Iceland with it.' },
       { who: 'oda', text: 'Stand back. No, dear. Outside.', mood: 'happy' },
     ] },
     { id: 'end', lines: [], go: (s) => { const v = varsOf(s, ID), a = answerOf(s, ID) ?? 'pots'; return a === 'lights' ? (v.alike ? 'lights-alike' : 'lights-mixed') : a === 'front' ? (v.print ? 'front-print' : 'front-plain') : 'end-pots'; } },
@@ -89,4 +90,4 @@ smallTalk(
   { id: `${ID}.loud`, who: 'juno', lines: ['They’ve put your house on the chart.', 'What does it say?', '“Loud.” With a little anchor.'], when: (s, _a, b) => s.facts[END] === 'front' && b.home === s.player.house },
   { id: `${ID}.pan`, who: 'oda', lines: ['I’ve polished the jam pan.', 'Is there fog coming?', 'There’s always fog coming, dear. Somewhere.'], when: (s) => s.facts[END] === 'pots' },
 );
-habits({ id: `${ID}.call`, who: ['juno'], act: 'tea', from: 980, to: 1060, house: (s) => s.player.house, when: (s) => typeof s.facts[END] === 'string' && !livesHere(s, 'juno'), minutes: 45, days: (d) => d % 4 === 0 });
+habits({ id: `${ID}.call`, who: ['juno'], act: 'tea', from: 980, to: 1060, house: (s) => s.player.house, when: (s) => typeof s.facts[END] === 'string' && !livesHere(s, 'juno') && junoAshore(s), minutes: 45, days: (d) => d % 4 === 0 });

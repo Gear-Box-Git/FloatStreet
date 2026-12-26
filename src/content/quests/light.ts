@@ -4,6 +4,7 @@ import { rooms } from '@/data/defs';
 import { look } from '@/data/palette';
 import { quests, sites, type Effect } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
+import { junoAshore, noorAbout } from '@/sim/street';
 import { cutTo, derelict, siteOf, toSite } from '@/quests/sites';
 import { answerOf, canSit, changedOutside, checklist, colourWord, freshItems, isA, isGrownBed, lookSign, noteItems, noteOutside, openTool, placeOf, remember, rested, setFacts, setVars, tally, thank, varsOf, windowsOf, worn } from '@/quests/goals';
 
@@ -147,7 +148,7 @@ quests.add({
       then: [{ do: 'step', step: 'lamps' }],
     },
     {
-      id: 'own', phase: 1, task: 'Paint the light a colour no other house is', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('juno'),
+      id: 'own', phase: 1, task: 'Paint it a colour no other house has', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('juno'),
       goal: (g) => {
         const s = g.store.state, gone = taken(s), w = wallWord(s);
         return checklist([[changedOutside(s, TWO, site(s), 'siding'), `Paint the outside walls. Already taken: ${gone.join(', ')}.`], [!gone.includes(w), `Somebody’s house is ${w} already. Try another.`], [!['grey', 'black', 'dark'].includes(w), 'Brighter than that. Fog is grey, and night’s the other one.']]);
@@ -204,7 +205,7 @@ quests.add({
     { id: 'end-proper', go: (s) => (varsOf(s, TWO).many ? 'lamps-many' : 'lamps-few'), lines: [{ who: 'finn', text: 'A ship came round at six. She slowed right down, and didn’t pop in. I’ve waited years to not be visited like that.', mood: 'happy' }] },
     { id: 'end-own', go: (s) => (varsOf(s, TWO).many ? 'lamps-many' : 'lamps-few'), lines: [{ who: 'juno', text: 'I told the captain, steer for the {colour} one. He said, the what? Then we came round the point and he said, oh.', mood: 'happy' }] },
     { id: 'lamps-many', to: 'bye', lines: [{ who: 'oda', text: 'And {lamps} lamps. I can read in bed by it, through the curtains, with my eyes shut.' }] },
-    { id: 'lamps-few', to: 'bye', lines: [{ who: 'oda', text: 'It’s a kind sort of {glow}. I’ve had the bed moved six inches, so that it lands on the owls.' }] },
+    { id: 'lamps-few', to: 'bye', lines: [{ who: 'oda', text: 'It’s a kind sort of {glow}. I’ve had the bed moved six inches, so that it lands on the small owl.' }] },
     { id: 'end-vote', to: 'bye', lines: [{ who: 'juno', text: 'White, with the ferry’s spare lamp on. It looks as if somebody’s left a fridge open. You really can’t miss it.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, TWO, { 'light.look': answerOf(g.store.state, TWO) ?? 'vote', 'light.colour': wallWord(g.store.state) }) }, thank(TWO, 'juno', 8), thank(TWO, 'finn', 6), thank(TWO, 'wren', 4), thank(TWO, 'oda', 4)], lines: [
       { who: 'juno', text: 'The ferry line says thanks for not being Norway. They’ve sent raft. Enough for eight rooms. It’s off a bigger ferry.' },
@@ -247,7 +248,7 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Ask Juno what she’s only just been told', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
       id: 'room', phase: 1, task: 'Fit out a room for the keeper', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: SITE } }), marker: at('juno'),
-      goal: (g) => { const q = quarters(g.store.state); return checklist([[!!q.bed, 'A bed that a grown-up fits in.'], [q.seat, 'A chair in the same room, for the hours they’re awake.'], [q.view, 'And something to look at that isn’t the dark: a picture, a plant, a telly, a book on a table.']]); },
+      goal: (g) => { const q = quarters(g.store.state); return checklist([[!!q.bed, 'A bed that a grown-up fits in.'], [q.seat, 'A chair in the same room, for the hours they’re awake.'], [q.view, 'And something to look at: a picture, a plant, a telly or a book.']]); },
       then: [{ do: 'run', fn: (g) => setVars(g, THREE, { colour: colourWord(quarters(g.store.state).bed!.look.c[0]) }) }, { do: 'step', step: 'end' }, cutTo(SITE, CREW3)],
     },
     {
@@ -318,6 +319,7 @@ smallTalk(
 );
 habits(
   { id: 'light-keeper', who: ['finn'], act: 'tea', from: 1100, to: 1180, house: there, when: (s) => s.facts['light.keeper'] === 'finn' || s.facts['light.keeper'] === 'rota', minutes: 90, days: (d) => d % 2 === 0 },
-  { id: 'light-turns', who: ['juno', 'noor'], act: 'tea', from: 1080, to: 1170, house: there, when: is('light.keeper', 'room'), minutes: 90, days: (d) => d % 3 === 0 },
-  { id: 'light-look', who: ['noor'], act: 'stroll', from: 900, to: 1000, house: there, when: is('light.room', 'up'), minutes: 0, days: (d) => d % 4 === 1 },
+  { id: 'light-turns', who: ['noor'], act: 'tea', from: 1080, to: 1170, house: there, when: (s) => is('light.keeper', 'room')(s) && noorAbout(s, true), minutes: 90, days: (d) => d % 3 === 0 },
+  { id: 'light-juno', who: ['juno'], act: 'tea', from: 1080, to: 1170, house: there, when: (s) => is('light.keeper', 'room')(s) && junoAshore(s), minutes: 90, days: (d) => d % 3 === 0 },
+  { id: 'light-look', who: ['noor'], act: 'stroll', from: 900, to: 1000, house: there, when: (s) => is('light.room', 'up')(s) && noorAbout(s), minutes: 0, days: (d) => d % 4 === 1 },
 );

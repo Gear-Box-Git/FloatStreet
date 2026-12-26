@@ -1,7 +1,7 @@
 import type { Game } from '@/core/game';
 import type { GameState, House, PlacedItem } from '@/core/types';
 import { quests } from '@/quests/contracts';
-import { answerOf, changedClothes, checklist, colourWord, freshItems, freshRooms, hasTag, homeOf, inPlace, isA, isBed, lookSign, near, noteClothes, noteItems, noteRooms, onTopOf, openTool, outfitOf, canSit, placeOf, placeWord, remember, rested, setFacts, setVars, shares, tally, thank, varsOf } from '@/quests/goals';
+import { answerOf, changedClothes, checklist, colourWord, freshItems, freshRooms, hasTag, homeOf, inPlace, isA, isDone, isBed, lookSign, near, noteClothes, noteItems, noteRooms, onTopOf, openTool, outfitOf, canSit, placeOf, placeWord, remember, rested, setFacts, setVars, shares, tally, thank, varsOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 import { shortName } from '@/sim/words';
 
@@ -25,7 +25,7 @@ const displays = (s: Readonly<GameState>) => {
 quests.add({
   id: ONE, title: 'A crate from Dad', kind: 'story', giver: 'mara', order: 51, series: { ...SERIES, part: 1 },
   summary: 'Mara is sitting on a crate and not opening it',
-  when: (s) => s.facts['oda.home'] === true && tally(s) >= 9,
+  when: (s) => s.facts['oda.home'] === true && isDone(s, 'mara-bench') && tally(s) >= 9,
   answers: [
     { id: 'bench', label: 'Make room for his bench', designed: true, legacy: 'There is a bench with a good light.' },
     { id: 'hang', label: 'Hang his things on show', designed: true, legacy: 'Mara says good morning to a chisel.' },
@@ -40,7 +40,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, b = benches(s)[0]; if (b) setVars(g, ONE, { room: placeWord(homeOf(s), placeOf(b.b)) }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'hang', phase: 1, task: 'Hang his things on a wall that sets them off', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'hang', phase: 1, task: 'Hang his things up, and paint the wall', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const d = displays(game.store.state)[0]; return checklist([[(d?.n ?? 0) >= 2, `Hang two new things in one room: hooks, shelves, a picture. ${d?.n ?? 0} so far.`], [!!d?.painted, 'Now paint the wall behind them, so they show up.']]); },
       then: [{ do: 'run', fn: (g) => { const d = displays(g.store.state)[0]; if (d) setVars(g, ONE, { colour: colourWord(d.r.wall.c[0]), many: d.n > 2 }); } }, { do: 'step', step: 'end' }],
     },
@@ -107,8 +107,8 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Mara about the boat', talk: { with: 'mara', start: 'hello' }, marker: () => ({ resident: 'mara' }) },
     {
-      id: 'hull', phase: 1, task: 'Paint your hull the colour the little boat should be', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
-      goal: (game) => { const r = repainted(game.store.state); return checklist([[r.includes('hullLook'), 'Paint the hull. It’s under Deck, in the building tray.'], [r.length >= 2, 'No boat is all one colour. Repaint one more thing outside: rail, roof, flag or walls.']]); },
+      id: 'hull', phase: 1, task: 'Paint your hull the little boat’s colour', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
+      goal: (game) => { const r = repainted(game.store.state); return checklist([[r.includes('hullLook'), 'Paint the hull. It’s under Deck, in the building tray.'], [r.length >= 2, 'Repaint one more thing outside: rail, roof, flag or walls.']]); },
       then: [{ do: 'run', fn: (g) => { const w = colourWord(homeOf(g.store.state).exterior.hullLook.c[0]); setVars(g, TWO, { colour: w }); setFacts(g, TWO, { 'unfinished.colour': w }); } }, { do: 'step', step: 'end' }],
     },
     {
@@ -195,11 +195,11 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Rescue the window from Mara', talk: { with: 'mara', start: 'hello' }, marker: () => ({ resident: 'mara' }) },
     {
       id: 'room', phase: 1, task: 'Make a room that’s his when he visits', talk: { with: 'mara', start: 'again' }, tool: (s) => ({ mode: homeOf(s).raft.maxRooms > Object.keys(homeOf(s).rooms).length ? 'build' : 'decorate' }),
-      goal: (game) => { const r = his(game.store.state)[0]; return checklist([[!!r?.bed, 'A bed for him, or a sofa long enough: new, moved or done up. A new room or an old one.'], [!!r?.painted, 'Paint that room’s walls or floor, so it’s his and not just spare.'], [!!r?.job, 'He can’t sit still. Put a workbench, a desk, an easel or a game in there.']]); },
+      goal: (game) => { const r = his(game.store.state)[0]; return checklist([[!!r?.bed, 'A bed for him, or a long sofa. New, moved or done up. Any room.'], [!!r?.painted, 'Paint that room’s walls or floor, so it’s his and not just spare.'], [!!r?.job, 'He can’t sit still. Put a workbench, a desk, an easel or a game in there.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, r = his(s)[0]; if (r?.job) setVars(g, THREE, { colour: colourWord((r.r.wall.c)[0]), thing: shortName(r.job.def), bench: hasTag(r.job, 'workshop') }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'shelf', phase: 1, task: 'Give half a boat a shelf, a light and somebody to look at it', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'shelf', phase: 1, task: 'Give half a boat a shelf, a lamp and a seat', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const t = stands(game.store.state)[0]; return checklist([[!!t, 'A new shelf, or an empty table, for the boat to stand on.'], [!!t?.lit, 'Light it. A lamp close by.'], [!!t?.seat, 'And a seat in front. He’ll want to look at it for some time.']]); },
       then: [{ do: 'run', fn: (g) => { const t = stands(g.store.state)[0], c = g.store.state.facts['unfinished.colour']; if (t?.seat) setVars(g, THREE, { colour: colourWord(t.i.look.c[0]), seat: shortName(t.seat.def), stand: shortName(t.i.def), same: colourWord(t.i.look.c[0]) === c }); } }, { do: 'step', step: 'end' }],
     },
@@ -266,7 +266,7 @@ quests.add({
   ],
   rewards: [{ do: 'shells', amount: 240 }, { do: 'unlock', key: 'wallStyle:board' }],
   rewardText: 'Boarded walls, measured twice by Mara’s dad. 240 shells.',
-  after: { title: 'Half a boat, all told', task: 'Try the boarded walls. He left the offcuts, and a diagram' },
+  after: { title: 'Half a boat, all told', task: 'Try the boarded walls. He left the offcuts, and a diagram.' },
 });
 
 const ended = (s: Readonly<GameState>, ...how: string[]) => how.includes(String(s.facts['unfinished.end']));

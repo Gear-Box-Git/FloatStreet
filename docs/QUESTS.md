@@ -47,33 +47,46 @@ Mechanics the tests check: a line is 135 letters or fewer and a choice 42; summa
 Each content file has `tests/quests/<same name>.test.ts`, which calls `playQuest(id, ways, before?)`. A way lists what to `say`, what to `make`, and words that must `also` be heard. The harness plays it in the real game, closes and reopens the game half way, leaves the tool and comes back, and fails if any line can never be heard. Make things through real commands (`p.game.store.dispatch('room.add', …)`, `item.add`, `room.style`, `exterior.set`, `resident.wear`) so the test also proves the rules allow it. Use `p.put` only where the exact spot does not matter.
 
 ## The favours
-Order 1 to 6 are the scarf, page nine, the crumbs, the party, the lemon and the museum. All need `oda.home`. Three minutes each.
+Order 1 to 6 are the scarf, page nine, the crumbs, the party, the lemon and the museum. All need `oda.home`. `juno-bunk`, `noor-dawn`, `fog-lamp` and `juno-tune` need `lost-luggage`. Three minutes each.
 
 | # | Id | Who | The problem | Answers (last one is said, not made) | Present |
 |---|---|---|---|---|---|
-| 7 | `lost-luggage` | Juno | New on the ferry. Her case went over the side and is now, she says, travelling without her. One set of clothes, wet. | Kit her out for the ropes: warm, and visible from a wheelhouse · Dress her to match somebody at home, so she looks as if she's from here · Tea while it dries | `railing:rail-rope` |
-| 8 | `finn-drip` | Finn | A drip over his bunk. It has a rhythm. He has started to anticipate it. | A dry bed for the night at yours, near nothing that drips · Dress him to sleep under it: a sleep outfit with a hat · Sit up and swap fish stories | `print:anchors` |
+| 7 | `finn-drip` | Finn | A drip over his bunk. It has a rhythm. He has started to anticipate it. | A dry bed for the night at yours, near nothing that drips · Dress him to sleep under it: a sleep outfit with a hat · Sit up and swap fish stories | `print:anchors` |
+| 8 | `lost-luggage` | Juno | New on the ferry. Her case went over the side and is now, she says, travelling without her. One set of clothes, wet. | Kit her out for the ropes: warm, and visible from a wheelhouse · Dress her to match somebody at home, so she looks as if she's from here · Tea while it dries | `railing:rail-rope` |
 | 9 | `oda-owls` | Oda | Eleven china owls have faced a wall since the house was raised. She feels judged. | At Oda's: a shelf by a window, so they can look out · At Oda's: a room painted for owls, dark and wise · Give one to each neighbour | `opening:win-lattice` |
-| 10 | `ferry-postcard` | Wren | The ferry wants a postcard of the prettiest raft. Wren has told them it is yours. The boat passes tomorrow. | Repaint the outside: walls and one more thing · A deck so full of green it needs no caption · Everyone stand in a row and look windswept | `print:boats` |
-| 11 | `pip-den` | Pip | Needs headquarters. The last one was under Theo's bed, and has been hoovered. | An indoor den: rug, light, two low seats, close together · A lookout on deck with a view of the ferry · Under the table, with the rules read aloud | `item` gift, a recipe |
+| 10 | `noor-dawn` | Noor | Starts at three in the morning and keeps walking off the end of the jetty in the dark. Twice is a habit. | Work clothes that can be seen in the dark · Lights along your deck, for her to steer by · Ask the ferry to want its buns at six | `print:leaves` |
+| 11 | `mara-bench` | Mara | Has lost the tape measure. Is measuring things in forearms. The shelf is one forearm out. | A proper bench with a light over it · A whole workshop, or a corner of one, in her colours · Admit it is behind her ear | `siding:siding-batten` |
 | 12 | `theo-heron` | Theo | A heron is eating his seedlings, slowly, with eye contact. | Something it won't walk past: flag, hull or rail in a colour that shouts · Dress Theo so loudly that it thinks again · Ask Oda, who knows the heron | `print:ferns` |
-| 13 | `mara-bench` | Mara | Has lost the tape measure. Is measuring things in forearms. The shelf is one forearm out. | A proper bench with a light over it · A whole workshop, or a corner of one, in her colours · Admit it is behind her ear | `siding:siding-batten` |
+| 13 | `pip-den` | Pip | Needs headquarters. The last one was under Theo's bed, and has been hoovered. | An indoor den: rug, light, two low seats, close together · A lookout on deck with a view of the ferry · Under the table, with the rules read aloud | `item` gift, a recipe |
 | 14 | `juno-bunk` | Juno | Lodges over a shop with two parrots who only know the shipping forecast. | A bed at yours, and something in her colour: she **moves in** · A bed at Oda's: she lodges there · A hammock on the ferry | `opening:door-half` |
-| 15 | `noor-dawn` | Noor | Starts at three in the morning and keeps walking off the end of the jetty in the dark. Twice is a habit. | Work clothes that can be seen in the dark · Lights along your deck, for her to steer by · Ask the ferry to want its buns at six | `print:leaves` |
+| 15 | `ferry-postcard` | Wren | The ferry wants a postcard of the prettiest raft. Wren has told them it is yours. The boat passes tomorrow. | Repaint the outside: walls and one more thing · A deck so full of green it needs no caption · Everyone stand in a row and look windswept | `print:boats` |
 | 16 | `wren-sorry` | Wren | Sat on Finn's barometer. Has been telling him the weather by hand ever since. | Two seats that face each other, and something on a table between them · Dress for an apology: nothing louder than the word sorry · Just say it, now, out loud | `porch:porch-gable` |
 | 17 | `ellis-letter` | Ellis | Has owed his sister a letter for six years. It has to be a good one by now. | A desk at a window, with a light · Dress like somebody who writes back · A postcard that says sorry, hello, love | `opening:win-tall` |
 | 18 | `fog-lamp` | Juno | Fog. The ferry has been asking the same buoy for directions. | Three lights or more on your deck · Paint the front so it can be seen through soup · Everybody bang a pot | `opening:win-round` |
 | 19 | `oda-nine` | Oda | Has invited nine to tea. Owns two chairs, one of which she brought with her. | At Oda's: seats enough, round something · At Oda's: a deck picnic, rugs and low things and shade · Two sittings, like a railway | `wallStyle:scallop` |
-| 20 | `pip-portrait` | Pip | Picture day. Last year's was mostly elbow. | Dress her as what she wants to be · Paint a wall worth standing in front of · Elbow again, on purpose | `print:daisy` |
+| 20 | `juno-tune` | Juno | Whistles one tune. It has no end. The street has begun to walk in time. | A soft room to whistle in: rug, curtains, cushions · Something round her neck to whistle into · Write it an ending | `print:zigzag` |
 | 21 | `finn-chart` | Finn | Has drawn a chart of an island he saw once in 1969. Everybody is being kind about it. | A wall the colour of that sea, with something hung on it · A table and lamp, to work out where it was · Believe him | `floorStyle:parquet` |
 | 22 | `theo-seeds` | Theo | Planted one packet. It said forty. It meant forty. | Give six of them a home indoors · A deck nursery, in rows, with somewhere to sit and worry · One each, to everyone | `porch:porch-pergola` |
 | 23 | `noor-cake` | Noor | The ferry captain is sixty. The cake must be a surprise, and is already the size of the captain. | A table where everything on it shares a colour · Dress the cake's escort: Noor, in her party best · A very small cake, very good | `floorStyle:check` |
 | 24 | `mara-stairs` | Mara | Has never seen over the boathouse. It is starting to feel personal. Needs a raft for six. | Build upstairs: any room on the first floor · A new roof, so the house stands taller · Stand on Ellis | `roof:roof-terrace` |
-| 25 | `juno-tune` | Juno | Whistles one tune. It has no end. The street has begun to walk in time. | A soft room to whistle in: rug, curtains, cushions · Something round her neck to whistle into · Write it an ending | `print:zigzag` |
+| 25 | `pip-portrait` | Pip | Picture day. Last year's was mostly elbow. | Dress her as what she wants to be · Paint a wall worth standing in front of · Elbow again, on purpose | `print:daisy` |
 | 26 | `gull-lodger` | Ellis | The gull with the look has moved on to the roof. It has brought things. | Make the roof somewhere a gull would not be seen dead: new colours, bold · Give it a better address on the deck · Agree terms | `print:gulls` |
 
 ## The life stories
 Three parts each, two days or more between parts. Later parts remember earlier ones, and how it ends depends on what the player chose. Five minutes a part. `when` for part one: `tally(s) >= n`.
+
+People move, marry and change jobs in these, so a story also waits for the favours it would make untrue. If you write a favour that needs somebody where they started, add it to the list here and to `when`.
+
+| Story | Waits for | Because |
+|---|---|---|
+| `small-boat-2` | `finn-drip` | He leaves the bunk with the drip |
+| `other-oven-1` | `noor-crumbs`, `noor-dawn` | She stops baking for the ferry |
+| `two-parties-1` | `lost-luggage`, `wren-party` | Fridays have to be Wren’s first |
+| `unfinished-1` | `mara-bench` | Dad sends her a bench |
+| `bottle-1` | `pip-museum` | The letters ask after the collection |
+| `tie-up-1` | `juno-bunk`, `noor-dawn`, `fog-lamp`, `juno-tune`, `two-parties-3`, `light-3` | She may be at sea by the end |
+
+Habits for Noor and Juno ask `noorAbout(s)` and `junoAshore(s)`, in `street.ts`.
 
 **1. A very small boat** (`small-boat-1..3`, Finn and Oda, n = 4). Finn misses his lodger and will not say so; he says he misses the soup.
 1. *Soup for two.* He has asked Oda to supper and has one bowl. A table for two on your deck · Dress him for it, party best · Tell her he counts the spoons. Bond and a little love. Present `wallStyle:sprig`.

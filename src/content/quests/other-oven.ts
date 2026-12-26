@@ -4,7 +4,7 @@ import { clothing, items, prints } from '@/data/defs';
 import { quests } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
 import {
-  all, answerOf, canSit, checklist, colourWord, dressFor, family, freshItems, freshPieces, freshRooms, homeOf, instead, isA, isBright, near, noteItems, noteOutfit, noteRooms, onTopOf,
+  all, answerOf, canSit, checklist, colourWord, dressFor, family, freshItems, freshPieces, freshRooms, homeOf, instead, isA, isDone, isBright, near, noteItems, noteOutfit, noteRooms, onTopOf,
   openTool, outfitOf, placeOf, rested, setFacts, setVars, tally, thank, varsOf,
 } from '@/quests/goals';
 
@@ -33,7 +33,7 @@ function pair(list: ReturnType<typeof freshPieces>) {
 quests.add({
   id: ONE, title: 'Head of Buns', kind: 'story', giver: 'noor', order: 21, series: series(1), visitors: ['noor'],
   summary: 'Noor is on your deck, reading a letter at arm’s length',
-  when: (s) => s.facts['oda.home'] === true && tally(s) >= 7 && cookers(homeOf(s)).length > 0,
+  when: (s) => s.facts['oda.home'] === true && tally(s) >= 7 && isDone(s, 'noor-crumbs', 'noor-dawn') && cookers(homeOf(s)).length > 0,
   answers: [
     { id: 'dress', label: 'Dress her for the interview', designed: true, legacy: 'Noor has something to wear to things.' },
     { id: 'kitchen', label: 'Practise in a grander kitchen', designed: true, legacy: 'Noor tells people about your kitchen.' },
@@ -46,16 +46,16 @@ quests.add({
       id: 'dress', phase: 1, task: 'Dress Noor for an interview', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'noor' } }),
       goal: (game) => {
         const s = game.store.state, n = freshPieces(s, ONE, 'noor', 'work');
-        return checklist([[s.residents.noor?.wearing === 'work', 'Choose Work at the top of her wardrobe.'], [n.length >= 2, `Two new things to wear, so she feels like somebody with an appointment. ${n.length} so far.`], [!!pair(n), 'Make two of the new things go together: the same colour, or the same print.']]);
+        return checklist([[s.residents.noor?.wearing === 'work', 'Choose Work at the top of her wardrobe.'], [n.length >= 2, `Two new things for her to wear. ${n.length} so far.`], [!!pair(n), 'Make two of the new things go together: the same colour, or the same print.']]);
       },
       then: [{ do: 'run', fn: (g) => { const p = pair(freshPieces(g.store.state, ONE, 'noor', 'work')), c = p?.look.c[0] ?? 'navy'; setVars(g, ONE, { colour: colourWord(c), bright: bright(c) }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'noor' }),
     },
     {
-      id: 'kitchen', phase: 1, task: 'Make your kitchen look like a much bigger one', talk: { with: 'noor', start: 'again' }, tool: (s) => ({ mode: 'decorate', args: { room: placeOf(cookers(homeOf(s))[0] ?? { at: { kind: 'deck' } } as PlacedItem) } }),
+      id: 'kitchen', phase: 1, task: 'Repaint your kitchen, and match three things', talk: { with: 'noor', start: 'again' }, tool: (s) => ({ mode: 'decorate', args: { room: placeOf(cookers(homeOf(s))[0] ?? { at: { kind: 'deck' } } as PlacedItem) } }),
       goal: (game) => {
         const k = kitchens(game.store.state)[0];
-        return checklist([[!!k, 'A kitchen needs a cooker in it.'], [!!k?.painted, 'Change the walls or the floor round the cooker.'], [(k?.count ?? 0) >= 3, `Three fittings in one colour, as if somebody had ordered them. ${k?.count ?? 0} so far.`]]);
+        return checklist([[!!k, 'A kitchen needs a cooker in it.'], [!!k?.painted, 'Change the walls or the floor round the cooker.'], [(k?.count ?? 0) >= 3, `Three kitchen fittings in one colour. ${k?.count ?? 0} so far.`]]);
       },
       then: [{ do: 'run', fn: (g) => { const k = kitchens(g.store.state)[0]; if (k) setVars(g, ONE, { colour: colourWord(k.colour) }); } }, { do: 'step', step: 'end' }],
     },
@@ -244,7 +244,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const t = stalls(g.store.state)[0]; if (t) setVars(g, THREE, { colour: colourWord(t.it.look.c[0]), lit: t.lit }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'city', phase: 1, task: 'Dress Noor for the early boat, and for the city', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'noor' } }),
+      id: 'city', phase: 1, task: 'Dress Noor warmly, for the early boat', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'noor' } }),
       goal: (game) => {
         const s = game.store.state, n = freshPieces(s, THREE, 'noor', 'cold');
         return checklist([[s.residents.noor?.wearing === 'cold', 'Choose Cold days at the top of her wardrobe.'], [n.some(warm), 'Something warm for five in the morning: a coat, a scarf, boots.'], [n.length >= 2, 'And one thing more, so the city can tell she came from somewhere.']]);
@@ -294,7 +294,7 @@ quests.add({
     { id: 'stall-lit', to: 'end-bakery', lines: [{ who: 'noor', text: 'I opened at six. It was pitch dark, and there was my light, and my {colour} counter, and a queue. In slippers.', mood: 'happy' }] },
     { id: 'stall-day', to: 'end-bakery', lines: [{ who: 'noor', text: 'You can see that {colour} from the second buoy. The ferry slowed down to read it, and there isn’t any writing on it.', mood: 'happy' }] },
     { id: 'end-bakery', to: 'first', lines: [
-      { who: 'noor', text: 'I made eleven buns and I sold eleven buns. It’s the best sum I’ve ever done.' },
+      { who: 'noor', text: 'I made twenty buns and I sold twenty buns. It’s the best sum I’ve ever done.' },
       { who: 'noor', text: 'So I filled in the box. Reasons: I can see all of it at once.' },
     ] },
     { id: 'city-print', to: 'end-city', lines: [{ who: 'noor', text: 'A man on the boat asked what the pattern was. I said, “{print}.” He asked if that was abroad. I said no, it’s from home.', mood: 'happy' }] },
@@ -326,7 +326,7 @@ const is = (key: string, value?: string) => (s: Readonly<GameState>) => (value ?
 smallTalk(
   { id: 'oven-eleven-ovens', who: 'noor', lines: ['They’ve got eleven ovens.', 'How many have you got?', 'One. It leans. We’re very close.'], when: (s) => is('oven.interview')(s) && !is('noor.job')(s) },
   { id: 'oven-a-middle', who: 'ellis', lines: ['I made a bun with a middle.', 'Can I see it?', 'I’m keeping it for best.'], when: is('oven.trial', 'kitchen'), mood: 'happy' },
-  { id: 'oven-hello-oven', who: 'noor', lines: ['I say hello to the ovens.', 'Do they answer?', 'Number four hums.'], when: is('oven.trial', 'colours'), mood: 'happy' },
+  { id: 'oven-hello-oven', who: 'noor', lines: ['I say hello to the ovens.', 'Do they answer?', 'Number four hums.'], when: (s) => is('oven.trial', 'colours')(s) && !is('noor.job', 'bakery')(s), mood: 'happy' },
   { id: 'oven-ballast', who: 'ellis', lines: ['They’ve varnished my buns.', 'Is that good?', 'They asked first. I was very moved.'], when: is('oven.trial', 'truth') },
   { id: 'oven-smallest', who: 'noor', lines: ['I’ve expanded.', 'The bakery?', 'I’ve got a second tray.'], when: is('noor.job', 'bakery'), mood: 'happy' },
   { id: 'oven-nora', who: 'noor', lines: ['I’m Head of Buns now.', 'What does the head do?', 'Worries. But in a hat.'], when: is('noor.job', 'city'), mood: 'happy' },
