@@ -3,7 +3,7 @@
  *   /lab.html?item=sofa-three            one piece
  *   /lab.html?items=sofa-three,armchair  a row
  *   /lab.html?item=sofa-three&c=coral,sun,bark&print=dots&s=width:1,back:0
- *   &yaw=30 &pitch=25 &zoom=1.2
+ *   &yaw=30 &pitch=25 &zoom=1.2, or &at=x,y,z &dist=metres for a close look
  * Other areas add their own views with `addLabView` from src/<area>/lab.ts.
  */
 import * as THREE from 'three';
@@ -42,7 +42,8 @@ const box = new THREE.Box3().setFromObject(subject), centre = box.getCenter(new 
 const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 300), yaw = num('yaw', 30) * Math.PI / 180, pitch = num('pitch', 28) * Math.PI / 180;
 const fit = r / Math.sin((14 * Math.PI) / 180) / Math.min(1, innerWidth / innerHeight) / num('zoom', 1.15);
 if (q.has('ty')) centre.y = num('ty', 0);
-cam.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(fit).add(centre); cam.lookAt(centre);
+if (q.has('at')) centre.fromArray(q.get('at')!.split(',').map(Number));
+cam.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(num('dist', fit)).add(centre); cam.lookAt(centre);
 Object.assign(sun.shadow.camera, { left: -r * 1.5, right: r * 1.5, top: r * 1.5, bottom: -r * 1.5, far: 60 + r * 4 }); sun.position.copy(centre).add(new THREE.Vector3(-3, 7, 5).normalize().multiplyScalar(20 + r)); sun.target.position.copy(centre);
 for (let t = 0; t < num('t', 0.5); t += 1 / 30) tick?.(1 / 30);
 renderer.render(scene, cam);
