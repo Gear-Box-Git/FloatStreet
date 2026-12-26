@@ -59,7 +59,7 @@ export function buildPerson(r: Resident): Built {
     s.v(p, c, bs.w[i]);
   });
   for (const q of bs.quads) if (!q.every((i) => hiddenV[i])) s.quad(q[0], q[1], q[2], q[3]);
-  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def), veil = hat === 'hide';
+  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def) && !hairStyles.get(r.hair.def).bare, veil = hat === 'hide';
   h0.p.forEach((p, i) => s.v(p, h0.c[i], h0.w[i]));
   h0.faces.forEach((f, i) => { if (full && h0.scalp[i]) return; if (veil && f.every((j) => (h0.p[j][2] - m.chin[2]) / head.scale < 2.2)) return; if (f.length === 3) s.tri(f[0] + n, f[1] + n, f[2] + n); else s.quad(f[0] + n, f[1] + n, f[2] + n, f[3] + n); });
   EXPRESSIONS.forEach((e, k) => heads[k + 1].p.forEach((p, i) => { const q = h0.p[i]; s.morph(e, i + n, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]); }));
@@ -67,17 +67,17 @@ export function buildPerson(r: Resident): Built {
   const eyes = new Buf(); buildEyes(eyes, r.body, m); parts.push({ key: 'people:eyes', geometry: eyes.geometry() });
 
   /* Hair */
-  const hair = new Buf(), curl = new Buf();
+  const hair = new Buf(), curl = new Buf(), plait = new Buf(), under = { p: bs.p, quads: bs.quads, pad: out.coat ? 2.2 : out.top || out.dress ? 0.9 : 0.2 };
   for (const [h, tag] of [[hat === 'hide' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
     if (!h || !hairStyles.has(h.def)) continue;
-    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
+    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null, under); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly); plait.append(b.plaited);
   }
-  if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() });
+  if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() }); if (plait.tris.length) parts.push({ key: 'people:plait', geometry: plait.geometry() });
   // Woven cloth is drawn for sofas; people wear a finer thread. Prints keep their true size.
   for (const [key, b] of t.bufs) if (key === 'fabric|') for (const v of b.verts) v.uv = [v.uv[0] * 2.6, v.uv[1] * 2.6];
   for (const [key, b] of t.bufs) if (b.tris.length) parts.push({ key: `art:${key}`, geometry: b.geometry() });
   // Busy outfits get thinned until they fit; the face, which people look at, keeps every point.
-  const count = (p: Part) => p.geometry.index!.count / 3, big = parts.filter((p) => count(p) > 900 && !/hair|curl|eyes/.test(p.key)), all = parts.reduce((n, p) => n + count(p), 0), room = LIMIT + (r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR : 0), over = all - room;
+  const count = (p: Part) => p.geometry.index!.count / 3, big = parts.filter((p) => count(p) > 900 && !/hair|curl|plait|eyes/.test(p.key)), all = parts.reduce((n, p) => n + count(p), 0), room = LIMIT + (r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR : 0), over = all - room;
   if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum)), p.key === 'people:skin' ? (y, z) => y > m.chin[1] - 0.01 && z > m.chin[2] : undefined); }
   return { parts, m, rig };
 }

@@ -1,11 +1,11 @@
-import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, Vector2, type Material } from 'three';
+import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2, type Material } from 'three';
 import { rng } from '@/core/util';
 
 /**
  * The surfaces only people have. Cloth comes from the art kit; skin, eyes and hair live here because
  * they need things furniture does not: light that glows through skin, calm eyes and strands.
  */
-export type PeopleSurface = 'skin' | 'eyes' | 'hair' | 'curl';
+export type PeopleSurface = 'skin' | 'eyes' | 'hair' | 'curl' | 'plait';
 const made = new Map<string, Material>();
 
 export function peopleMaterial(s: PeopleSurface): Material {
@@ -15,6 +15,7 @@ export function peopleMaterial(s: PeopleSurface): Material {
   if (s === 'eyes') { m.roughness = 0.22; m.envMapIntensity = 0.35; }
   if (s === 'hair') { m.roughness = 0.58; m.envMapIntensity = 0.4; m.normalMap = strands(); m.normalScale = new Vector2(0.55, 0.55); m.side = DoubleSide; glow(m, [0.15, 0.12, 0.1]); }
   if (s === 'curl') { m.roughness = 0.75; m.envMapIntensity = 0.45; m.normalMap = coils(); m.normalScale = new Vector2(1.1, 1.1); glow(m, [0.18, 0.14, 0.12]); }
+  if (s === 'plait') { const t = braiding(); m.roughness = 0.62; m.envMapIntensity = 0.4; m.normalMap = t.normal; m.map = t.shade; m.normalScale = new Vector2(1, 1); glow(m, [0.16, 0.13, 0.11]); }
   made.set(s, m);
   return m;
 }
@@ -60,4 +61,14 @@ function coils(): DataTexture {
     let h = 0; for (const c of rings) { const d = Math.hypot(wrap(u - c.x), wrap(v - c.y)), e = Math.abs(d - c.r) / 0.02; if (e < 1) h = Math.max(h, (1 - e * e) * (0.5 + 0.5 * c.k)); if (d < c.r * 0.5) h = Math.max(h, 0.12); } return h;
   });
   t.repeat.set(1 / 0.052, 1 / 0.052); return t;
+}
+/** A fine braid seen from outside: strands slope in to a middle seam, half a step apart. One repeat is one braid across and two strands along. */
+function braiding(): { normal: DataTexture; shade: DataTexture } {
+  const N = 64, h = (u: number, v: number) => {
+    const left = u < 0.5, x = left ? u * 2 : 2 - u * 2, k = (((v * 2 + (left ? 0 : 0.5) - x * 0.62) % 1) + 1) % 1, body = Math.sin(Math.PI * k) ** 0.6 * Math.sin(Math.PI * Math.min(1, 0.12 + x * 0.8)) ** 0.5; return body + 0.06 * Math.sin(k * 25);
+  };
+  const normal = bumps(N, 1.5, h), d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = 110 + 145 * Math.min(1, h((x + 0.5) / N, (y + 0.5) / N) * 1.15); d.set([s, s, s, 255], (y * N + x) * 4); }
+  const shade = new DataTexture(d, N, N, RGBAFormat); shade.wrapS = shade.wrapT = RepeatWrapping; shade.magFilter = LinearFilter; shade.minFilter = LinearMipmapLinearFilter; shade.generateMipmaps = true; shade.anisotropy = 4; shade.colorSpace = SRGBColorSpace; shade.needsUpdate = true;
+  return { normal, shade };
 }
