@@ -90,8 +90,9 @@ describe('save', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
     const table = newId('item'), cup = newId('item');
     ann.game.store.dispatch('item.add', { house: 'home', item: pot(table) }); await w.run(0.4);
-    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(cup, { on: table }) }); await w.run(0.5);
+    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(cup, { x: 11.9, z: 11.2 }) }); await w.run(0.5);
     expect(item(ann, cup)).toBeDefined();
+    write(ann, (s) => { s.houses.home.items[cup].on = table; }); await w.run(0.3);
     ann.game.store.undo(); await w.run(3);
     expect(check.house({ ...ann.s.houses.home, owner: 'guest' })).toBe(true);
     expect(bo.s.houses[ann.full('home')].items).toEqual(ann.s.houses.home.items);
@@ -100,7 +101,7 @@ describe('save', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
     const start = ann.s.shells, a = newId('item'), b = newId('item');
     ann.game.store.dispatch('item.add', { house: 'home', item: pot(a) }); const price = start - ann.s.shells; await w.run(0.3);
-    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b) }); await w.run(0.5);
+    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b, { x: 11.9, z: 11.2 }) }); await w.run(0.5);
     ann.game.store.undo();
     expect(item(ann, b)).toBeDefined(); expect(item(ann, a)).toBeUndefined();
     expect(ann.s.shells).toBe(start - price);
