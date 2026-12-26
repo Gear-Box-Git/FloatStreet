@@ -78,6 +78,15 @@ export function frameRoom(house: Id, room: Id): void {
   const q = roomRect(r);
   const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds(), ...resting });
 }
+/** The deck in front of the rooms, close enough to draw a ramp on with a finger. */
+export function frameDeck(id: Id): void {
+  const w = game.services.find('world'), h = game.store.state.houses[id];
+  if (!w || !h) return;
+  const front = Math.max(0, ...Object.values(h.rooms).map((r) => { const q = roomRect(r); return q.z + q.d; })), z0 = Math.min(front - 1.6, h.raft.d - 4);
+  viewing.value = id;
+  w.focus(id, 'open');
+  const c = w.toWorld(id, h.raft.w / 2, 0.7, (z0 + h.raft.d) / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, 1.4, h.raft.d - z0], { seconds: seconds(), ...resting });
+}
 /** The near half of a house and the top of its flagpole, without opening it up. */
 export function frameFlag(id: Id): void {
   const w = game.services.find('world'), h = game.store.state.houses[id];

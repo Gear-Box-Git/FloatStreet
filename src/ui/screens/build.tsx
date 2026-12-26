@@ -11,7 +11,7 @@ import { Icon } from '../icons';
 import { openingSpot } from '../lib/openings';
 import { accessTarget, exteriorTarget, targetOf, type Target } from '../lib/targets';
 import { isLocked, possessive } from '../lib/words';
-import { frameHouse, layout, useCover } from '../stage';
+import { frameDeck, frameHouse, layout, useCover } from '../stage';
 import { DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
 
 export const subject = (t: Target): Subject => ({ key: t.key, def: t.def, look: t.look, onLook: (l, m) => void send(t.paint(l), m) });
@@ -33,7 +33,7 @@ const exteriorPart = signal<ExteriorPart>('roof');
 export function Build() {
   const { task, house } = mode.value.args, id = house ?? state.value.player.house;
   useFreshHistory();
-  useEffect(() => { frameHouse(id); }, [id]);
+  useEffect(() => { if (task === 'ramp' || task === 'hoist') frameDeck(id); else frameHouse(id); }, [id, task]);
   if (!state.value.houses[id]) return null;
   return <>{task === 'ramp' || task === 'hoist' ? <Access house={id} kind={task} /> : task === 'move' ? <Move house={id} /> : <Tray house={id} />}<DragCard /></>;
 }
@@ -148,13 +148,14 @@ function Helper({ title, icon, house, done, tip, children, target }: { tip?: str
     <EditBar icon={icon} title={title} done={report?.ok ? done : 'Leave for now'} later={!report?.ok} onDone={() => { leave(); if (!report?.ok) toast('It will all be here when you come back. Tap the card to carry on.'); }} />
     <section class="dock tray helper card" ref={ref} aria-label={title}>
       <Scroll>
-        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{report?.text ?? 'Nobody has measured this yet.'}{tip && <small>{tip}</small>}</span></p>
+        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{report?.text ?? 'Nobody has measured this yet.'}{(report?.ok || tip) && <small>{report?.ok ? `Change the colours if you like. ${owner(house)} will try it when you’re done.` : tip}</small>}</span></p>
         <div class="helper-cols">{children}{target && <div class="paint"><Customiser of={subject(target)} order={['parts', 'colours', 'prints', 'shape']} /><Surprise s={subject(target)} wide /></div>}</div>
       </Scroll>
     </section>
   </>;
 }
-const placeName = (h: House) => possessive(Object.values(state.value.residents).find((r) => r.home === h.id)?.name ?? h.name);
+const owner = (house: Id) => Object.values(state.value.residents).find((r) => r.home === house)?.name ?? 'Somebody';
+const placeName = (h: House) => possessive(owner(h.id));
 
 function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
   const h = state.value.houses[hid], b = game.services.find('build'), way = Object.values(h.access).find((a) => a.kind === kind);
@@ -169,7 +170,7 @@ function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
     { icon: 'corner', name: 'Turn', run: () => b?.ramp('turn'), off: legs < 2 }, { icon: 'wider', name: 'Wider', run: () => b?.ramp('wider') },
     { icon: 'narrower', name: 'Narrower', run: () => b?.ramp('narrower') }, { icon: 'fence', name: 'Handrail', run: () => b?.ramp('rail'), on: way?.rail },
   ];
-  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons. Pull the end sideways to turn a corner.' : undefined}>
+  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons.' : undefined}>
     {kind === 'ramp' ? <div class="controls">{buttons.map((c) => <Btn key={c.name} icon={c.icon} size={28} class="control" disabled={c.off || !way} aria-pressed={c.on} onClick={c.run}>{c.name}</Btn>)}</div>
       : <p class="note">Drag the hoist to where it suits the door. It lifts a chair and its owner to the top step, with no slope at all.</p>}
   </Helper>;
