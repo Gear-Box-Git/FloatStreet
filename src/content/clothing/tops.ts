@@ -15,7 +15,7 @@ export function finishTop(t: Tailor, p: Panel, trim: Ink, neckBand = 0.014): voi
 /** Turned-over collar standing on the neck edge. Open at the front. */
 export function collar(t: Tailor, p: Panel, stand: number, leaf: number, ink: Ink, open = 1): void {
   const edge = last(p.rows).slice(open, last(p.rows).length - open), v = p.buf.verts, n = edge.length - 1, mid: V3 = [0, 0, -0.022 * t.m.g];
-  const row = (up: number, out: number, point = 0) => edge.map((i, k) => { const a = v[i].p, o = norm([a[0] - mid[0], 0, a[2] - mid[2]]), tip = bell(Math.min(k, n - k), 3.2); return add(add(a, [0, up - point * tip * 0.55, 0]), [o[0] * out, 0, o[2] * out + point * tip * 0.5]) as V3; });
+  const row = (up: number, out: number, point = 0) => edge.map((i, k) => { const a = v[i].p, o = norm([a[0] - mid[0], 0, a[2] - mid[2]]), tip = bell(Math.min(k, n - k), 3.2); return add(add(a, [0, up - point * tip * 0.55, 0]), [o[0] * out, 0, o[2] * out + point * tip * 0.3]) as V3; });
   const w = edge.map((i) => v[i].w), near = (q: V3) => { let b = 0, d = 9; edge.forEach((i, k) => { const e = sub(v[i].p, q), l = e[0] ** 2 + e[2] ** 2; if (l < d) { d = l; b = k; } }); return w[b]; };
   t.grid([row(-0.004, 0.0), row(stand * 0.6, -0.003), row(stand, -0.002), row(stand * 1.02, 0.004), row(stand * 0.45, 0.010, leaf * 0.35), row(stand - leaf, 0.015, leaf), row(stand - leaf + 0.001, 0.011, leaf), row(stand * 0.4, 0.004, leaf * 0.3)], near, ink);
 }
@@ -37,8 +37,8 @@ garments.add(
   } },
   { id: 'top-shirt', cut(t) {
     const fit = t.s('fit'), sl = num(0.62, 0.99, t.s('sleeve')), ink: Ink = { colour: 0, print: true }, hem = num(0.2, -0.02, t.s('length'));
-    const p = t.trunk({ hem, neck: crew(1.03, 1.1), ease: 0.009 + fit * 0.008, flare: 0.004 + fit * 0.012, taut: 0.75 + fit * 0.2, drape: 0.5 + fit * 0.35, folds: 0.003 + fit * 0.002, ink });
-    t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); collar(t, p, 0.026, 0.045, ink);
+    const p = t.trunk({ hem, neck: crew(1.075, 1.115), ease: 0.009 + fit * 0.008, flare: 0.004 + fit * 0.012, taut: 0.75 + fit * 0.2, drape: 0.5 + fit * 0.35, folds: 0.003 + fit * 0.002, ink });
+    t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); collar(t, p, 0.022, 0.04, ink);
     const y0 = p.buf.verts[p.rows[0][0]].p[1] + 0.002, y1 = p.buf.verts[last(p.rows)[0]].p[1] - 0.004, k = 12;
     t.patch(p, Array.from({ length: k + 1 }, (_, i) => [-0.014, 0, 0.014].map((x) => [x, num(y0, y1, i / k)] as [number, number])), 0.0022, ink);
     for (let i = 0; i < 7; i++) t.button(p, 0, num(y0 + 0.05, y1 - 0.012, i / 6), 0.0055, 0.0035, { colour: 2, surface: 'plastic' });

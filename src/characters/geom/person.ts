@@ -39,8 +39,10 @@ export function buildPerson(r: Resident): Built {
     const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : 0)); garments.get(p.def).cut(t); t.end();
   }
 
+  for (const a of r.aids) if (garments.has(a.def)) { t.begin(a.look, {}, 1, TAGS.indexOf('aid'), 0); garments.get(a.def).cut(t); t.end(); }
+
   /* Skin: everything cloth does not already hide. */
-  const s = new Buf(), nailC = tint(skin, [Math.min(1, skin[0] * 1.35 + 0.1), skin[1] * 1.2 + 0.05, skin[2] * 1.2 + 0.05], 0.55), palm: RGB = tint(skin, [0.72, 0.42, 0.3], 0.42), low = m.shoulder[1] - (m.upper + m.fore) * 0.2; void low;
+  const s = new Buf(), nailC = tint(skin, [Math.min(1, skin[0] * 1.35 + 0.1), skin[1] * 1.2 + 0.05, skin[2] * 1.2 + 0.05], 0.55), palm: RGB = tint(skin, [0.72, 0.42, 0.3], 0.42);
   const hiddenV = new Uint8Array(bs.p.length), mark = (rows: number[][], at: number[], part: Parameters<Tailor['hidden']>[0]) => rows.forEach((row, i) => row.forEach((id, c) => { if (id >= 0 && c < row.length - 1 && t.hidden(part, part === 'torso' ? i : at[i], c)) hiddenV[id] = 1; }));
   mark(bs.torso.rows, bs.torso.at, 'torso'); for (const i of [0, 1] as const) { mark(bs.arms[i].rows.slice(1), bs.arms[i].at.slice(1), i ? 'armR' : 'armL'); mark(bs.legs[i].rows.slice(1), bs.legs[i].at.slice(1), i ? 'legR' : 'legL'); }
   if (out.shoes) bs.feet.flat(2).forEach((i) => { hiddenV[i] = 1; });
@@ -66,6 +68,8 @@ export function buildPerson(r: Resident): Built {
     const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
   }
   if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() });
+  // Woven cloth is drawn for sofas; people wear a finer thread. Prints keep their true size.
+  for (const [key, b] of t.bufs) if (key === 'fabric|') for (const v of b.verts) v.uv = [v.uv[0] * 2.6, v.uv[1] * 2.6];
   for (const [key, b] of t.bufs) if (b.tris.length) parts.push({ key: `art:${key}`, geometry: b.geometry() });
   return { parts, m, rig };
 }

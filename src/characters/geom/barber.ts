@@ -44,7 +44,8 @@ export class Barber {
   /** Sheet of hair. `at(q, a)` places it: q runs 0 at the edge to 1 at the crown. */
   shell(cols: number[], rows: number, at: (q: number, a: number) => V3, o: { curly?: boolean; colour?: (q: number, a: number, p: V3) => RGB; w?: (p: V3) => W; flip?: boolean; keep?: (q: number, a: number) => boolean } = {}): number[][] {
     const out: number[][] = [];
-    for (let r = 0; r <= rows; r++) { const q = r / rows; let u = 0, prev: V3 | null = null; out.push(cols.map((a) => { const p = at(q, a); if (prev) u += Math.min(1.5, Math.hypot(...sub(p, prev))) * 0.01; prev = p; return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? [a * 0.09, q * 0.24] : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
+    const far = cols.map(() => 0), last: (V3 | null)[] = cols.map(() => null);
+    for (let r = 0; r <= rows; r++) { const q = r / rows; out.push(cols.map((a, k) => { const p = at(q, a); if (last[k]) far[k] += Math.hypot(...sub(p, last[k]!)) * 0.01; last[k] = p; const len0 = far[k]; return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? [a * 0.105, 0.3 + len0] : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
     (o.curly ? this.curly : this.straight).sheet(out, o.flip, o.keep && ((r, c) => o.keep!(r / rows, cols[c]))); return out;
   }
   /** One lock along a path. Wide in the middle, folded down its length, sharp at the tip. */
@@ -55,7 +56,7 @@ export class Barber {
       const t = i / n, p = at(t), d = norm(sub(at(Math.min(1, t + 0.05)), at(Math.max(0, t - 0.05)))), rad = sub(p, c0), out = norm(sub(rad, mul(d, dot(rad, d)))), side = cross(d, out);
       const w = width * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7) * (t > 0.7 ? num(1, o.blunt ?? 0.08, ((t - 0.7) / 0.3) ** 1.6) : 1) * 0.5;
       const c = tint(tint(this.root, this.main, step(0, 0.3, t)), this.tip, step(0.5, 1, t)), col = tone > 0 ? tint(c, [1, 0.95, 0.9], tone * 0.22) : tint(c, [0, 0, 0], -tone * 1.4), edge = tint(col, [0, 0, 0], 0.3);
-      rows.push([[-1, -0.75], [-0.5, 0.25], [0, 0.5], [0.5, 0.25], [1, -0.75]].map(([x, y]) => this.vert(add(mad(p, side, x * w), mul(out, y * th)), Math.abs(x) === 1 ? edge : col, [0.02 + x * w * 0.01 + h, t * 0.2], o.curly, o.w)));
+      rows.push([[-1, -0.7], [-0.3, 0.45], [0.35, 0.4], [1, -0.7]].map(([x, y]) => this.vert(add(mad(p, side, x * w), mul(out, y * th)), Math.abs(x) === 1 ? edge : col, [0.02 + x * w * 0.01 + h, t * 0.2], o.curly, o.w)));
     }
     b.sheet(rows, true);
   }
@@ -82,7 +83,7 @@ export function curls(p: V3, size: number): number {
     const g = [c[0] + i, c[1] + j, c[2] + k], h = Math.sin(g[0] * 127.1 + g[1] * 311.7 + g[2] * 74.7) * 43758.5, r = (n: number) => { const v = h * n; return v - Math.floor(v); };
     best = Math.min(best, Math.hypot(q[0] - g[0] - r(1), q[1] - g[1] - r(1.37), q[2] - g[2] - r(1.93)));
   }
-  return sat(1 - best * best * 1.1);
+  return step(0.25, 0.95, 1 - best * best * 1.05);
 }
 export const around = (n: number, from = 0, to = Math.PI * 2): number[] => Array.from({ length: n + 1 }, (_, i) => num(from, to, i / n));
 export interface HairStyle { id: string; grow(b: Barber): void; /** Ears and scalp hidden enough to leave out. */ covers?: boolean }

@@ -52,12 +52,12 @@ function strands(): DataTexture {
   const t = bumps(128, 1.5, (u, v) => waves.reduce((s, w) => s + (w.a / Math.sqrt(w.f)) * Math.sin(w.f * 6.2832 * u + w.p + w.b * Math.sin(6.2832 * v + w.p)), 0) * 0.45);
   t.repeat.set(1 / 0.04, 1 / 0.3); return t;
 }
-/** Tight coils: rings of all sizes laid over each other. One repeat is 7 cm. */
+/** Tight coils: rings of all sizes laid over each other. One repeat is 5 cm. */
 function coils(): DataTexture {
-  const r = rng(11), rings = Array.from({ length: 90 }, () => ({ x: r(), y: r(), r: 0.05 + r() * 0.07, k: r() }));
+  const r = rng(11), rings = Array.from({ length: 130 }, () => ({ x: r(), y: r(), r: 0.035 + r() * 0.06, k: r() }));
   const wrap = (d: number) => Math.abs(d - Math.round(d));
-  const t = bumps(128, 2.4, (u, v) => {
+  const t = bumps(128, 1.7, (u, v) => {
     let h = 0; for (const c of rings) { const d = Math.hypot(wrap(u - c.x), wrap(v - c.y)), e = Math.abs(d - c.r) / 0.02; if (e < 1) h = Math.max(h, (1 - e * e) * (0.5 + 0.5 * c.k)); if (d < c.r * 0.5) h = Math.max(h, 0.12); } return h;
   });
-  t.repeat.set(1 / 0.07, 1 / 0.07); return t;
+  t.repeat.set(1 / 0.052, 1 / 0.052); return t;
 }

@@ -294,7 +294,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
   const big = 1 + F('ears') * 0.22 + (elder ? 0.1 : 0), flare = 0.32 + F('ears') * 0.14;
   for (const sd of [1, -1]) {
     // Rim, fold and bowl as rings of a lopsided oval that stands off the side of the head.
-    const N = 16, prof: [number, number, number][] = [[1.0, 0, 0], [1.05, 0.3, 0], [0.98, 0.52, 0], [0.84, 0.42, 0.25], [0.66, 0.34, 0.3], [0.48, 0.3, 0.2], [0.3, -0.02, 0.6], [0.12, -0.12, 0.7]], rows: number[][] = [];
+    const N = 12, prof: [number, number, number][] = [[1.0, 0, 0], [1.05, 0.3, 0], [0.98, 0.52, 0], [0.84, 0.42, 0.25], [0.66, 0.34, 0.3], [0.48, 0.3, 0.2], [0.3, -0.02, 0.6], [0.12, -0.12, 0.7]], rows: number[][] = [];
     prof.forEach(([r, hgt, shade], j) => {
       const row: number[] = [];
       for (let i = 0; i < N; i++) {
@@ -333,9 +333,9 @@ function skullSide(s: Shape, y: number, z: number): number {
 export function buildEyes(buf: Buf, body: Body, m: Measures): void {
   const k = m.headH / 24, r = EYE.r * 24, iris = rgb(body.eyes), child = body.age === 'child', big = child ? 1.08 : 1, gap = pm(body.face.eyeGap) * 0.28;
   const white: RGB = body.age === 'elder' ? [0.78, 0.74, 0.67] : [0.84, 0.82, 0.78], ink: RGB = [0.008, 0.007, 0.008];
-  const rings: [number, RGB][] = [[0, ink], [11.5, ink], [12.5, tint(iris, [1, 1, 1], 0.06)], [19, iris], [26.5, tint(iris, ink, 0.35)], [29.5, tint(iris, ink, 0.8)], [31, white], [45, white], [62, tint(white, [0.7, 0.4, 0.36], 0.35)], [82, tint(white, [0.6, 0.3, 0.28], 0.6)]];
+  const rings: [number, RGB][] = [[0, ink], [11.5, ink], [12.5, tint(iris, [1, 1, 1], 0.06)], [26.5, tint(iris, ink, 0.35)], [29.5, tint(iris, ink, 0.8)], [31, white], [62, tint(white, [0.7, 0.4, 0.36], 0.35)], [82, tint(white, [0.6, 0.3, 0.28], 0.6)]];
   for (const [sd, bone] of [[1, 'eyeL'], [-1, 'eyeR']] as const) {
-    const c: V3 = [sd * (EYE.x * 24 + gap), EYE.y * 24, EYE.z * 24], w: W = [[B[bone], 1]], N = 20;
+    const c: V3 = [sd * (EYE.x * 24 + gap), EYE.y * 24, EYE.z * 24], w: W = [[B[bone], 1]], N = 14;
     const spot = (deg: number, a: number, lift = 0): V3 => { const t = (deg * big * Math.PI) / 180, q = r * (deg < 30 ? 1.012 : 1) + lift; return [m.chin[0] + (c[0] + Math.sin(t) * Math.cos(a) * q) * k, m.chin[1] + (c[1] + Math.sin(t) * Math.sin(a) * q) * k, m.chin[2] + (c[2] + Math.cos(t) * q) * k]; };
     const rows = rings.map(([deg, col]) => Array.from({ length: N + 1 }, (_, i) => {
       const a = (i / N) * Math.PI * 2, glow = deg > 11 && deg < 23 ? 0.28 * sat(-Math.sin(a - 0.4)) : 0;

@@ -31,8 +31,8 @@ export function measure(b: Body): Measures {
   const crotch = S * (child ? 0.452 : 0.476), chin = S - headH, pit = chin - S * (child ? 0.034 : b.age === 'elder' ? 0.041 : 0.047);
   const g = child ? k * 1.0 : k ** 0.7, shP = pm(b.shoulders), fat = pm(b.weight), mus = pm(b.muscle);
   return {
-    S, k, g, crotch, hip: [0.086 * g + pm(b.hips) * 0.006, crotch + 0.07 * k, -0.005], knee: S * 0.272, ankle: S * 0.046,
-    pit, shoulder: [(0.163 + shP * 0.02 + Math.max(0, mus) * 0.006) * g * (child ? 0.95 : 1), pit - 0.03 * k, -0.014], upper: S * 0.166, fore: S * 0.144, hand: S * (child ? 0.1 : 0.104),
+    S, k, g, crotch, hip: [0.079 * g + pm(b.hips) * 0.006, crotch + 0.07 * k, -0.005], knee: S * 0.272, ankle: S * 0.046,
+    pit, shoulder: [(0.146 + shP * 0.021 + Math.max(0, mus) * 0.006) * g * (child ? 0.95 : 1), pit - 0.03 * k, -0.014], upper: S * 0.166, fore: S * 0.144, hand: S * (child ? 0.1 : 0.104),
     headH, chin: [0, chin, b.age === 'elder' ? 0.022 : 0.012],
     waist: num(crotch, pit, 0.45), chestY: num(crotch, pit, child ? 0.72 : 0.715),
     fat, mus, hipP: pm(b.hips), shP, bust: child ? 0 : Math.max(0, b.chest - 0.35) / 0.65, pec: Math.max(0, 0.5 - b.chest) * 2,
