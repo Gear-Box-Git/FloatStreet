@@ -237,7 +237,7 @@ export class Mesher {
     const b = this.buf(key), base = b.count, n = g.pos.length / 3, e = m.elements;
     const pos = b.pos.room(n * 3), nor = b.nor.room(n * 3), uv = b.uv.room(n * 2), col = b.col.room(n * 3), ink = b.ink.room(n * 3);
     b.uv.data.set(g.uv, uv); b.col.data.set(g.col, col); if (g.ink) b.ink.data.set(g.ink, ink);
-    if (this.merged) b.layer.data.fill(this.layer, b.layer.room(n), b.layer.n);
+    if (this.merged) { const at = b.layer.room(n); b.layer.data.fill(this.layer, at, at + n); }
     const feel = flat ?? FEEL_OF[p.surface] ?? FEEL.paint, cut = this.cuttable ? b.cut.room(n * 4) : 0;
     for (let i = 0; i < n; i++) {
       const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], a = g.nor[i * 3], c = g.nor[i * 3 + 1], d = g.nor[i * 3 + 2];

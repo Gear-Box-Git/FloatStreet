@@ -14,10 +14,13 @@ const SIZE = 512, MAX = 16;
 export const LAYER = { plain: 0, pane: 1, glow: 2 } as const;
 const FIRST = 3;
 
+/** Arrays the graphics card has. Until then the whole thing goes over at once, and naming layers would leave the rest blank. */
+const sent = new Set<DataArrayTexture>();
 const array = (srgb: boolean) => {
   const t = new DataArrayTexture(new Uint8Array(SIZE * SIZE * 4 * MAX), SIZE, SIZE, MAX);
   t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
   if (srgb) t.colorSpace = SRGBColorSpace;
+  t.onUpdate = () => { sent.add(t); };
   return t;
 };
 let tint: DataArrayTexture | null = null, relief: DataArrayTexture | null = null;
@@ -48,7 +51,7 @@ export function layerFor(key: string, art: ArtService): number {
     b[k] = nrm.data[q]; b[k + 1] = nrm.data[q + 1]; b[k + 2] = rgh.data[r + 1]; b[k + 3] = 255;
   }
   facts[at].set(m.map.repeat.x, m.map.repeat.y, m.roughness, m.metalness); gains[at] = m.color.r;
-  for (const t of [tint, relief]) { if (t.version > 0) t.addLayerUpdate(at); t.needsUpdate = true; }
+  for (const t of [tint, relief]) { if (sent.has(t)) t.addLayerUpdate(at); t.needsUpdate = true; }
   known.set(key, FIRST + at);
   return FIRST + at;
 }

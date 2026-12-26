@@ -120,8 +120,8 @@ export class BuiltHouse implements HouseView {
       for (const id of this.hidden) if (ids.has(id)) mesher.hide(id, true);
     };
     const open = this.cut === 'open', level: 0 | 1 = open && this.level === 1 && Object.values(house.rooms).some((r) => r.level === 1) ? 1 : 0;
-    const t = storeysOf(house), top = (t.upper.empty ? t.groundTop : t.upperTop) + 0.09;
-    const raft = (m: Mesher) => { buildRaft(m, house); drawPole(m, house); }, deck = (m: Mesher) => { for (const it of sorted.deck) this.item(m, it, null, 0); }, roof = (m: Mesher) => { for (const it of sorted.roof) this.item(m, it, null, top); };
+    const t = storeysOf(house), top = (it: PlacedItem) => (t.upper.has(Math.floor(it.x), Math.floor(it.z)) ? t.upperTop : t.groundTop) + 0.09;
+    const raft = (m: Mesher) => { buildRaft(m, house); drawPole(m, house); }, deck = (m: Mesher) => { for (const it of sorted.deck) this.item(m, it, null, 0); }, roof = (m: Mesher) => { for (const it of sorted.roof) this.item(m, it, null, top(it)); };
     // Nobody is building at a neighbour's closed house, so all of it can be one mesh. The player's own
     // stays in pieces, since only the piece being changed is made again.
     if (!open && house.owner !== 'player') need('whole', [house.rooms, house.raft, house.access, x, ...sorted.deck, ...sorted.roof], (m) => { raft(m); buildAccess(m, house); deck(m); buildShell(m, this.art, house, layout, 'roof'); roof(m); }, false, false, true);
