@@ -59,7 +59,9 @@ export function decide(c: Ctx, m: Mind): Script | null {
   if (!h) return goHome(c, m);
   if (!home) {
     const now = c.game.store.state.clock, over = !m.visit || now.day * 1440 + now.minute >= m.visit.until;
-    if (over || late || r.needs.rest < 25) return goHome(c, m);
+    // Somebody here with a favour to ask is about to be told to wait. They should not wander off first.
+    const asking = m.visit?.act !== 'visit' && !late && c.game.store.state.facts[`visit.${m.id}`] === m.actor.house;
+    if (!asking && (over || late || r.needs.rest < 25)) return goHome(c, m);
   } else {
     m.visit = null;
     if (late) { const [, up] = bedtime(c, m); return hasBed(c, m) ? sleep(c, m, () => !within(c.minute(), bedtime(c, m)[0], up)) : lodgeElsewhere(c, m); }

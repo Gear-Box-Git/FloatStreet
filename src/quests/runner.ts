@@ -45,7 +45,7 @@ export class Runner implements QuestService {
   /** The card says they are on the deck, so they had better be, not half way down the jetty. */
   private stepAboard(who: Id): void {
     const home = this.s.player.house, sim = this.game.services.find('sim'), a = this.game.actors.get(who);
-    if (!sim || !a || a.house === home) return;
+    if (!sim || a?.house === home) return;
     const nav = navOf(this.s.houses[home]);
     sim.place(who, home, nav.nearest(nav.gangway, false, 2.5) ?? nav.gangway);
   }

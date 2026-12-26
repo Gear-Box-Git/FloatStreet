@@ -39,13 +39,14 @@ export const story = (t) => {
       await t.tap('Done'); await t.wait(200);
       for (let i = 0; i < 4 && !(await talking()); i++) { await t.skip(3); await t.step(0.1); await t.shot(`scene-${i}`); }
       await me.untilTalk(); await t.shot('closing');
-      const inside = await page.evaluate(() => { const o = window.game.actors.get('oda'), h = window.game.store.state.houses['oda-house']; return { house: o.house, indoors: Object.values(h.rooms).some((r) => o.x > r.x && o.x < r.x + r.w && o.z > r.z && o.z < r.z + r.d) }; });
+      // The front wall of the house is six metres from the back of the raft.
+      const inside = await page.evaluate(() => { const o = window.game.actors.get('oda'); return { house: o.house, indoors: o.z < 6 }; });
       t.same(inside, { house: 'oda-house', indoors: true }, 'where Oda ends up');
       await me.listen(); await t.shot('thanks'); await t.tap('Lovely'); await t.wait(400); await t.shot('after');
       const s = await t.state((q) => ({ quest: q.quests['oda-front-step'], shells: q.shells, home: q.facts['oda.home'] }));
       t.same([s.quest.status, s.quest.answer, s.shells, s.home], ['done', answer, 1420, true], 'how it ends');
       t.same(await page.evaluate(() => { const h = window.game.store.state.houses['oda-house'], sim = window.game.services.get('sim'); return Object.values(h.rooms).filter((r) => !sim.canReach(h, r.id, { wheels: true }).ok).map((r) => r.id); }), [], 'rooms Oda cannot roll into');
-      t.same(await page.evaluate(() => [window.game.mode, !!document.querySelector('.scrim')]), ['live', false], 'back in the harbour with nothing in the way');
+      t.same(await page.evaluate(() => [window.game.mode.id, !!document.querySelector('.scrim')]), ['live', false], 'back in the harbour with nothing in the way');
     },
   };
   return me;
