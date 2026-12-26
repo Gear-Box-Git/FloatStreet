@@ -60,8 +60,8 @@ const bed = (o.sole - 0.003) * k, stand = (p: V3): V3 => { const q = lift(p), c 
     };
     const mid: V3 = lift([cx, 0.045 * k, 0.05 * k]), shoe: Shoe = { side, s, on, print: (a, y, out) => lift(print(a, y, out)), w, mid }, ink: Ink = { colour: 0, surface }, end = top ? 2 : 1;
     // Rows crowd where the leather turns. A boot stops where a trouser leg already hides it.
-    let vs = [0, 0.22, 0.45, 0.62, 0.8, 1]; if (top) { const n = Math.max(1, Math.round(o.shaft! / 0.05)); vs = [0, 0.22, 0.45, 0.62, 0.8, 1, 1.15, ...Array.from({ length: n }, (_, i) => 1.15 + (0.85 * (i + 1)) / n)]; }
-    const shown = vs.filter((v, i) => i < 7 || !t.hidden(side ? 'legR' : 'legL', base(0, vs[i - 1])[1] - 0.03, 3)), full = shown.length === vs.length;
+    let vs = [0, 0.24, 0.5, 0.75, 1]; if (top) { const n = Math.max(1, Math.round(o.shaft! / 0.05)); vs = [0, 0.24, 0.5, 0.75, 1, 1.15, ...Array.from({ length: n }, (_, i) => 1.15 + (0.85 * (i + 1)) / n)]; }
+    const shown = vs.filter((v, i) => i < 6 || !t.hidden(side ? 'legR' : 'legL', base(0, vs[i - 1])[1] - 0.03, 3)), full = shown.length === vs.length;
     if (!o.open) sheet(t, shown.map((v) => turns.map((a) => on(a, v))), w, ink, mid);
     // Lining and a rolled edge at the mouth.
     if (full && !o.open) { const lip = turns.map((a) => on(a, end)), c: V3 = [cx, 0, lip.reduce((n, p) => n + p[2], 0) / lip.length], into = (p: V3, d: number, y: number): V3 => { const l = Math.hypot(p[0] - c[0], p[2] - c[2]) || 1; return [p[0] - ((p[0] - c[0]) / l) * d, p[1] - y, p[2] - ((p[2] - c[2]) / l) * d]; };
@@ -110,7 +110,7 @@ export function hose(t: Tailor, high: number, from: number, ink: Ink): void {
   for (const side of [0, 1] as const) {
     const y1 = m.ankle + (from + 0.012 + high * 0.2) * k, S = side ? 'legR' : 'legL', cx = (side ? -1 : 1) * m.hip[0] * 0.96; if (t.hidden(S, y1, 3)) continue;
     const row = (y: number, h: number) => Array.from({ length: LC + 1 }, (_, c) => { const q = t.limb('leg', side, y, c); return [q.p[0] + q.n[0] * h, y, q.p[2] + q.n[2] * h] as V3; });
-    const n = 1 + Math.round(high * 3), y0 = m.ankle + 0.004, rib = Math.min(0.022 * k, (y1 - y0) * 0.5), low = [2, 1].map((j) => Array.from({ length: LC + 1 }, (_, c) => { const i = bs.feet[side][j][c % LC], p = mad(bs.p[i], bs.n[i], 0.002); return [num(p[0], cx, 0.15), p[1], num(p[2], 0.02, 0.15)] as V3; }));
+    const n = 1 + Math.round(high * 2), y0 = m.ankle + 0.004, rib = Math.min(0.022 * k, (y1 - y0) * 0.5), low = [2, 1].map((j) => Array.from({ length: LC + 1 }, (_, c) => { const i = bs.feet[side][j][c % LC], p = mad(bs.p[i], bs.n[i], 0.002); return [num(p[0], cx, 0.15), p[1], num(p[2], 0.02, 0.15)] as V3; }));
     const S1 = side ? 'R' : 'L', w = (p: V3): W => (p[1] < m.ankle ? [[B[`foot${S1}`], 1]] : t.limb('leg', side, p[1], 4).w);
     sheet(t, [...low, ...Array.from({ length: n + 1 }, (_, i) => row(num(y0, y1 - rib, i / n), 0.003)), row(y1 - rib + 0.001, 0.0046), row(y1 - 0.002, 0.0046), row(y1, 0.001)], w, ink, [cx, (y0 + y1) / 2, -0.012]);
   }

@@ -29,9 +29,9 @@ function cord(t: Tailor, p: Cut, y: number, ink: Ink, long = 0.07): void {
 const above = (t: Tailor, h: number) => 1 - h / (t.m.crotch - t.m.ankle + 0.022 * t.m.k);
 /** Cuffs of ribbed jersey: the leg gathers above and is held in. */
 function cuff(t: Tailor, p: Cut, s: 0 | 1, h: number, ink: Ink, ribs = true): void {
-  const S = s ? 'legR' : 'legL', y = p.y - h; if (t.hidden(S, y + h * 0.5, 3)) return; const cx = (s ? -1 : 1) * t.m.hip[0] * 0.96, M = ribs ? 44 : 22;
+  const S = s ? 'legR' : 'legL', y = p.y - h; if (t.hidden(S, y + h * 0.5, 3)) return; const cx = (s ? -1 : 1) * t.m.hip[0] * 0.96, M = ribs ? 32 : 22;
   const row = (yy: number, off: number) => Array.from({ length: M + 1 }, (_, i) => { const c = (i / M) * 22, a = t.limb('leg', s, Math.max(yy, t.m.ankle), Math.floor(c)), b = t.limb('leg', s, Math.max(yy, t.m.ankle), Math.floor(c) + 1), u = c - Math.floor(c), q: V3 = [num(a.p[0], b.p[0], u), yy, num(a.p[2], b.p[2], u)], l = Math.hypot(q[0] - cx, q[2] + 0.012), o = l + off + (ribs && i % 2 ? 0.0016 : 0); return [cx + ((q[0] - cx) / l) * o, yy, -0.012 + ((q[2] + 0.012) / l) * o] as V3; });
-  const sh = [[0, 0.003], [0.02, 0.0085], [0.5, 0.0095], [0.98, 0.0125], [1.06, 0.009]].map(([q, o]) => row(y + h * q, o)); sheet(t, sh, (q) => t.limb('leg', s, Math.max(q[1], t.m.ankle), 4).w, ink, (q) => [q[0] - cx, 0, q[2] + 0.012]);
+  const sh = [[0, 0.003], [0.02, 0.0085], [0.98, 0.0125], [1.06, 0.009]].map(([q, o]) => row(y + h * q, o)); sheet(t, sh, (q) => t.limb('leg', s, Math.max(q[1], t.m.ankle), 4).w, ink, (q) => [q[0] - cx, 0, q[2] + 0.012]);
 }
 garments.add(
   { id: 'legs-wide', cut(t) {

@@ -71,7 +71,7 @@ garments.add(
       sew(t, b, [-1.15, 1.15], (q) => [0.02, num(0.36, 0.52, Math.sin(q * Math.PI))], 0.0016, stay, 10, 2);
       sew(t, b, (v) => [-half(v), half(v)], [0.7, 1.97], 0.001, { colour: 0, shade: -0.32 }, 4, 5);
       for (const s of [1, -1]) sew(t, b, (v) => [s * (half(v) - 0.05), s * (half(v) + 0.32)], [0.66, 1.98], 0.0028, stay, 2, 5);
-      sew(t, b, [Math.PI - 0.3, Math.PI + 0.3], [0.05, 1.95], 0.0018, stay, 2, 5); lace(t, b, 0.8, 1.86, 5, half, { colour: 2 });
+      sew(t, b, [Math.PI - 0.3, Math.PI + 0.3], [0.05, 1.95], 0.0018, stay, 2, 5); lace(t, b, 0.8, 1.86, 4, half, { colour: 2 });
     });
   } },
 );

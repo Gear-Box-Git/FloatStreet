@@ -20,10 +20,10 @@ garments.add(
       sew(t, b, [-1.25, 1.25], (q) => [0.01, num(0.24, 0.5, Math.sin(q * Math.PI) ** 0.8)], 0.0034, rubber, 10, 2); // rubber toe cap
       sew(t, b, (v) => [-half(v), half(v)], [0.64, 1.99], 0.001, { colour: 0, shade: 0.12, surface: 'fabric' }, 4, 4);
       for (const s of [1, -1]) sew(t, b, (v) => [s * (half(v) - 0.05), s * (half(v) + 0.3)], [0.6, 1.99], 0.0032, { colour: 0, shade: -0.12, surface: 'fabric' }, 2, 4);
-      sew(t, b, [Math.PI - 0.2, Math.PI + 0.2], [0.05, 1.98], 0.004, rubber, 3, 4); lace(t, b, 0.72, 1.86, 5, half, { colour: 2 }, true, 0.0055, 0.003);
+      sew(t, b, [Math.PI - 0.2, Math.PI + 0.2], [0.05, 1.98], 0.004, rubber, 3, 4); lace(t, b, 0.72, 1.86, 4, half, { colour: 2 }, true, 0.0055, 0.003);
       if (h > 0.03) { const v = 1.42, c = b.on(-Math.PI / 2, v, 0.002), o = b.on(-Math.PI / 2, v, 0.02), n: V3 = [o[0] - c[0], o[1] - c[1], o[2] - c[2]], l = Math.hypot(...n); t.disc({ p: c, n: [n[0] / l, n[1] / l, n[2] / l], w: b.w(c) }, 0.016, 0.0022, rubber); }
       // The stripe round the rubber.
-      const A = Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2); t.cord(A.map((a) => b.print(a, 0.0165, 0.0037)), 0.0013, b.w, { colour: 0, surface: 'plastic' }, 3, 24);
+      const A = Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2); t.cord(A.map((a) => b.print(a, 0.0165, 0.0037)), 0.0013, b.w, { colour: 0, surface: 'plastic' }, 3, 18);
     });
   } },
   { id: 'shoes-sandals', cut(t) {

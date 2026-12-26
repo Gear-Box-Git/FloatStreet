@@ -45,16 +45,16 @@ garments.add(
     const f = t.s('full'), k = t.head.scale, P = t.head.place, ink: Ink = { colour: 0 }, big = num(1.5, 3.4, f);
     // Under wrap shows as a small triangle over the brow and closes the head behind.
     const y = (a: number) => { const x = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return num(num(16.3, 12.0, step(0.25, 1.4, x)), 6.4, step(1.55, 2.7, x)); };
-    crown(t, y, () => 0.85, { colour: 1 }, 32, 6); wrap(t, y, [[-0.1, 0.3], [-0.1, 0.95], [0.4, 1.0], [0.5, 0.8]], { colour: 1, shade: -0.06 });
+    sheet(t, [0, 0.35].map((q) => around(26).map((a) => t.head.skull(a, num(y(a), 23.7, q), 0.85 * k))), onHead, { colour: 1 }, t.head.place([0, 14, -0.8])); wrap(t, y, [[-0.1, 0.3], [-0.1, 0.95], [0.4, 1.0], [0.5, 0.8]], { colour: 1, shade: -0.06 });
     // Long cloth laid in layers. Each turn crosses the brow a little higher, alternating sides, so the front makes a peak.
     const N = 5; for (const s of [1, -1]) for (let j = 0; j < N; j++) {
-      const u = j / (N - 1), M = 26, side = num(13.8, 20.4, u), front = num(19.0, 22.4, u ** 0.9), back = num(8.6, 18.6, u), wide = num(2.4, 1.9, u);
+      const u = j / (N - 1), M = 22, side = num(13.8, 20.4, u), front = num(19.0, 22.4, u ** 0.9), back = num(8.6, 18.6, u), wide = num(2.4, 1.9, u);
       const rows = Array.from({ length: M + 1 }, (_, i) => { const a = (i / M) * Math.PI * 2, x = a, peak = front, c = Math.cos(x), h = (c > 0 ? num(side, peak, c ** 1.5) : num(side, back, Math.abs(c) ** 1.3)) + s * 1.35 * Math.sin(a) * (c > -0.2 ? 1 : 0.6), o = big * (0.72 + 0.42 * Math.sin(Math.PI * (0.18 + 0.6 * u))) + (s > 0 ? 0.12 : 0);
-        return [[-1.05, -0.75], [-0.75, -0.08], [-0.2, 0.22], [0.35, 0.16], [0.85, -0.12], [1.15, -0.8]].map(([v, l]) => { const yy = h + v * wide; return t.head.skull(a, Math.min(23.6, yy), (o + l * 0.9) * k); }); });
+        return [[-1.05, -0.75], [-0.65, 0.0], [0.05, 0.24], [0.75, -0.04], [1.15, -0.8]].map(([v, l]) => { const yy = h + v * wide; return t.head.skull(a, Math.min(23.6, yy), (o + l * 0.9) * k); }); });
       sheet(t, rows, onHead, { ...ink, shade: j % 2 ? -0.04 : 0.04 }, t.head.place([0, 14, -0.8]));
     }
     // Crown: the last turn is spread flat and tucked in.
-    const top = (q: number, a: number): V3 => { const p = t.head.skull(a, num(19.7, 23.7, Math.sin(q * Math.PI * 0.5)), (big * num(1.05, 0.95, q) + 0.16 * Math.sin(Math.cos(a + 0.4) * 9 * (1 - q * 0.4))) * k); return q > 0.99 ? P([0, 23.9 + big * 0.98, -1.3]) : p; }; dome(t, around(6, 0, 1).map((q) => around(30).map((a) => top(q, a))), ink);
+    const top = (q: number, a: number): V3 => { const p = t.head.skull(a, num(19.7, 23.7, Math.sin(q * Math.PI * 0.5)), (big * num(1.05, 0.95, q) + 0.16 * Math.sin(Math.cos(a + 0.4) * 9 * (1 - q * 0.4))) * k); return q > 0.99 ? P([0, 23.9 + big * 0.98, -1.3]) : p; }; dome(t, around(5, 0, 1).map((q) => around(26).map((a) => top(q, a))), ink);
     const c = t.head.skull(0, 19.2, (big * 1.02 + 0.75) * k), n: V3 = [0, 0.25, 0.97]; t.disc({ p: c, n, w: onHead() }, 0.85 * k, 0.35 * k, { colour: 2, surface: 'plastic' }); bead(t, [c[0], c[1], c[2] + 0.35 * k], 0.42 * k, onHead(), { colour: 2, shade: 0.4, surface: 'plastic' }, 7, 4);
   } },
   { id: 'hat-headwrap', hair: 'tuck', cut(t) {

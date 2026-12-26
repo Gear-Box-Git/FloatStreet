@@ -61,11 +61,11 @@ garments.add(
   } },
   { id: 'legs-skirt-long', cut(t) {
     const { k, g } = t.m, f = t.s('full'), y0 = yq(t, 0.45), y1 = num(t.m.knee - 0.1 * k, t.m.ankle + 0.02 * k, t.s('length')), drop = y0 - y1, ink: Ink = { colour: 0, print: true }, sash: Ink = { colour: 2 };
-    const wave = (q: number, a: number) => (0.003 + f * 0.024 * q) * step(0.02, 0.4, q) * (Math.sin(a * 11 + Math.sin(a * 2) * 0.8) + 0.35 * Math.sin(a * 5 + 1.2)), d = drape(t, y0, y1, (q, a) => (0.03 + f * 0.16) * swing(q, 0.05) ** 0.9 * lap(a, 0.6) + wave(q, a) + 0.006), A = ring(66);
+    const wave = (q: number, a: number) => (0.003 + f * 0.024 * q) * step(0.02, 0.4, q) * (Math.sin(a * 11 + Math.sin(a * 2) * 0.8) + 0.35 * Math.sin(a * 5 + 1.2)), d = drape(t, y0, y1, (q, a) => (0.03 + f * 0.16) * swing(q, 0.05) ** 0.9 * lap(a, 0.6) + wave(q, a) + 0.006), A = ring(56);
     const m = (x: number) => 1 - (x * k) / drop, r0 = m(0.15), r1 = m(0.125), r2 = m(0.06), r3 = m(0.045);
     fall(t, d, A, share(6, d.from, r0), ink); fall(t, d, A, [r0, r1], { colour: 1 }); fall(t, d, A, [r1, r2], ink); fall(t, d, A, [r2, r3], { colour: 1 }); fall(t, d, A, [r3, 1], ink); finish(t, d, A);
     // Zigzag braid between the ribbons.
-    const Z = 60, mid = (r1 + r2) / 2; t.cord(Array.from({ length: Z + 1 }, (_, i) => d.at(mid + (i % 2 ? 0.011 : -0.011) / drop, (i / Z) * TAU, 0.002)), 0.0032, d.w, { colour: 1 }, 3, Z);
+    const Z = 48, mid = (r1 + r2) / 2; t.cord(Array.from({ length: Z + 1 }, (_, i) => d.at(mid + (i % 2 ? 0.011 : -0.011) / drop, (i / Z) * TAU, 0.002)), 0.0032, d.w, { colour: 1 }, 3, Z);
     const top = y0 - 0.022 * k, tie = seen(t, top), shown = tie === top;
     // Sash: soft folds round the waist, tied over one hip.
     if (shown) { const S = ring(36), row = (dy: number, l: number) => S.map((a) => { const p = d.at(0.02, a, l); return [p[0], y0 + dy * k, p[2]] as V3; }); sheet(t, [[-0.052, -0.008], [-0.05, 0.002], [-0.036, 0.008], [-0.028, 0.004], [-0.016, 0.0085], [-0.006, 0.004], [0.004, 0.006], [0.008, -0.007]].map(([y, l]) => row(y, l)), d.w, sash, (p) => [p[0], 0, p[2]]); }

@@ -60,7 +60,7 @@ garments.add(
   { id: 'scarf-shawl', cut(t) {
     const { k, g } = t.m, len = t.s('length'), fr = t.s('fringe'), ink: Ink = { colour: 0, print: true }, off = 0.012, w0 = boneAt(t);
     // Each column starts at the neck and runs down over the body, and at the sides down the arm, borrowing its bones as it goes.
-    interface Dot { p: V3; w: W } const arm = num(0.3, 0.92, len) * t.m.upper, N = 52, R = 9;
+    interface Dot { p: V3; w: W } const arm = num(0.3, 0.92, len) * t.m.upper, N = 44, R = 8;
     const front = 0.2, A = Array.from({ length: N + 1 }, (_, i) => num(front, TAU - front, i / N));
     const col = (a: number): Dot[] => {
       const c = fifth(a), e = Math.min(c, C - c), side: 0 | 1 = c < C / 2 ? 0 : 1, over = bell(e - 9, 6.2) ** 0.5, back = step(9, 17, e), low = num(num(0.82, 0.55, len), num(0.74, 0.44, len), back) - (e < 6 ? (6 - e) * 0.035 * (0.6 + len) : 0), pts: Dot[] = [];
@@ -72,13 +72,15 @@ garments.add(
       }
       return pts;
     };
+    // Sleeves and shoulders well inside the shawl are left out, so a thick jumper cannot push through it.
+    t.hide((part, at, c) => part === 'torso' ? at > t.row(num(0.86, 0.66, len)) && at < t.row(1.0) && Math.min(c, C - c) > 7.5 : (part === 'armL' || part === 'armR') && at < arm * 0.72 && Math.min(c, 20 - c) < 5.5);
     const cols = A.map(col); for (let s = 0; s < 2; s++) { const old = cols.map((x) => x.map((d) => d.p)); for (let i = 1; i < N; i++) for (let r = 1; r <= R; r++) cols[i][r].p = mix(old[i][r], mix(old[i - 1][r], old[i + 1][r], 0.5), 0.5); }
     const find = new Map<V3, W>(), rows = Array.from({ length: R + 1 }, (_, r) => cols.map((x) => { find.set(x[r].p, x[r].w); return x[r].p; })), w = (p: V3): W => find.get(p) ?? [[B.chest, 1]], axis: V3 = [0, 0, -0.02], out = (p: V3): V3 => [p[0] - axis[0], 0.02, p[2] - axis[2]];
     // A band of the fringe colour runs near the edge; the top is rolled softly round the neck.
     sheet(t, rows, w, ink, out); const inner = rows.map((r) => r.map((p) => { const d = norm([p[0], 0, p[2] + 0.02]), q: V3 = [p[0] - d[0] * 0.005, p[1] - 0.001, p[2] - d[2] * 0.005]; find.set(q, w(p)); return q; })); sheet(t, inner.slice(R - 3), w, { ...ink, shade: -0.3 }, out, true); sheet(t, [rows[R], inner[R]], w, { colour: 2 }, () => [0, -1, 0]);
     for (const i of [0, N]) sheet(t, [rows.map((r) => r[i]), inner.map((r) => r[i])], w, { colour: 2 }, () => [i ? 1 : -1, 0, 0.4]);
-    const roll = cols.map((x) => { const p = x[0].p, d = norm([p[0], 0, p[2] + 0.02]), q: V3 = [p[0] + d[0] * 0.003, p[1] - 0.004, p[2] + d[2] * 0.003]; find.set(q, x[0].w); return q; }), near = (p: V3): W => { let b = roll[0], m = 9; for (const q of roll) { const e = (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2; if (e < m) { m = e; b = q; } } return w(b); }; t.cord(roll, 0.0085, near, ink, 6, 36);
-    if (fr > 0.05) for (let i = 0; i < N * 2; i++) { const j = i >> 1, p = mix(rows[R][j], rows[R][j + 1], (i % 2) * 0.5 + 0.25), q = w(rows[R][j]), up = norm(sub(p, rows[R - 1][j])), l = num(0.01, 0.075, fr) * k, end = mad(p, up, l * (0.93 + 0.07 * Math.sin(i * 2.6))); t.cord([p, end], (v) => num(0.0042, 0.0062, v) * g, () => q, { colour: 2 }, 3, 1, 0.7); }
+    const roll = cols.map((x) => { const p = x[0].p, d = norm([p[0], 0, p[2] + 0.02]), q: V3 = [p[0] + d[0] * 0.003, p[1] - 0.004, p[2] + d[2] * 0.003]; find.set(q, x[0].w); return q; }), near = (p: V3): W => { let b = roll[0], m = 9; for (const q of roll) { const e = (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2; if (e < m) { m = e; b = q; } } return w(b); }; t.cord(roll, 0.0085, near, ink, 5, 30);
+    if (fr > 0.05) for (let i = 0; i < N * 1.5; i++) { const x = (i + 0.5) / 1.5, j = Math.floor(x), p = mix(rows[R][j], rows[R][j + 1], x - j), q = w(rows[R][j]), up = norm(sub(p, rows[R - 1][j])), l = num(0.01, 0.075, fr) * k, end = mad(p, up, l * (0.93 + 0.07 * Math.sin(i * 2.6))); t.cord([p, end], (v) => num(0.005, 0.0078, v) * g, () => q, { colour: 2 }, 3, 1, 0.7); }
     // Brooch where the two edges meet
     const m: V3 = mix(rows[2][0], rows[2][N], 0.5); m[2] += 0.006; t.disc({ p: m, n: [0, 0.2, 0.98], w: w0(m) }, 0.0135 * g, 0.006, { colour: 2, surface: 'plastic' }); t.cord([rows[2][0], [m[0], m[1], m[2] - 0.004], rows[2][N]], 0.0045, () => w0(m), ink, 5, 6);
   } },
@@ -87,9 +89,9 @@ garments.add(
     // A hanging curve in front that joins a snug line behind the neck.
     const line = (u: number): V3 => { const a = u * TAU, c = Math.cos(a); if (c < -0.1) { const p = on(t, 1.11, a, 0.003 + r); return [p[0], num(p[1], top, 0.3), p[2]]; } const s = Math.abs(Math.sin(a)), y = num(on(t, 1.09, Math.PI / 2, 0)[1], low, Math.sqrt(Math.max(0, 1 - s ** 2.6)) ** 0.9), x = Math.sign(Math.sin(a)) * half * s ** 0.8; if (y > t.m.pit - 0.01 * k) { const p = on(t, num(1.03, 1.1, step(0.75, 1, s)), a, 0.003 + r); return mix(p, chest(x, Math.min(y, t.m.pit), 0.002 + r), step(0.99, 0.7, s)); } return chest(x, y, 0.002 + r); };
     const P = Array.from({ length: 121 }, (_, i) => line(i / 120)), run = [0]; for (let i = 1; i <= 120; i++) run.push(run[i - 1] + Math.hypot(...sub(P[i], P[i - 1]))); const total = run[120], at = (d: number): V3 => { let i = 0; while (i < 119 && run[i + 1] < d) i++; return mix(P[i], P[i + 1], (d - run[i]) / (run[i + 1] - run[i] || 1)); };
-    t.cord(Array.from({ length: 25 }, (_, i) => line(i / 24)), 0.0013, w, { colour: 'bark' }, 3, 40);
+    t.cord(Array.from({ length: 25 }, (_, i) => line(i / 24)), 0.0013, w, { colour: 'bark' }, 3, 30);
     // Big and small beads take turns; the ones behind the neck are all small.
-    const pair = r * 3.3, n = Math.min(26, Math.floor(total / 2 / pair)); for (const s of [1, -1]) for (let i = 0; i < n; i++) { const d = pair * (i + 0.62), p = at(s > 0 ? d : total - d), q = at(s > 0 ? d + pair * 0.5 : total - d - pair * 0.5), grade = num(1.12, 0.72, i / n); bead(t, p, r * grade, w(p), { colour: 0, surface: 'plastic' }, 7, 4); bead(t, q, r * 0.55, w(q), { colour: 1, surface: 'plastic' }, 5, 3); }
+    const pair = r * 3.3, n = Math.min(22, Math.floor(total / 2 / pair)); for (const s of [1, -1]) for (let i = 0; i < n; i++) { const d = pair * (i + 0.62), p = at(s > 0 ? d : total - d), q = at(s > 0 ? d + pair * 0.5 : total - d - pair * 0.5), grade = num(1.12, 0.72, i / n); bead(t, p, r * grade, w(p), { colour: 0, surface: 'plastic' }, 7, 4); bead(t, q, r * 0.55, w(q), { colour: 1, surface: 'plastic' }, 5, 3); }
     const e = at(0), y = e[1] - r * 2.2, c = chest(0, y, 0.004 + r * 0.5); bead(t, [0, e[1] - r * 0.4, Math.max(e[2], c[2])], r * 0.5, w(e), { colour: 1, surface: 'plastic' }, 5, 3); bead(t, c, r * 1.75, w(c), { colour: 2, surface: 'plastic' }, 10, 6, [0.85, 1.15, 0.5]);
   } },
 );
