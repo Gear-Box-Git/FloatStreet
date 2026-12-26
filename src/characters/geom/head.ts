@@ -49,8 +49,14 @@ export interface HeadSurf {
   lookOf: (id: string) => number;
 }
 
-interface Shape { f: (u: number) => number[]; F: (id: string) => number; body: Body }
+interface Shape { f: (u: number) => number[]; F: (id: string) => number; body: Body; /** Found skull points by (x, y). */ near: Map<number, V3> }
+const shapes = new WeakMap<Body, Shape>();
+/** The skull is the same for every expression, so what has been worked out once is kept. */
 function skullRows(body: Body): Shape {
+  const hit = shapes.get(body); if (hit) return hit; const s = shapeOf(body); shapes.set(body, s); return s;
+}
+const memo = <T>(f: (k: number) => T): ((k: number) => T) => { const m = new Map<number, T>(); return (k) => { let v = m.get(k); if (v === undefined) { v = f(k); if (m.size < 30000) m.set(k, v); } return v; }; };
+function shapeOf(body: Body): Shape {
   const F = (id: string) => pm(body.face[id]), child = body.age === 'child', elder = body.age === 'elder', masc = sat((0.55 - body.chest) * 2) * (child ? 0 : 1), fat = Math.max(-0.5, pm(body.weight));
   const J = F('jaw') * 0.75 + masc * 0.5 + fat * 0.45 + (child ? 0.15 : 0), C = -F('chin') * 0.9 + (child ? 0.5 : 0) - masc * 0.25, D = F('chinDepth') * 0.6, K = F('cheeks') * 0.35 + (child ? 0.35 : 0) + fat * 0.2, sag = elder ? 0.25 : 0;
   //  u   yF     zF       xS          yS    zS    yB    zB    nF   nB
@@ -74,7 +80,7 @@ function skullRows(body: Body): Shape {
     [16, 23.1, 3.0, 3.6, 23.05, -1.3, 22.95, -5, 2, 2],
     [17, 23.75, 0.6, 1.6, 23.75, -1.3, 23.7, -3, 2, 2],
   ];
-  return { f: curve(rows), F, body };
+  return { f: memo(curve(rows)), F, body, near: new Map() };
 }
 function onSkull(s: Shape, u: number, a: number): V3 {
   const [yF, zF, xS, yS, zS, yB, zB, nF, nB] = s.f(u), sn = Math.sin(a), c = Math.cos(a), n = c >= 0 ? nF : nB, z = Math.abs(c) ** (2 / n);
@@ -82,13 +88,15 @@ function onSkull(s: Shape, u: number, a: number): V3 {
 }
 /** Find the skull point in front of (x, y). */
 function skullAt(s: Shape, x: number, y: number): V3 {
+  const key = Math.round((x + 20) * 1e4) * 1e7 + Math.round((y + 20) * 1e4), hit = s.near.get(key); if (hit) return hit;
   let u = 6, a = 0.3 * Math.sign(x || 1), p: V3 = [0, 0, 0];
   for (let i = 0; i < 9; i++) {
+    const u0 = u, a0 = a;
     p = onSkull(s, u, a);
     const du = onSkull(s, u + 0.05, a), slope = (du[1] - p[1]) / 0.05 || 1; u = Math.max(0, Math.min(16, u + (y - p[1]) / slope));
-    const q = onSkull(s, u, a), da = onSkull(s, u, a + 0.01), k = (da[0] - q[0]) / 0.01 || 8; a = Math.max(-1.45, Math.min(1.45, a + (x - q[0]) / k));
+    const q = onSkull(s, u, a), da = onSkull(s, u, a + 0.01), k = (da[0] - q[0]) / 0.01 || 8; a = Math.max(-1.45, Math.min(1.45, a + (x - q[0]) / k)); if (Math.abs(u - u0) + Math.abs(a - a0) < 1e-5) break;
   }
-  return onSkull(s, u, a);
+  p = onSkull(s, u, a); s.near.set(key, p); return p;
 }
 
 /** Soft pushes on the clay: centre, reach and direction. Everything on the face comes from this list. */
@@ -120,7 +128,7 @@ const mould = (p: V3, list: Push[]): V3 => {
 
 const EB = { c0: 3, c1: 10, r0: 0, r1: 0 }, MB = { c: 6 };
 /** Row heights as skull row numbers. The eye and mouth gaps sit between the marked rows. */
-const ROWS = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.85, /* nose */ 7.15, 7.4, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.7, 12.3, 13, 13.7, 14.4, 15.1, 15.7, 16.3, 17];
+const ROWS = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.85, /* nose */ 7.15, 7.4, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17];
 const MR0 = 7, MR1 = 11, ER0 = 18, ER1 = 24;
 
 export interface HeadPart { /** Body-space points, same order for every expression. */ p: V3[]; w: W[]; c: RGB[]; faces: number[][]; /** Set for faces a full head of hair hides. */ scalp: boolean[] }
@@ -295,7 +303,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
   const big = 1 + F('ears') * 0.22 + (elder ? 0.1 : 0), flare = 0.32 + F('ears') * 0.14;
   for (const sd of [1, -1]) {
     // Rim, fold and bowl as rings of a lopsided oval that stands off the side of the head.
-    const N = 12, prof: [number, number, number][] = [[1.0, 0, 0], [1.05, 0.3, 0], [0.98, 0.52, 0], [0.84, 0.42, 0.25], [0.66, 0.34, 0.3], [0.48, 0.3, 0.2], [0.3, -0.02, 0.6], [0.12, -0.12, 0.7]], rows: number[][] = [];
+    const N = 12, prof: [number, number, number][] = [[1.0, 0, 0], [1.05, 0.34, 0], [0.96, 0.52, 0], [0.8, 0.4, 0.28], [0.54, 0.32, 0.24], [0.28, -0.04, 0.6]], rows: number[][] = [];
     prof.forEach(([r, hgt, shade], j) => {
       const row: number[] = [];
       for (let i = 0; i < N; i++) {

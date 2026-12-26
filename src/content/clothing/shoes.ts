@@ -26,13 +26,13 @@ function pair(t: Tailor, o: Last, extra: (side: 0 | 1, s: number, on: (z: number
       const [fy, fz, by, bz, hw] = f(u), c = -Math.cos(a), sn = Math.sin(a), q = (sn + 1) / 2, n = 2.4, x = Math.sign(c) * Math.abs(c) ** (2 / n), lead = u > 5 ? -c * 0.012 * (u - 5) / 4 : 0, up = u > 3.5 ? Math.abs(sn) ** (2 / n) * Math.sign(sn) * 0.5 + 0.5 : q;
       return [cx + s * x * (hw * o.wide + lift) * g + s * (u > 4 ? 0.004 : 0), (num(by, fy, up) + lift * (sn > 0 ? sn : 0)) * k, (num(bz, fz, u > 3.5 ? up : q) + lead + lift * (u > 7 ? 1 : u < 3 && sn < 0 ? -1 : 0)) * k];
     };
-    const ink: Ink = { colour: 0, surface: o.surface }, us = [0, 0.6, 1.4, 2.3, 3, 4, 5, 6.2, 7.3, 8.2, 9], rows = us.map((u) => Array.from({ length: N + 1 }, (_, i) => pt(u, (i / N) * Math.PI * 2)));
+    const ink: Ink = { colour: 0, surface: o.surface }, us = [0, 0.8, 1.8, 3, 4.2, 5.6, 7, 8.2, 9], rows = us.map((u) => Array.from({ length: N + 1 }, (_, i) => pt(u, (i / N) * Math.PI * 2)));
     const end = rows[rows.length - 1], tip: V3 = [cx + s * 0.005, end[0][1], end[Math.round(N / 4)][2] + 0.002]; rows.push(end.map(() => [...tip] as V3)); t.grid(rows, w, ink, side === 0);
     // Rolled collar
-    t.cord(Array.from({ length: 13 }, (_, i) => pt(0, (i / 12) * Math.PI * 2)), 0.004 * k, w, { ...ink, shade: -0.12 }, 5, 16);
+    t.cord(Array.from({ length: 13 }, (_, i) => pt(0, (i / 12) * Math.PI * 2)), 0.004 * k, w, { ...ink, shade: -0.12 }, 4, 14);
     t.grid([Array.from({ length: N + 1 }, (_, i) => pt(0, (i / N) * Math.PI * 2)), Array.from({ length: N + 1 }, (_, i) => { const p = pt(0.6, (i / N) * Math.PI * 2, -0.004); return [p[0], p[1] - 0.004, p[2]] as V3; })], w, { colour: 'soot', surface: o.surface }, side === 1);
     // Sole: the footprint, a little wider than the shoe, with a heel.
-    const print = (y: number, out: number) => Array.from({ length: 23 }, (_, i) => { const a = (i / 22) * Math.PI * 2, z = num(-0.072 - out, z1 + 0.006 + out, (1 - Math.cos(a)) / 2), q = (z + 0.072) / (z1 + 0.078), hw = (num(0.036, 0.047, step(0.15, 0.7, q)) - 0.004 * step(0.3, 0.45, q) * step(0.62, 0.45, q)) * o.wide + out, x = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.62 * hw; return [cx + s * (x * g + (q > 0.4 ? 0.004 : 0) - (q > 0.75 ? (q - 0.75) * 0.03 : 0)), y * k, z * k] as V3; });
+    const print = (y: number, out: number) => Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2, z = num(-0.072 - out, z1 + 0.006 + out, (1 - Math.cos(a)) / 2), q = (z + 0.072) / (z1 + 0.078), hw = (num(0.036, 0.047, step(0.15, 0.7, q)) - 0.004 * step(0.3, 0.45, q) * step(0.62, 0.45, q)) * o.wide + out, x = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.62 * hw; return [cx + s * (x * g + (q > 0.4 ? 0.004 : 0) - (q > 0.75 ? (q - 0.75) * 0.03 : 0)), y * k, z * k] as V3; });
     const cup = (y: number) => [...print(y, 0)].map((p) => [cx, p[1], num(p[2], 0.06, 0.6)] as V3), sole: Ink = { colour: 1, surface: o.surface };
     t.grid([cup(0.001), print(0.001, -0.002), print(o.sole * 0.75, 0.0035), print(o.sole + 0.003, 0.0015), print(o.sole + 0.004, -0.004), cup(o.sole + 0.002)], w, sole, side === 0);
     extra(side, s, pt, w);
@@ -42,7 +42,7 @@ function pair(t: Tailor, o: Last, extra: (side: 0 | 1, s: number, on: (z: number
 function socks(t: Tailor, high: number, from: number, colour: string): void {
   if (high < 0.03) return;
   for (const side of [0, 1] as const) {
-    const y1 = t.m.ankle + from * t.m.k + high * 0.2 * t.m.k, y0 = t.m.ankle - 0.004, rows = Array.from({ length: 7 }, (_, i) => Array.from({ length: 23 }, (_, c) => { const s = t.limb('leg', side, num(y0, y1, i / 6), c), h = i === 6 ? 0.001 : i > 3 ? 0.0045 : 0.003; return [s.p[0] + s.n[0] * h, s.p[1], s.p[2] + s.n[2] * h] as V3; }));
+    const y1 = t.m.ankle + from * t.m.k + high * 0.2 * t.m.k, y0 = t.m.ankle - 0.004, rows = Array.from({ length: 5 }, (_, i) => Array.from({ length: 23 }, (_, c) => { const s = t.limb('leg', side, num(y0, y1, i / 4), c), h = i === 4 ? 0.001 : i > 2 ? 0.0045 : 0.003; return [s.p[0] + s.n[0] * h, s.p[1], s.p[2] + s.n[2] * h] as V3; }));
     if (t.hidden(side ? 'legR' : 'legL', y1, 3)) continue; // under trousers
     t.grid(rows, (p) => t.limb('leg', side, p[1], 4).w, { colour }, side === 1);
   }
@@ -50,15 +50,15 @@ function socks(t: Tailor, high: number, from: number, colour: string): void {
 garments.add(
   { id: 'shoes-trainers', cut(t) {
     pair(t, { sole: 0.024, top: 0.012, toe: 0.012, wide: 1.06, heel: 0, surface: 'plastic', vamp: 0.008 }, (_side, _s, on, w) => {
-      for (let i = 0; i < 4; i++) { const u = 1.9 + i * 0.95; t.cord([1.05, 1.3, 1.57, 1.84, 2.09].map((a) => on(u, a, 0.004)), 0.0032, w, { colour: 2 }, 5, 6); }
-      t.cord([on(1.2, 1.2, 0.006), on(1.1, 1.57, 0.014), on(1.2, 1.94, 0.006)], 0.0032, w, { colour: 2 }, 5, 6);
+      for (let i = 0; i < 4; i++) { const u = 1.9 + i * 0.95; t.cord([1.05, 1.3, 1.57, 1.84, 2.09].map((a) => on(u, a, 0.004)), 0.0032, w, { colour: 2, surface: 'plastic' }, 4, 4); }
+      t.cord([on(1.2, 1.2, 0.006), on(1.1, 1.57, 0.014), on(1.2, 1.94, 0.006)], 0.0032, w, { colour: 2, surface: 'plastic' }, 4, 4);
     });
     socks(t, t.s('sock'), 0.012, 'white');
   } },
   { id: 'shoes-loafers', cut(t) {
     pair(t, { sole: 0.016, top: 0.0, toe: 0.01, wide: 1.0, heel: 0.01, surface: 'plastic', vamp: 0 }, (side, _s, on, w) => {
-      const strip = (us: number[], a0: number, a1: number, lift: number, ink: Ink) => { const e = us.length - 1, row = (u: number, h: number) => Array.from({ length: 11 }, (_, i) => on(u, num(a0, a1, i / 10), i % 10 ? h : -0.002)); t.grid([row(us[0], -0.002), ...us.map((u) => row(u, lift)), row(us[e], -0.002)], w, ink, side === 0); };
-      strip([4.7, 5.6, 6.5, 7.1], 0.75, Math.PI - 0.75, 0.0022, { colour: 0, shade: 0.05, surface: 'plastic' });
+      const strip = (us: number[], a0: number, a1: number, lift: number, ink: Ink) => { const e = us.length - 1, row = (u: number, h: number) => Array.from({ length: 9 }, (_, i) => on(u, num(a0, a1, i / 8), i % 8 ? h : -0.002)); t.grid([row(us[0], -0.002), ...us.map((u) => row(u, lift)), row(us[e], -0.002)], w, ink, side === 0); };
+      strip([4.7, 5.9, 7.1], 0.75, Math.PI - 0.75, 0.0022, { colour: 0, shade: 0.05, surface: 'plastic' });
       strip([3.0, 3.6, 4.4], 0.15, Math.PI - 0.15, 0.004, { colour: 2, surface: 'plastic' });
     });
     socks(t, t.s('sock'), 0.0, 'chalk');
@@ -66,7 +66,7 @@ garments.add(
   { id: 'shoes-boots', cut(t) {
     const h = num(0.03, 0.14, t.s('height'));
     pair(t, { sole: 0.026, top: h, toe: 0.014, wide: 1.1, heel: 0.012, surface: 'plastic', vamp: 0.01 }, (_side, _s, on, w) => {
-      for (let i = 0; i < 5; i++) t.cord([1.0, 1.3, 1.57, 1.84, 2.14].map((a) => on(0.35 + i * 0.75, a, 0.0035)), 0.003, w, { colour: 2 }, 5, 6);
+      for (let i = 0; i < 5; i++) t.cord([1.0, 1.3, 1.57, 1.84, 2.14].map((a) => on(0.35 + i * 0.75, a, 0.0035)), 0.003, w, { colour: 2, surface: 'plastic' }, 4, 4);
     });
   } },
 );

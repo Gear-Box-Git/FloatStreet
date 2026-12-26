@@ -194,11 +194,11 @@ export class Tailor {
   /* ----- Finishing ----- */
   /** Turn an open edge back on itself so cloth has thickness. `inward` leads back under the cloth. */
   hem(buf: Buf, edge: number[], next: number[], ink: Ink, thick = 0.004, depth = 0.014, flip = false): void {
-    const b = this.buf(ink), c = tint(this.rgb(ink), [0, 0, 0], 0.45), rows: number[][] = [[], [], []];
+    const b = this.buf(ink), c = tint(this.rgb(ink), [0, 0, 0], 0.45), rows: number[][] = [[], []];
     const mid = edge.reduce<V3>((a, i) => mad(a, buf.verts[i].p, 1 / edge.length), [0, 0, 0]);
     edge.forEach((i, k) => {
       const v = buf.verts[i], up = norm(sub(buf.verts[next[k]].p, v.p)), inn = norm(sub(mid, v.p)), p = mad(v.p, inn, thick);
-      rows[0].push(b.v(v.p, buf.verts[i].c, v.w, v.uv, v.ink)); rows[1].push(b.v(mad(p, up, -0.0005), c, v.w, v.uv, v.ink && c)); rows[2].push(b.v(mad(mad(p, up, depth), inn, 0.002), c, v.w, v.uv, v.ink && c));
+      rows[0].push(b.v(v.p, buf.verts[i].c, v.w, v.uv, v.ink)); rows[1].push(b.v(mad(mad(p, up, depth), inn, 0.002), c, v.w, v.uv, v.ink && c));
     });
     b.sheet(rows, !flip);
   }
@@ -227,8 +227,8 @@ export class Tailor {
   }
   button(on: Panel, x: number, y: number, r: number, lift: number, ink: Ink, back = false): void { const s = on.at(x, y, lift, back); this.disc(s, r, 0.003, ink); }
   disc(s: Spot, r: number, h: number, ink: Ink): void {
-    const b = this.buf(ink), c = this.rgb(ink), u = norm(cross([0, 1, 0], s.n)), v = cross(s.n, u), rows: number[][] = [], N = 10;
-    for (const [q, z] of [[1, -0.003], [1, h * 0.7], [0.8, h], [0, h * 0.8]]) rows.push(Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2; return b.v(add(mad(s.p, s.n, z), add(mul(u, Math.cos(a) * r * q), mul(v, Math.sin(a) * r * q))), c, s.w, [0, 0]); }));
+    const b = this.buf(ink), c = this.rgb(ink), u = norm(cross([0, 1, 0], s.n)), v = cross(s.n, u), rows: number[][] = [], N = 8;
+    for (const [q, z] of [[1, -0.003], [0.94, h * 0.8], [0, h]]) rows.push(Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2; return b.v(add(mad(s.p, s.n, z), add(mul(u, Math.cos(a) * r * q), mul(v, Math.sin(a) * r * q))), c, s.w, [0, 0]); }));
     b.sheet(rows);
   }
   /** Round cord through points, each with its own bones. */

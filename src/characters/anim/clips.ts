@@ -125,7 +125,7 @@ const CLIPS: Record<Anim, Clip> = {
 };
 export const PROPS: Partial<Record<Anim, [Prop, Side][]>> = { read: [['book', 'L']], drink: [['mug', 'R']], eat: [['spoon', 'R'], ['bowl', 'L']], cook: [['spoon', 'R']], garden: [['can', 'R']], fish: [['rod', 'R']], carry: [['box', 'L']], 'work-hands': [['spanner', 'R']] };
 
-export const knownAnim = (a: string): Anim => (a in CLIPS ? (a as Anim) : 'idle');
+export const knownAnim = (a: string): Anim => (a in CLIPS ? (a as Anim) : a.startsWith('sit') ? 'sit' : /^(walk|run)/.test(a) ? 'walk' : 'idle');
 /** Work out a whole frame. */
 export function pose(p: Poser, anim: Anim, c: Ctx): void {
   p.reset();

@@ -141,7 +141,7 @@ export function buildBody(m: Measures, rig: Rig): BodySurf {
     for (let r = hole0; r < hole1; r++) loop.push(torso[r][col(HOLE.c1)]);
     for (let c = HOLE.c1; c > mid; c--) loop.push(torso[hole1][col(c)]);
     const bone = fromBone(rig, `swing${side}`), L = m.upper, F = m.fore;
-    const ts = [0.012, 0.03, 0.05, 0.075, 0.105].map((x) => x * g).concat([0.48, 0.62, 0.75, 0.86, 0.94, 1, 1.06, 1.14, 1.26, 1.42, 1.6, 1.78, 1.92, 2].map((x) => (x <= 1 ? x * L : L + (x - 1) * F)));
+    const ts = [0.012, 0.03, 0.05, 0.075, 0.105].map((x) => x * g).concat([0.5, 0.7, 0.86, 0.94, 1, 1.06, 1.15, 1.32, 1.55, 1.8, 2].map((x) => (x <= 1 ? x * L : L + (x - 1) * F)));
     const rows = [[...loop, loop[0]]], dist = [0];
     ts.forEach((t, j) => {
       const [rl, rf, sh] = arm(t <= L ? t / L : 1 + (t - L) / F), join = step(-1.2, 4, j), row: number[] = [];
@@ -165,7 +165,7 @@ export function buildBody(m: Measures, rig: Rig): BodySurf {
   for (const [side, s] of [['L', 1], ['R', -1]] as const) {
     const loop: number[] = []; for (let c = 0; c <= TC / 2; c++) loop.push(torso[0][s > 0 ? c : (TC - c) % TC]);
     loop.push(...[...bridge].reverse());
-    const rows = [[...loop, loop[0]]], hs = [0, 0.05, 0.1, 0.16, 0.24, 0.34, 0.46, 0.58, 0.7, 0.8, 0.88, 0.94, 1, 1.06, 1.13, 1.22, 1.34, 1.48, 1.64, 1.8, 1.92, 2], dist = [p[loop[4]][1]];
+    const rows = [[...loop, loop[0]]], hs = [0, 0.05, 0.1, 0.17, 0.28, 0.44, 0.62, 0.8, 0.9, 0.95, 1, 1.05, 1.12, 1.26, 1.45, 1.7, 1.9, 2], dist = [p[loop[4]][1]];
     const y0 = m.crotch + 0.02 * k;
     hs.forEach((h, j) => {
       const y = h <= 1 ? num(y0, m.knee, h) : num(m.knee, m.ankle, h - 1), [rx, rf, rb] = leg(h), join = step(-1.5, 3.2, j), row: number[] = [];
@@ -234,7 +234,7 @@ function hand(m: Measures, rig: Rig, side: string, s: number, wrist: number[], v
 
   function tube(base: number[], o: V3, dir: V3, length: number, r: number, thumb: boolean, sgn: number, bones: [number, number], from: number): void {
     const d = norm(dir), across: V3 = norm([0, d[2], -d[1]]), side: V3 = [sgn, 0, 0];
-    const back = norm(sub(side, mul(d, dot(side, d)))), joints = thumb ? [0.2, 0.38, 0.5, 0.6, 0.76, 0.92, 1] : [0.12, 0.32, 0.45, 0.55, 0.74, 0.93, 1];
+    const back = norm(sub(side, mul(d, dot(side, d)))), joints = thumb ? [0.2, 0.42, 0.58, 0.8, 0.93, 1] : [0.12, 0.38, 0.52, 0.74, 0.93, 1];
     let prev = base;
     joints.forEach((t, j) => {
       const tip = t >= 0.92, knuck = Math.abs(t - 0.46) < 0.02 ? 1.06 : 1, R = r * num(1.02, 0.84, t) * knuck * (t === 1 ? 0.5 : t > 0.9 ? 0.83 : 1), row: number[] = [];

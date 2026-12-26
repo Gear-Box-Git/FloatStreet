@@ -42,7 +42,7 @@ garments.add(
     t.grid([ring(0.15, 0.3), ring(0.5, 0.4), ring(0.5, 2.6), ring(0.2, 2.7)], headW, { colour: 2 });
   } },
   { id: 'hat-hijab', hair: 'hide', cut(t) {
-    const d = t.s('drape'), ink: Ink = { colour: 0, print: true }, C: V3 = [0, 11.2, -1], M = 34, R = 11;
+    const d = t.s('drape'), ink: Ink = { colour: 0, print: true }, C: V3 = [0, 11.2, -1], M = 30, R = 10;
     // Rings run from the edge around the face back to a point behind the crown.
     const ring = (q: number, inner = 0): V3[] => Array.from({ length: M + 1 }, (_, i) => {
       const a = (i / M) * Math.PI * 2, sx = Math.sin(a), cy = Math.cos(a), open = cy > 0 ? 6.1 : 11.7;
@@ -68,10 +68,10 @@ garments.add(
   { id: 'glasses-round', cut(t) {
     const r = num(1.75, 2.6, t.s('size')), gap = pm(t.body.face.eyeGap) * 0.28, ex = EYE.x * 24 + gap * 0.7, y = EYE.y * 24 - 0.12, z = (EYE.z + EYE.r) * 24 + 1.0, pl = 'plastic' as const, th = 0.16 * t.head.scale, P = t.head.place;
     for (const s of [1, -1]) {
-      t.cord(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2, x = Math.cos(a) * r; return P([s * (ex + x), y + Math.sin(a) * r * 0.96, z - 0.045 * (x + ex) ** 1.3]); }), th, headW, { colour: 0, surface: pl }, 6, 28);
-      const h = [s * (ex + r), y + 0.5, z - 0.045 * (ex + r) ** 1.3] as V3; t.cord([P(h), P([s * (ex + r + 0.55), y + 0.6, h[2] - 0.5]), P([s * 7.35, y + 0.75, 3]), P([s * 7.75, y + 0.7, 0.2]), P([s * 7.75, y - 0.6, -1.6])], th * 0.85, headW, { colour: 1, surface: pl }, 6, 12);
+      t.cord(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2, x = Math.cos(a) * r; return P([s * (ex + x), y + Math.sin(a) * r * 0.96, z - 0.045 * (x + ex) ** 1.3]); }), th, headW, { colour: 0, surface: pl }, 5, 24);
+      const h = [s * (ex + r), y + 0.5, z - 0.045 * (ex + r) ** 1.3] as V3; t.cord([P(h), P([s * (ex + r + 0.55), y + 0.6, h[2] - 0.5]), P([s * 7.35, y + 0.75, 3]), P([s * 7.75, y + 0.7, 0.2]), P([s * 7.75, y - 0.6, -1.6])], th * 0.85, headW, { colour: 1, surface: pl }, 4, 8);
     }
-    t.cord([P([ex - r, y + 0.35, z - 0.05]), P([0, y + 0.75, z + 0.5]), P([-(ex - r), y + 0.35, z - 0.05])], th, headW, { colour: 2, surface: pl }, 6, 8);
+    t.cord([P([ex - r, y + 0.35, z - 0.05]), P([0, y + 0.75, z + 0.5]), P([-(ex - r), y + 0.35, z - 0.05])], th, headW, { colour: 2, surface: pl }, 5, 5);
   } },
 );
 /** Soft loops of cloth round the neck. */
@@ -82,7 +82,7 @@ export function cowl(t: Tailor, r: number, loops: number, ink: Ink, off: number)
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * Math.PI * 2, f = (a / (Math.PI * 2)) * 36, i0 = Math.floor(f) % 36, p = lo(a), q = t.torso(t.row(1.1), i0 + 1).p, u = f - Math.floor(f), c: V3 = [num(p[0], q[0], u), num(p[1], q[1], u), num(p[2], q[2], u)], d: V3 = [Math.sin(a), 0, Math.cos(a)], sag = 0.012 * k * Math.cos(a) * j;
       const o: V3 = [c[0] + d[0] * (out + r * 0.25), t.m.pit + 0.032 * k + up - sag + 0.018 * k * -Math.cos(a), c[2] + d[2] * (out + r * 0.3) + 0.004]; const thick = r * (0.52 + 0.06 * Math.sin(a * 3 + j * 2));
-      rows.push(Array.from({ length: 9 }, (_, m) => { const b = (m / 8) * Math.PI * 2, rr = thick * (1 + 0.07 * Math.sin(b * 3 + a * 4 + j)); return [o[0] + d[0] * Math.cos(b) * rr, o[1] + Math.sin(b) * rr * 0.92, o[2] + d[2] * Math.cos(b) * rr] as V3; }));
+      rows.push(Array.from({ length: 8 }, (_, m) => { const b = (m / 7) * Math.PI * 2, rr = thick * (1 + 0.07 * Math.sin(b * 3 + a * 4 + j)); return [o[0] + d[0] * Math.cos(b) * rr, o[1] + Math.sin(b) * rr * 0.92, o[2] + d[2] * Math.cos(b) * rr] as V3; }));
     }
     t.grid(rows, () => [[B.neck, 0.55], [B.chest, 0.45]], ink, true);
   }

@@ -45,6 +45,9 @@ export class Barber {
   shell(cols: number[], rows: number, at: (q: number, a: number) => V3, o: { curly?: boolean; colour?: (q: number, a: number, p: V3) => RGB; w?: (p: V3) => W; flip?: boolean; keep?: (q: number, a: number) => boolean } = {}): number[][] {
     const out: number[][] = [];
     for (let r = 0; r <= rows; r++) { const q = r / rows; out.push(cols.map((a) => { const p = at(q, a); return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? this.crownUv(p) : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
+    // Close the crown, where every column meets.
+    const crown = Array.from({ length: 16 }, (_, i) => at(1, (i / 16) * Math.PI * 2)), mid = crown.reduce<V3>((s, p) => mad(s, p, 1 / 16), [0, 0, 0]);
+    if (mid[1] > 20) { const p: V3 = [mid[0], mid[1] + 0.12, mid[2]], id = this.vert(p, o.colour?.(1, 0, p) ?? this.main, o.curly ? this.crownUv(p) : [0, 0.2], o.curly, o.w); out.push(cols.map(() => id)); }
     (o.curly ? this.curly : this.straight).sheet(out, o.flip, o.keep && ((r, c) => o.keep!(r / rows, cols[c]))); return out;
   }
   /** One lock along a path. Wide in the middle, folded down its length, sharp at the tip. */

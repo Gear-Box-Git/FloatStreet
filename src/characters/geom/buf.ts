@@ -57,13 +57,17 @@ export class Buf {
     this.verts.push(...o.verts); for (const t of o.tris) this.tris.push(t + n); this.tags.push(...o.tags);
     for (const [k, m] of o.morphs) for (const [i, d] of m) this.morph(k, i + n, d);
   }
-  normals(at: (i: number) => V3 = (i) => this.verts[i].p): Float32Array {
-    const n = this.verts.length, key = new Map<string, number>(), id = new Int32Array(n), acc = new Float64Array(n * 3);
-    // Group by rest position, so corners that start together stay smooth when the face moves.
+  /** Group by rest position, so corners that start together stay smooth when the face moves. */
+  private groups(): Int32Array {
+    const n = this.verts.length, key = new Map<string, number>(), id = new Int32Array(n);
     for (let i = 0; i < n; i++) {
       const v = this.verts[i], k = `${Math.round(v.p[0] * 2e4)},${Math.round(v.p[1] * 2e4)},${Math.round(v.p[2] * 2e4)},${v.g ?? 0}`;
       const j = key.get(k); if (j === undefined) { key.set(k, i); id[i] = i; } else id[i] = j;
     }
+    return id;
+  }
+  private normals(id: Int32Array, at: (i: number) => V3 = (i) => this.verts[i].p): Float32Array {
+    const n = this.verts.length, acc = new Float64Array(n * 3);
     for (let t = 0; t < this.tris.length; t += 3) {
       const a = at(this.tris[t]), b = at(this.tris[t + 1]), c = at(this.tris[t + 2]);
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -78,7 +82,7 @@ export class Buf {
   geometry(morphNames: string[] = []): BufferGeometry {
     const used = new Int32Array(this.verts.length).fill(-1), list: number[] = [];
     for (const t of this.tris) if (used[t] < 0) used[t] = list.push(t) - 1;
-    const n = list.length, all = this.normals(), g = new BufferGeometry();
+    const n = list.length, id = this.groups(), all = this.normals(id), g = new BufferGeometry();
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
     const ink = this.verts.some((v) => v.ink) ? new Float32Array(n * 3) : null;
     list.forEach((s, i) => {
@@ -96,7 +100,7 @@ export class Buf {
       for (const name of morphNames) {
         const m = this.morphs.get(name), dp = new Float32Array(n * 3), dn = new Float32Array(n * 3);
         if (m) {
-          const moved = this.normals((i) => { const p = this.verts[i].p, d = m.get(i); return d ? [p[0] + d[0], p[1] + d[1], p[2] + d[2]] : p; });
+          const moved = this.normals(id, (i) => { const p = this.verts[i].p, d = m.get(i); return d ? [p[0] + d[0], p[1] + d[1], p[2] + d[2]] : p; });
           list.forEach((s, i) => { const d = m.get(s); if (d) dp.set(d, i * 3); for (let k = 0; k < 3; k++) dn[i * 3 + k] = moved[s * 3 + k] - all[s * 3 + k]; });
         }
         const a = new Float32BufferAttribute(dp, 3), b = new Float32BufferAttribute(dn, 3); a.name = b.name = name;

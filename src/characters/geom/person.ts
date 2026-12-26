@@ -7,6 +7,10 @@ import { Barber, hairStyles } from './barber';
 import { buildEyes, buildHead, EXPRESSIONS, headSurf, type HeadPart } from './head';
 import { makeRig, measure, type Measures, type Rig } from './rig';
 import { garments, Tailor } from './tailor';
+import { thin } from './thin';
+
+/** Most triangles a person may use, and what a wheelchair may add. */
+export const LIMIT = 13800, CHAIR = 3200;
 
 /** Turns a resident into meshes. No screen needed, so tests can check fit and budgets. */
 export const TAGS = ['skin', 'hair', 'beard', 'hat', 'scarf', 'top', 'coat', 'legs', 'shoes', 'glasses', 'dress', 'aid'] as const;
@@ -72,5 +76,8 @@ export function buildPerson(r: Resident): Built {
   // Woven cloth is drawn for sofas; people wear a finer thread. Prints keep their true size.
   for (const [key, b] of t.bufs) if (key === 'fabric|') for (const v of b.verts) v.uv = [v.uv[0] * 2.6, v.uv[1] * 2.6];
   for (const [key, b] of t.bufs) if (b.tris.length) parts.push({ key: `art:${key}`, geometry: b.geometry() });
+  // Busy outfits get thinned until they fit; the face, which people look at, keeps every point.
+  const count = (p: Part) => p.geometry.index!.count / 3, big = parts.filter((p) => count(p) > 900 && !/hair|curl|eyes/.test(p.key)), all = parts.reduce((n, p) => n + count(p), 0), room = LIMIT + (r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR : 0), over = all - room;
+  if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum))); }
   return { parts, m, rig };
 }
