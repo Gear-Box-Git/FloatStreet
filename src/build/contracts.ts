@@ -54,8 +54,12 @@ declare module '@/core/store' {
     'access.remove': { house: Id; id: Id };
     'recipe.save': { recipe: Recipe };
     'recipe.remove': { id: Id };
+    /** Put a room, every room joined to it and whatever stands above them on the plinth, or down on the deck. */
+    'room.raise': { house: Id; room: Id; raised: boolean };
   }
 }
+/** What `room.*`, `opening.set` and `item.look` return in `value`: anything else that had to change, in words. */
+export interface BuildOutcome { notes: string[]; /** Items packed into storage. */ stored: Id[]; /** Items moved aside. */ moved: Id[]; /** Steps, ramps or hoists that led nowhere any more. */ removed: Id[] }
 
 /* ---------- The hands-on tools. They own dragging, snapping, the crane and the ghosts. ---------- */
 export type Selection =
@@ -66,15 +70,17 @@ export type Selection =
   | { kind: 'access'; house: Id; id: Id }
   | { kind: 'exterior'; house: Id; part: keyof Exterior };
 export interface DragLabel { title: string; text: string; ok: boolean; x: number; y: number }
+/** Something pulled out of the tray. */
+export type TrayPiece = { kind: 'room'; def: string; furnished: boolean } | { kind: 'item'; def: string; look?: Look; stored?: Id } | { kind: 'opening'; def: string; look?: Look };
 export interface BuildService {
   selection(): Selection | null;
   select(s: Selection | null): void;
   /** The selected thing's box on screen, for the corner brackets and floating toolbar. */
   selectionBox(): { x: number; y: number; w: number; h: number } | null;
   /** The interface calls this when a finger pulls a tile out of the tray. The tool follows that finger from here. */
-  dragFromTray(what: { kind: 'room'; def: string; furnished: boolean } | { kind: 'item'; def: string; look?: Look; stored?: Id }, clientX: number, clientY: number, pointerId: number): void;
+  dragFromTray(what: TrayPiece, clientX: number, clientY: number, pointerId: number): void;
   /** Tap a tile instead of dragging: put it in the first good place, selected. */
-  placeForMe(what: { kind: 'room'; def: string; furnished: boolean } | { kind: 'item'; def: string; look?: Look; stored?: Id }): boolean;
+  placeForMe(what: TrayPiece): boolean;
   /** Speech card beside the thing in hand, for example "Bathroom block / Let go to drop it in". */
   dragLabel(): DragLabel | null;
   rotate(): void; duplicate(): void; store(): void;
@@ -83,7 +89,10 @@ export interface BuildService {
   /** Ramp tool: add or drop a leg, turn the last one, change the width. */
   ramp(action: 'longer' | 'shorter' | 'turn' | 'add-leg' | 'drop-leg' | 'wider' | 'narrower' | 'rail'): void;
   /** Does the current way up work for a wheelchair, and if not, why? */
-  accessReport(house: Id): { ok: boolean; text: string; slope?: number };
+  accessReport(house: Id): { ok: boolean; text: string; slope?: number };   // slope is rise over run: 0.1 is 1 in 10
+  /** Lower the selected room, and those joined to it, to the deck, or raise them on the plinth. Null when nothing suitable is selected. */
+  raised?(): boolean | null;
+  setRaised?(raised: boolean): void;
   onChange(fn: () => void): () => void;
 }
 declare module '@/core/services' { interface ServiceMap { build: BuildService } }

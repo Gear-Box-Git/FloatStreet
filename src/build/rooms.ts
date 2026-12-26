@@ -14,9 +14,9 @@ export function makeRoom(defId: string, at: { x: number; z: number; rot?: Turn; 
   const placed = furnished ? def.furniture.flatMap((f, i): PlacedItem[] => {
     const item = items.find(f.def);
     if (!item) return [];
-    const base = cloneLook(item.look);
+    const base = cloneLook(item.look), under = f.on !== undefined ? def.furniture[f.on] : undefined;
     return [{
-      id: ids[i], def: f.def, at: { kind: 'room', id }, x: f.x, z: f.z, y: f.y ?? 0, rot: f.rot ?? 0,
+      id: ids[i], def: f.def, at: { kind: 'room', id }, x: f.x, z: f.z, y: under ? (under.y ?? 0) + (items.find(under.def)?.top ?? 0) : f.y ?? 0, rot: f.rot ?? 0,
       look: { c: f.look?.c ? [...f.look.c] : base.c, print: f.look?.print ?? base.print, shape: { ...base.shape, ...f.look?.shape } },
       ...(f.on !== undefined ? { on: ids[f.on] } : {}), ...(f.wall ? { wall: f.wall } : {}),
     }];

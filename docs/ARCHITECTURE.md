@@ -29,6 +29,14 @@ Metres. In a house, x runs right, z runs towards the front, y is up from the dec
 
 `deriveLayout(house)` turns rooms into walls, doorways and floors. The renderer, the nav grid and the tools all read that one result, so what you see is what people can walk through.
 
+## Building rules
+`build/rules.ts` answers "may this go here?" with null or one plain sentence, `build/aim.ts` turns a finger into a place, and `build/tools` draws the crane and handles. All commands go through the same rules.
+- Rooms may reach three edges of the raft. A metre along the front and the deck by the gangway stay clear.
+- Furniture never blocks a doorway or the stairs. Joining doorways pick a clear stretch of wall by themselves.
+- Moving a room carries its furniture, its people and its steps. Deck things in the way step aside, or go to storage if the deck is full. The command's `value.notes` says so.
+- You can change only your own house, or one with the fact `lend.<house id>`. Lent houses cost nothing, and their things cannot be packed away.
+- A wheelchair needs 1 in 10 or gentler, 0.9 m of width, and 0.9 m of clear deck at the bottom (`build/wayUp.ts`).
+
 ## Drawing
 A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per surface with colours in the vertices, and prints are a mask with an ink colour in the vertices. A room's furniture is merged again by surface, so a full house is tens of draw calls. UVs are in metres.
 
