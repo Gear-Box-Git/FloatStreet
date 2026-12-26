@@ -39,7 +39,7 @@ export function writeSdp(t: Ticket): string {
   return [
     'v=0', `o=- ${1000 + t.pair} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
     'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...spots(t).map((c) => `a=${c}`),
-    `a=ice-ufrag:${t.ufrag}`, `a=ice-pwd:${t.pwd}`, `a=fingerprint:sha-256 ${hex}`, `a=setup:${t.kind === 'offer' ? 'actpass' : 'active'}`,
+    `a=ice-ufrag:${t.ufrag}`, `a=ice-pwd:${t.pwd}`, `a=fingerprint:sha-256 ${hex}`, `a=setup:${t.kind === 'offer' ? 'actpass' : 'passive'}`,
     'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', '',
   ].join('\r\n');
 }

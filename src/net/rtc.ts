@@ -100,7 +100,10 @@ export async function answerInvitation(code: string, far: boolean): Promise<{ re
   const c = begin(far);
   try {
     await c.reach(t, GUEST_MS);
-    await c.pc.setLocalDescription(await c.pc.createAnswer());
+    // The host opens the encrypted line, since it is the last to be ready. A guest who started would
+    // call into silence, less and less often, and after a few minutes would hardly be calling at all.
+    const { sdp } = await c.pc.createAnswer();
+    await c.pc.setLocalDescription({ type: 'answer', sdp: sdp!.replace('a=setup:active', 'a=setup:passive') });
     await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
     return { reply: pack(readSdp(c.pc.localDescription!.sdp, 'answer', t.pair)), link: c.link, cancel: c.cancel };
   } catch (e) { c.cancel(); throw e; }
