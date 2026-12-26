@@ -38,7 +38,7 @@ export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Us
   return { stand, at: sits ? { ...at, y: floor + (use.anim === 'sleep' ? use.spot.y ?? 0 : 0) } : stand, face: turn, sits };
 }
 
-export interface UseOptions { minutes?: number; anim?: string; doing?: string; until?: () => boolean; gives?: Use['gives'] }
+export interface UseOptions { minutes?: number; anim?: string; doing?: string; /** Said while walking there. */ going?: string; until?: () => boolean; gives?: Use['gives'] }
 export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions = {}): Script {
   const house = houseOf(c, m.actor.house), placed = house?.items[item], use = itemDefs.find(placed?.def ?? '')?.uses?.find((u) => u.id === useId);
   if (!house || !placed || !use || taken(c, m, item, placed.def, use)) return false;
@@ -47,7 +47,7 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
   try {
     let nav = navFor(c, m)!, box = nav.boxes.get(item), st = box && stationFor(c, m, nav, box, use);
     if (!st) return false;
-    m.actor.doing = `Off to ${use.label.charAt(0).toLowerCase()}${use.label.slice(1)}`;
+    m.actor.doing = o.going ?? `Off to ${use.label.charAt(0).toLowerCase()}${use.label.slice(1)}`;
     if (!(yield* walkTo(c, m, st.stand))) return false;
     // It may have been moved or packed away while they walked.
     nav = navFor(c, m)!; box = nav.boxes.get(item);

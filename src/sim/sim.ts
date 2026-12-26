@@ -337,8 +337,11 @@ export class Sim implements SimService, Ctx {
       if (!o || o === m) return false;
       if (o.chat) c.interrupt(o);
       m.actor.doing = `Off to see ${resident(c, other)!.name}`;
-      if (!o.actor.house) { const h = resident(c, other)!.home || c.game.store.state.player.house; if (houseOf(c, h)) c.start(o, travel(c, o, h, undefined, PACE.brisk), 'order'); for (let t = 0; !o.actor.house && t < 90;) t += yield; }
-      if (o.actor.house && o.actor.house !== m.actor.house && !(yield* travel(c, m, o.actor.house, undefined, PACE.brisk))) return false;
+      // They may be going out just as we come in, so look twice before giving up.
+      for (let go = 0; go < 4 && (!go || o.actor.house !== m.actor.house); go++) {
+        if (!o.actor.house) { const h = resident(c, other)!.home || c.game.store.state.player.house; if (houseOf(c, h)) c.start(o, travel(c, o, h, undefined, PACE.brisk), 'order'); for (let t = 0; !o.actor.house && t < 90;) t += yield; }
+        if (o.actor.house && o.actor.house !== m.actor.house && !(yield* travel(c, m, o.actor.house, undefined, PACE.brisk))) return false;
+      }
       const stay = function* (): Script { yield* standUp(c, o); for (let t = 0; t < 60;) { t += yield; turnTowards(o, angleTo(o.actor, m.actor), 0.05, 4); } return true; };
       if (o.asleep || !o.perch) c.start(o, stay());
       const near = yield* approach(c, m, o, PACE.brisk);
