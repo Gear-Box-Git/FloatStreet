@@ -44,7 +44,7 @@ garments.add(
   { id: 'hat-turban', hair: 'tuck', cut(t) {
     const f = t.s('full'), k = t.head.scale, P = t.head.place, ink: Ink = { colour: 0 }, big = num(1.5, 3.4, f);
     // Under wrap shows as a small triangle over the brow and closes the head behind.
-    const y = (a: number) => { const x = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return num(num(16.3, 12.0, step(0.25, 1.4, x)), 6.4, step(1.55, 2.7, x)); };
+    const y = (a: number) => { const x = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return num(num(16.3, 14.2, step(0.3, 1.0, x)), 7.6, step(1.7, 2.8, x)); };
     sheet(t, [0, 0.35].map((q) => around(26).map((a) => t.head.skull(a, num(y(a), 23.7, q), 0.85 * k))), onHead, { colour: 1 }, t.head.place([0, 14, -0.8])); wrap(t, y, [[-0.1, 0.3], [-0.1, 0.95], [0.4, 1.0], [0.5, 0.8]], { colour: 1, shade: -0.06 });
     // Long cloth laid in layers. Each turn crosses the brow a little higher, alternating sides, so the front makes a peak.
     const N = 5; for (const s of [1, -1]) for (let j = 0; j < N; j++) {

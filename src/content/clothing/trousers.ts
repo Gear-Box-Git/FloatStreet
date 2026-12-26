@@ -71,8 +71,8 @@ garments.add(
     cord(t, p, yq(t, 0.385), { colour: 2 }, 0.085);
   } },
   { id: 'legs-swim', cut(t) {
-    const w = t.s('width'), l = t.s('length'), ink: Ink = { colour: 0, print: true }, p = trousers(t, { waist: 0.36, hem: num(0.1, 0.54, l), ease: 0.007, width: [num(0.09, 0.105, w), num(0.088, 0.122, w), 0.09], folds: 0.0028, ink, band: { colour: 0, shade: -0.1 } }), { k } = t.m;
-    for (const s of [0, 1] as const) { const at = leg(t, p, s); applique(t, (x, y, h) => { const yy = num(p.y + 0.002, t.m.crotch - 0.004 * k, y); return at(yy, 9 + (x - 0.5) * num(4.6, 1.2, y ** 0.8), h).p; }, 4, 4, 0.0032, near(t, s), { colour: 1 }); const e = p.legs[s].length - 1; t.band(p.p.buf, p.legs[s][e], p.legs[s][e - 1], 0.009, 0.0045, { colour: 1 }, s === 0); }
+    const w = t.s('width'), l = t.s('length'), ink: Ink = { colour: 0, print: true }, p = trousers(t, { waist: 0.36, hem: num(0.17, 0.54, l), ease: 0.008, width: [num(0.09, 0.105, w), num(0.088, 0.122, w), 0.09], folds: 0.0028, ink, band: { colour: 0, shade: -0.1 } }), { k } = t.m;
+    for (const s of [0, 1] as const) { const at = leg(t, p, s); applique(t, (x, y, h) => { const yy = num(p.y + 0.002, t.m.crotch - 0.004 * k, y); return at(yy, 9 + (x - 0.5) * num(4.6, 1.4, y ** 0.8), h).p; }, 4, 7, 0.0062, near(t, s), { colour: 1 }); const e = p.legs[s].length - 1; t.band(p.p.buf, p.legs[s][e], p.legs[s][e - 1], 0.009, 0.0045, { colour: 1 }, s === 0); }
     cord(t, p, yq(t, 0.33), { colour: 2 }, 0.06);
   } },
   { id: 'legs-shalwar', cut(t) {

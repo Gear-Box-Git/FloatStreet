@@ -1,4 +1,4 @@
-import { around, leaf, line, onHead, rim, wrap } from '@/characters/geom/milliner';
+import { around, leaf, line, onHead, rim } from '@/characters/geom/milliner';
 import { bead, garments, sheet, type Ink } from '@/characters/geom/tailor';
 import { mad, norm, num, sub, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -35,7 +35,7 @@ garments.add(
     const I = Array.from({ length: N + 1 }, (_, i) => i), Q = [0, 0.35, 0.7, 1], mid = t.head.place([0, 14, -0.8]); sheet(t, Q.map((q) => I.map((i) => P(i, q))), onHead, paper, mid); sheet(t, Q.map((q) => I.map((i) => P(i, q, -0.1))), onHead, { ...paper, shade: -0.22 }, mid, true);
     sheet(t, [I.map((i) => P(i, 1)), I.map((i) => P(i, 1, -0.1))], onHead, { ...paper, shade: 0.15 }, () => [0, 1, 0]);
     // A printed band along the bottom, a line that follows the points, and a stuck-on spot under each.
-    wrap(t, y, [[-0.05, 1.7], [0, 1.9], [1.15, 2.12], [1.2, 1.9]], { colour: 1 }, 40); t.cord(I.map((i) => P(i, 0.86, 0.06)), 0.11 * k, onHead, { colour: 1 }, 3, N);
+    sheet(t, [[-0.06, -0.04], [-0.04, 0.12], [1.15, 0.12], [1.18, -0.04]].map(([v, o]) => I.map((i) => { const a = (i / N) * Math.PI * 2 + Math.PI / n; return rim(t, a, y(a), 1.8 + 0.05 * v + o + 0.03 * Math.sin(i * 2), v); })), onHead, { colour: 1 }, mid); t.cord(I.map((i) => P(i, 0.86, 0.06)), 0.11 * k, onHead, { colour: 1 }, 3, N);
     for (let j = 0; j < n; j++) { const i = j * S + S / 2, c = P(i, 0.52, 0.07), o = P(i, 0.52, 1.07), f = norm(sub(o, c)); t.disc({ p: c, n: f, w: onHead() }, Math.min(0.62, (30 / n) * 0.2) * k, 0.06 * k, { colour: 2 }); const tip = P(i, 1, -0.05); bead(t, tip, 0.34 * k, onHead(), { colour: 2 }, 6, 4); }
   } },
 );

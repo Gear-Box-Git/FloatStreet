@@ -38,7 +38,7 @@ function bareBody(r: Resident): Bare {
 export function buildPerson(r: Resident): Built {
   const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
-  let order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  t.hatted = !!out.hat; let order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
   if (out.shoes && garments.find(out.shoes.def)?.tuck) order = ['shoes', ...order.filter((l) => l !== 'shoes')];
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;

@@ -18,15 +18,17 @@ function drape(t: Tailor, y0: number, y1: number, off: (q: number, a: number) =>
   // Under a shirt it lies flat and only swings out where it comes into view.
   return { y0, y1, from, w: (p) => t.skirtW(p), at: (q, a, lift = 0) => { const free = under ? step(edge + 0.01, edge - 0.07 * t.m.k, num(y0, y1, q)) : 1, r = f(q, a) + num(0.002, 0.006, free) + off(q, a) * free + lift; return [Math.sin(a) * r, num(y0, y1, q) + hem(a) * q, Math.cos(a) * r - 0.01]; } };
 }
+/** How far down the lining stops. */
+const IN = 0.7;
 /** Cloth between two heights, and the turned-in hem with a stretch of lining, so the inside is never a hole. */
 function fall(t: Tailor, d: Drape, cols: number[], qs: number[], ink: Ink): void { sheet(t, qs.map((q) => cols.map((a) => d.at(q, a))), d.w, ink, (p) => [p[0], 0, p[2]]); }
 function finish(t: Tailor, d: Drape, cols: number[], colour: 0 | 1 = 0): void {
   const few = cols.length < 50 ? cols : ring(36), row = (q: number, l: number, y = 0) => few.map((a) => { const p = d.at(q, a, l); return [p[0], p[1] + y, p[2]] as V3; });
-  sheet(t, [row(1, 0), row(1, -0.0015, -0.0015), row(1, -0.005, 0.0005)], d.w, { colour }, (p) => [p[0], -0.4, p[2]]); sheet(t, [row(1, -0.005, 0.0005), row(0.8, -0.006), row(0.55, -0.006)], d.w, { colour: 0, shade: -0.45 }, (p) => [p[0], 0, p[2]], true);
+  sheet(t, [row(1, 0), row(1, -0.0015, -0.0015), row(1, -0.005, 0.0005)], d.w, { colour }, (p) => [p[0], -0.4, p[2]]); sheet(t, [row(1, -0.005, 0.0005), row(IN, -0.014)], d.w, { colour: 0, shade: -0.45 }, (p) => [p[0], 0, p[2]], true);
   // A dark floor across the inside, so nobody sees up it.
-  const r = row(0.55, -0.006).map(([x, y, z]) => [x * 0.86, y, z * 0.86] as V3), h = (r.length - 1) / 2; sheet(t, [Array.from({ length: h + 1 }, (_, i) => r[i]), Array.from({ length: h + 1 }, (_, i) => r[r.length - 1 - i])], d.w, { colour: 0, shade: -0.6 }, () => [0, -1, 0]);
+  const r = row(IN, -0.014), h = (r.length - 1) / 2; sheet(t, [Array.from({ length: h + 1 }, (_, i) => r[i]), Array.from({ length: h + 1 }, (_, i) => r[r.length - 1 - i])], d.w, { colour: 0, shade: -0.6 }, () => [0, -1, 0]);
   // What the skirt covers need not be drawn.
-  const lim = d.y1 + 0.05; t.hide((part, y, c) => (part === 'legL' || part === 'legR' ? y > lim && y < d.y0 : part === 'torso' ? t.torso(y, c).p[1] < d.y0 - 0.02 : false));
+  const lim = num(d.y0, d.y1, IN) + 0.015; t.hide((part, y, c) => (part === 'legL' || part === 'legR' ? y > lim && y < d.y0 : part === 'torso' ? t.torso(y, c).p[1] < d.y0 - 0.02 : false));
 }
 function waistband(t: Tailor, d: Drape, h: number, ink: Ink): void {
   if (t.hidden('torso', t.rowAtY(d.y0 - 0.01), 0)) return; const A = Array.from({ length: 37 }, (_, i) => (i / 36) * TAU), row = (dy: number, l: number) => A.map((a) => { const p = d.at(0.0, a, l); return [p[0], d.y0 + dy, p[2]] as V3; });
@@ -41,7 +43,7 @@ const lap = (a: number, front = 0.3) => num(1, front, step(0.1, 1, Math.cos(a)))
 const swing = (q: number, hip: number) => step(hip * 0.3, 1.25, q) * 1.12;
 garments.add(
   { id: 'legs-skirt-aline', cut(t) {
-    const { k, g } = t.m, fl = t.s('flare'), y0 = yq(t, 0.42), y1 = num(t.m.crotch - 0.12 * k, t.m.ankle + 0.14 * k, t.s('length')), ink: Ink = { colour: 0, print: true }, hip = 0.25, d = drape(t, y0, y1, (q, a) => (0.012 + fl * 0.1) * swing(q, hip) * lap(a) + (0.002 + fl * 0.01) * q * q * Math.sin(a * 6 + 0.5)), A = ring(40);
+    const { k, g } = t.m, fl = t.s('flare'), y0 = yq(t, 0.42), y1 = num(t.m.crotch - 0.19 * k, t.m.ankle + 0.14 * k, t.s('length')), ink: Ink = { colour: 0, print: true }, hip = 0.25, d = drape(t, y0, y1, (q, a) => (0.012 + fl * 0.1) * swing(q, hip) * lap(a) + (0.002 + fl * 0.01) * q * q * Math.sin(a * 6 + 0.5)), A = ring(40);
     fall(t, d, A, share(9, d.from), ink); finish(t, d, A); waistband(t, d, 0.034 * k, { colour: 0, shade: -0.1 });
     const drop = y0 - y1, qy = (m: number) => 1 - m / drop, placket = 0.018 * g;
     applique(t, (x, y, h) => { const q = num(0.03, 0.998, y); return d.at(q, ((x - 0.5) * 2 * placket) / (d.at(q, 0)[2] + 0.01), h); }, 2, 8, 0.0032, d.w, ink);
@@ -51,7 +53,7 @@ garments.add(
     for (const m of [0.018, 0.026]) t.cord(A.map((a) => d.at(qy(m), a, 0.0006)), 0.0013, d.w, { colour: 1 }, 3, 40);
   } },
   { id: 'legs-skirt-pleated', cut(t) {
-    const { k } = t.m, fl = t.s('flare'), y0 = yq(t, 0.43), y1 = num(t.m.crotch - 0.1 * k, t.m.ankle + 0.12 * k, t.s('length')), n = Math.round(num(14, 30, t.s('pleats'))), drop = y0 - y1, ink: Ink = { colour: 0, print: true }, deep = num(0.017, 0.009, t.s('pleats'));
+    const { k } = t.m, fl = t.s('flare'), y0 = yq(t, 0.43), y1 = num(t.m.crotch - 0.18 * k, t.m.ankle + 0.12 * k, t.s('length')), n = Math.round(num(14, 30, t.s('pleats'))), drop = y0 - y1, ink: Ink = { colour: 0, print: true }, deep = num(0.017, 0.009, t.s('pleats'));
     // Knife pleats: each is a flat face that ends in a fold over the next. Sewn down at the hip, free below.
     const A: number[] = []; for (let i = 0; i < n; i++) for (const e of [0, 0.5, 0.86]) A.push(((i + e) / n) * TAU); A.push(TAU);
     const pleat = (q: number, a: number) => { const u = (((a / TAU) * n) % 1 + 1) % 1, face = u > 0.995 || u < 0.005 ? 1 : u > 0.8 ? -0.15 : 1 - u * 0.75; return (0.0035 + deep * step(0.12, 0.7, q)) * face; }, d = drape(t, y0, y1, (q, a) => pleat(q, a) + (0.008 + fl * 0.11) * swing(q, 0.3) * lap(a));
@@ -72,7 +74,7 @@ garments.add(
     const c = 0.72, o = d.at((y0 - tie) / drop, c, 0.012); tails(t, d, c, tie + (shown ? 0 : 0.012), shown ? 0.012 : 0.001, [0.3 * k, 0.24 * k], 0.026 * g, sash); if (shown) knot(t, [o[0], tie, o[2]], 0.017 * g, d.w, sash);
   } },
   { id: 'legs-skirt-wrap', cut(t) {
-    const { k, g } = t.m, sl = t.s('drape'), y0 = yq(t, 0.36), y1 = num(t.m.crotch - 0.1 * k, t.m.ankle + 0.05 * k, t.s('length')), drop = y0 - y1, ink: Ink = { colour: 0, print: true }, c = 0.85;
+    const { k, g } = t.m, sl = t.s('drape'), y0 = yq(t, 0.36), y1 = num(t.m.crotch - 0.18 * k, t.m.ankle + 0.05 * k, t.s('length')), drop = y0 - y1, ink: Ink = { colour: 0, print: true }, c = 0.85;
     const d = drape(t, y0, y1, (q, a) => 0.012 * swing(q, 0.2) + (0.0015 + 0.004 * q) * Math.sin(a * 5 + q * 2.2) + 0.002), A = ring(36), b0 = 1 - (0.05 * k) / drop, b1 = 1 - (0.012 * k) / drop;
     fall(t, d, A, share(6, d.from, b0), ink); fall(t, d, A, [b0, b1], { colour: 1 }); fall(t, d, A, [b1, 1], { colour: 0 }); finish(t, d, A);
     // The outer flap crosses the front to the knot; its corner lifts as the overlap slants.

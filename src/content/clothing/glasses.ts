@@ -2,7 +2,7 @@ import { B, EYE } from '@/characters/geom/rig';
 import type { W } from '@/characters/geom/buf';
 import { onHead, tube } from '@/characters/geom/milliner';
 import { bead, garments, sheet, type Ink, type Tailor } from '@/characters/geom/tailor';
-import { bell, num, pm, step, type V3 } from '@/characters/geom/vec';
+import { bell, mad, num, pm, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 
@@ -67,11 +67,11 @@ garments.add(
     const z = (x: number, yy: number) => f.clear(x, yy, f.z0 + 0.25 + low * 0.22 - 0.04 * Math.abs(x) ** 1.35), line = box(cx, y, w, h, 2.2, (a, b) => [a, b > 0 ? b * top : b]);
     for (const d of [1, -1]) rimOf(t, f, d, line, 0.16, { colour: 0 }, 24, z, 0.22); const bx = cx - w - 0.06; tube(t, [-1, -0.5, 0, 0.5, 1].map((q) => { const X = bx * q, Y = y + 0.1 + 0.5 * (1 - q * q); return [X, Y, f.clear(X, Y, z(bx, y) + 0.2, 0.14)] as V3; }), 0.13, { colour: 0, surface: 'plastic' }, 5, 8); arms(t, f, cx + w + 0.1, y + 0.15, z(cx + w, y), { colour: 1 }, 0.13, 1.2);
     // Chain: from each arm, down past the jaw and round behind the neck.
-    const e = f.temple(f.ey), wt = (p: V3): W => { const q = step(2, -3, (p[1] - t.m.chin[1]) / k); return [[B.head, 1 - q], [B.neck, q * 0.6], [B.chest, q * 0.4]]; }, back = t.torso(t.row(1.12), 18).p, side = t.torso(t.row(1.1), 8).p, P = t.head.place, up = t.level;
-    for (const d of [1, -1]) { const pts: V3[] = [P([d * (e + 0.15), f.ey + 0.5, 1.2]), P([d * (e + 0.35), f.ey - 4, 0.2]), P([d * (e - 0.4), 2.2, -1.4]), [d * (side[0] + 0.016 + up), side[1] + 0.018, side[2] - 0.004], [d * side[0] * 0.62, back[1] + 0.012, back[2] - 0.006 - up], [0, back[1] + 0.006, back[2] - 0.013 - up]]; t.cord(pts, 0.0011, wt, { colour: 2 }, 3, 16); for (let i = 1; i <= 7; i++) { const j = i / 8 * 3, a = Math.floor(j), u = j - a, p = pts[a].map((v, c) => num(v, pts[a + 1][c], u)) as V3; bead(t, p, 0.0027, wt(p), { colour: 2, surface: 'plastic' }, 5, 3); } }
+    const e = f.temple(f.ey), wt = (p: V3): W => { const q = step(2, -3, (p[1] - t.m.chin[1]) / k); return [[B.head, 1 - q], [B.neck, q * 0.6], [B.chest, q * 0.4]]; }, P = t.head.place, nape = (c: number, q: number): V3 => { const n = t.torso(t.row(q), c); return mad(n.p, n.n, 0.003 + t.level); };
+    for (const d of [1, -1]) { const pts: V3[] = [P([d * (e + 0.15), f.ey + 0.5, 1.2]), P([d * (e + 0.35), f.ey - 4, 0.2]), P([d * (e - 0.4), 2.2, -1.4]), ...[[10, 1.13], [13, 1.12], [18, 1.11]].map(([c, q]) => { const p = nape(c, q); return [d * Math.abs(p[0]), p[1], p[2]] as V3; })]; t.cord(pts, 0.0011, wt, { colour: 2 }, 3, 16); for (let i = 1; i <= 7; i++) { const j = i / 8 * 3, a = Math.floor(j), u = j - a, p = pts[a].map((v, c) => num(v, pts[a + 1][c], u)) as V3; bead(t, p, 0.0027, wt(p), { colour: 2, surface: 'plastic' }, 5, 3); } }
   } },
   { id: 'glasses-goggles', cut(t) {
-    const f = fit(t), up = step(0.35, 0.65, t.s('worn')), s = t.s('size'), rise = up * 6.3, w = num(1.6, 2.1, s), h = num(1.2, 1.55, s), cx = Math.max(f.ex + 0.1, w + 0.75), y = f.ey - 0.1 + rise, k = f.k;
+    const f = fit(t), up = t.hatted ? 0 : step(0.35, 0.65, t.s('worn')), s = t.s('size'), rise = up * 6.3, w = num(1.6, 2.1, s), h = num(1.2, 1.55, s), cx = Math.max(f.ex + 0.1, w + 0.75), y = f.ey - 0.1 + rise, k = f.k;
     // Deep cups that seal on the skin, with the lens set in the front.
     const line = box(cx, y, w, h, 2.7, (a, b) => [a, b * (1 + 0.1 * a)]), z = (x: number, yy: number) => f.clear(x, yy, up > 0.5 ? 0 : f.z0 - 0.3 - 0.05 * Math.abs(x) ** 1.35, 0.62);
     const A = Array.from({ length: 23 }, (_, i) => (i / 22) * Math.PI * 2);
@@ -83,7 +83,7 @@ garments.add(
     strap(t, cx + w + 0.35, y, z(cx + w, y) - 0.1, up ? y + 0.6 : 13.6, 0.55, { colour: 2, surface: 'plastic' }, 0.55 * up);
   } },
   { id: 'glasses-sleep', cut(t) {
-    const f = fit(t), up = step(0.35, 0.65, t.s('worn')), rise = up * 6.6, y = f.ey - 0.15 + rise, k = f.k, silk: Ink = { colour: 0 };
+    const f = fit(t), up = t.hatted ? 0 : step(0.35, 0.65, t.s('worn')), rise = up * 6.6, y = f.ey - 0.15 + rise, k = f.k, silk: Ink = { colour: 0 };
     // Padded silk cut round the nose. It rests on the brow and cheeks and domes a little over each eye.
     const W0 = 6.4, top = (x: number) => 1.95 - 0.55 * (Math.abs(x) / W0) ** 2.4 - 0.2 * bell(x, 1.6), low = (x: number) => -2.05 * (1 - (Math.abs(x) / W0) ** 3.2) ** 0.7 + 1.35 * bell(x, 1.9) - 0.35 * (Math.abs(x) / W0) ** 2;
     const at = (u: number, v: number, lift = 0): V3 => { const x = u * W0, yy = y + num(low(x), top(x), v), e = Math.min(1, Math.min(v, 1 - v) * 4.5, (1 - Math.abs(u)) * 6), base = t.head.face(x, Math.min(20.6, yy)); return t.head.place([x, yy, base[2] + 0.12 + 0.75 * up + 0.62 * Math.sqrt(Math.max(0, e)) + (up < 0.5 ? 0.35 * bell(Math.abs(x) - f.ex, 2.2) * e : 0) + 0.7 * bell(x, 1.8) * (1 - up) * v * (1 - v) + lift]); };

@@ -47,6 +47,8 @@ export class Tailor {
   level = 0;
   /** Set by shoes that show the foot: how it stands in them, and which points they cover. */
   bare: { stand(p: V3): V3; hid(p: V3): boolean } | null = null;
+  /** Someone in a hat has no room for goggles on the forehead. */
+  hatted = false;
   /** Set by boots that trousers tuck into: height of the top and its radius. */
   tuck: { y: number; r: number } | null = null;
   constructor(readonly bs: BodySurf, readonly m: Measures, readonly head: HeadSurf, readonly body: Body, readonly skin: RGB) {}
@@ -158,6 +160,7 @@ export class Tailor {
           p = mad(sp.p, sp.n, ease); wt = sp.w; const d: V3 = [p[0] - cx, 0, p[2] - cz], r = Math.hypot(d[0], d[2]), want = Math.max(r, num(r, w, step(0, 0.25, t)));
           const fold = o.folds ? o.folds * step(0.02, 0.2, t) * (lumps(Math.cos(a) * 2.2, y * 26, Math.sin(a) * 2.2 + side * 4) + (t > 0.8 ? Math.sin(y * 120 + Math.cos(a) * 1.5) * (t - 0.8) * 4 : 0)) : 0, q = (want + fold) / (r || 1);
           p = [cx + d[0] * q, p[1], cz + d[2] * q]; if (p[0] * s < 0.0025) p[0] = s * 0.0025;
+          if (this.tuck && y < this.tuck.y - 0.02) p = mad(sp.p, sp.n, 0.003); // inside a boot
         }
         row.push(b.v(p, col, wt, [(k === c ? c : LC) * 0.024 * m.g, i === 0 ? top + 0.03 : y], ink));
       }

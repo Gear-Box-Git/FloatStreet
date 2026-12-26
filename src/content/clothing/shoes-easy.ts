@@ -1,5 +1,5 @@
 import { calf, cobble, hose, lace, sew, strapOn, buckle } from '@/characters/geom/cobbler';
-import { garments, type Ink } from '@/characters/geom/tailor';
+import { sheet, garments, type Ink } from '@/characters/geom/tailor';
 import { bell, num, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
@@ -16,12 +16,12 @@ garments.add(
   { id: 'shoes-hightops', cut(t) {
     const h = num(0.012, 0.075, t.s('height')), half = (v: number) => num(0.5, 0.36, step(0.6, 1.6, v)), rubber: Ink = { colour: 1, surface: 'plastic' };
     hose(t, t.s('sock'), h, { colour: 'white' });
-    cobble(t, { surface: 'fabric', sole: 0.022, toe: 0.2, wide: 1.03, box: 0.04, mouth: { z: 0.034, front: 0.092, back: 0.08, side: 0.084, wide: 0.0345 }, shaft: h, slack: [0.007, 0.006], welt: 0.0035 }, (b) => {
+    cobble(t, { surface: 'fabric', sole: 0.022, toe: 0.2, wide: 1.03, box: 0.04, mouth: { z: 0.034, front: 0.092, back: 0.08, side: 0.084, wide: 0.0345 }, shaft: h, slack: [0.0095, 0.009], welt: 0.0035 }, (b) => {
       sew(t, b, [-1.25, 1.25], (q) => [0.01, num(0.24, 0.5, Math.sin(q * Math.PI) ** 0.8)], 0.0034, rubber, 10, 2); // rubber toe cap
       sew(t, b, (v) => [-half(v), half(v)], [0.64, 1.99], 0.001, { colour: 0, shade: 0.12, surface: 'fabric' }, 4, 4);
       for (const s of [1, -1]) sew(t, b, (v) => [s * (half(v) - 0.05), s * (half(v) + 0.3)], [0.6, 1.99], 0.0032, { colour: 0, shade: -0.12, surface: 'fabric' }, 2, 4);
       sew(t, b, [Math.PI - 0.2, Math.PI + 0.2], [0.05, 1.98], 0.004, rubber, 3, 4); lace(t, b, 0.72, 1.86, 4, half, { colour: 2 }, true, 0.0055, 0.003);
-      if (h > 0.03) { const v = 1.42, c = b.on(-Math.PI / 2, v, 0.002), o = b.on(-Math.PI / 2, v, 0.02), n: V3 = [o[0] - c[0], o[1] - c[1], o[2] - c[2]], l = Math.hypot(...n); t.disc({ p: c, n: [n[0] / l, n[1] / l, n[2] / l], w: b.w(c) }, 0.016, 0.0022, rubber); }
+      if (h > 0.03) { const v = 1.42, c = b.on(-Math.PI / 2, v, 0.0035), o = b.on(-Math.PI / 2, v, 0.02), n: V3 = [o[0] - c[0], o[1] - c[1], o[2] - c[2]], l = Math.hypot(...n); t.disc({ p: c, n: [n[0] / l, n[1] / l, n[2] / l], w: b.w(c) }, 0.0165, 0.0022, rubber); }
       // The stripe round the rubber.
       const A = Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2); t.cord(A.map((a) => b.print(a, 0.0165, 0.0037)), 0.0013, b.w, { colour: 0, surface: 'plastic' }, 3, 18);
     });
@@ -63,7 +63,8 @@ garments.add(
   { id: 'shoes-wellies', tuck: true, cut(t) {
     const h = num(0.05, 0.27, t.s('height')), top = t.m.ankle + h * t.m.k; t.tuck = { y: top + 0.012, r: calf(t, 0, top)(Math.PI / 2) };
     cobble(t, { sole: 0.016, rise: 0.01, toe: 0.196, wide: 1.13, box: 0.05, mouth: { z: 0.042, front: 0.1, back: 0.09, side: 0.094, wide: 0.041 }, shaft: h, slack: [0.016, 0.013], welt: 0.005 }, (b) => {
-      sew(t, b, [-Math.PI, Math.PI], [2 - 0.018 / h, 1.985], 0.0032, { colour: 2 }, 24, 1);
+      // The band is two plain rows, all edge, so thinning a busy outfit never eats it.
+      const A = Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2), band = (v: number, l: number) => A.map((a) => b.on(a, v, l)), vb = 2 - 0.02 / h; sheet(t, [band(vb, 0.004), band(1.995, 0.004)], b.w, { colour: 2, surface: 'plastic' }, b.on(0, vb).map((x, i) => (x + b.on(Math.PI, vb)[i]) / 2) as V3); sheet(t, [band(vb, 0), band(vb, 0.004)], b.w, { colour: 2, shade: -0.2, surface: 'plastic' }, () => [0, -1, 0]); sheet(t, [band(1.995, 0.004), band(1.995, 0)], b.w, { colour: 2, surface: 'plastic' }, () => [0, 1, 0]);
       sew(t, b, [-1.5, 1.5], (q) => [0.02, num(0.2, 0.3, Math.sin(q * Math.PI))], 0.0022, { colour: 0, shade: -0.2 }, 12, 1); // mud guard
       if (h > 0.12) { const v = 1.83; sew(t, b, [Math.PI / 2 - 0.75, Math.PI / 2 + 0.75], [v - 0.05, v + 0.035], 0.0032, { colour: 0, shade: -0.22 }, 6, 1); const c = b.on(Math.PI / 2 - 0.1, v, 0.004), o = b.on(Math.PI / 2 - 0.1, v, 0.02), e = b.on(Math.PI / 2 + 0.2, v, 0.004); buckle(t, c, [o[0] - c[0], o[1] - c[1], o[2] - c[2]], [e[0] - c[0], e[1] - c[1], e[2] - c[2]], 0.01, b.w, { colour: 2 }); }
     });

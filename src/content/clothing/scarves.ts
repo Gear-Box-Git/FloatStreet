@@ -34,8 +34,9 @@ garments.add(
   { id: 'scarf-neckerchief', cut(t) {
     const { k, g } = t.m, s = t.s('size'), ink: Ink = { colour: 0, print: true }, chest = chestOf(t), w = boneAt(t), base = collarRoll(t, ink, 0.03 * k, 0.007 + t.level * 0.4, 0.016), f = base(0), K: V3 = [0, f[1] - 0.004 * k, f[2] + 0.012];
     // A folded triangle lies on the back; the ends are knotted in front.
-    const drop = num(0.075, 0.17, s) * k, wide = num(0.09, 0.15, s) * g, y0 = on(t, 1.1, Math.PI, 0)[1] - 0.002; const back = (u: number, v: number, lift = 0): V3 => { const x = u * wide * (1 - v * 0.96), y = y0 - drop * v - 0.03 * k * u * u * (1 - v), r = t.rowAtY(Math.min(y, t.m.pit + 0.02 * k)), c = C / 2; let i = 0; while (i < 8 && Math.abs(t.torso(r, c - i - 1).p[0]) < Math.abs(x)) i++; const sd = x < 0 ? 1 : -1, p = t.torso(r, c + sd * i).p, n = t.torso(r, c + sd * (i + 1)).p, q = Math.min(1, Math.max(0, (Math.abs(x) - Math.abs(p[0])) / (Math.abs(n[0]) - Math.abs(p[0]) || 1))); return [x, y, num(p[2], n[2], q) - 0.008 - t.level - lift - 0.002 * Math.cos(u * 6)]; };
-    const U = Array.from({ length: 11 }, (_, i) => i / 5 - 1), V = [0, 0.25, 0.5, 0.75, 1]; sheet(t, V.map((v) => U.map((u) => back(u, v))), w, ink, () => [0, 0, -1]);
+    const over = t.level > 0.01; // a thick jumper needs more room
+    const drop = num(0.075, 0.17, s) * k, span = num(6, 8.5, s), r0 = t.row(1.1), r1 = t.rowAtY(on(t, 1.1, Math.PI, 0)[1] - drop); const back = (u: number, v: number, lift = 0): V3 => { const b = t.torso(num(r0, r1, v), C / 2 - u * span * (1 - v * 0.97)); return mad(b.p, b.n, 0.005 + (over ? 0.006 : 0) * step(0, 0.3, v) + t.level + lift + 0.002 * Math.cos(u * 6)); };
+    const U = Array.from({ length: 11 }, (_, i) => i / 5 - 1), V = [0, 0.25, 0.5, 0.75, 1]; sheet(t, V.map((v) => U.map((u) => back(u, v))), w, ink, (p) => [p[0], 0.03, p[2]]); sheet(t, V.map((v) => U.map((u) => back(u, v, -0.002))), w, { ...ink, shade: -0.25 }, (p) => [p[0], 0.03, p[2]], true);
     for (const d of [-1, 1]) t.cord(V.map((v) => back(d, v, 0.001)), 0.0024, w, { colour: 2 }, 4, 8);
     // Knot and two pointed ends
     bead(t, K, 0.0125 * g, NECK, ink, 9, 6, [1.05, 1, 0.85]);

@@ -35,7 +35,7 @@ export function calf(t: Tailor, side: 0 | 1, y: number): (a: number) => number {
 }
 export function cobble(t: Tailor, o: Last, extra: (shoe: Shoe) => void): void {
   const { m } = t, { k, g } = m, z1 = o.toe ?? 0.2, z0 = -0.066, wide = o.wide ?? 1, rise = o.rise ?? 0, lift = heelLift(t, rise), top = o.shaft === undefined ? 0 : m.ankle / k + o.shaft, surface = o.surface ?? 'plastic';
-const bed = (o.sole - 0.003) * k, stand = (p: V3): V3 => { const q = lift(p), c = (p[0] < 0 ? -1 : 1) * m.hip[0] * 0.96, e = o.open ? 0 : 0.15 * step(m.ankle + 0.03 * k, m.ankle - 0.02 * k, p[1]); return [num(q[0], c, e), q[1] + bed * step(m.ankle + 0.26 * k, m.ankle + 0.02 * k, p[1]), num(q[2], 0.03 * k, e * 0.85)]; };
+  const bed = (o.sole - 0.003) * k, stand = (p: V3): V3 => { const q = lift(p), c = (p[0] < 0 ? -1 : 1) * m.hip[0] * 0.96, e = o.open ? 0 : 0.15 * step(m.ankle + 0.03 * k, m.ankle - 0.02 * k, p[1]); return [num(q[0], c, e), q[1] + bed * step(m.ankle + 0.26 * k, m.ankle + 0.02 * k, p[1]), num(q[2], 0.03 * k, e * 0.85)]; };
   if (o.bare || o.open) t.bare = { stand, hid: (p) => !o.open && (p[2] > (o.mouth.z + 0.012) * k || p[1] + bed < (Math.min(o.mouth.side, o.mouth.back) - 0.01) * k) };
   for (const side of [0, 1] as const) {
     const s = side ? -1 : 1, S = side ? 'R' : 'L', cx = s * (m.hip[0] * 0.96 + 0.003);
@@ -60,7 +60,7 @@ const bed = (o.sole - 0.003) * k, stand = (p: V3): V3 => { const q = lift(p), c 
     };
     const mid: V3 = lift([cx, 0.045 * k, 0.05 * k]), shoe: Shoe = { side, s, on, print: (a, y, out) => lift(print(a, y, out)), w, mid }, ink: Ink = { colour: 0, surface }, end = top ? 2 : 1;
     // Rows crowd where the leather turns. A boot stops where a trouser leg already hides it.
-    let vs = [0, 0.24, 0.5, 0.75, 1]; if (top) { const n = Math.max(1, Math.round(o.shaft! / 0.05)); vs = [0, 0.24, 0.5, 0.75, 1, 1.15, ...Array.from({ length: n }, (_, i) => 1.15 + (0.85 * (i + 1)) / n)]; }
+    let vs = [0, 0.24, 0.5, 0.75, 1]; if (top) { const n = Math.max(1, Math.round(o.shaft! / 0.05)); vs = [0, 0.24, 0.5, 0.75, 1, 1.15, ...Array.from({ length: n }, (_, i) => 1.15 + (0.85 * (i + 1)) / n)]; if (o.shaft! > 0.1) vs.splice(-1, 0, 2 - 0.02 / o.shaft!); }
     const shown = vs.filter((v, i) => i < 6 || !t.hidden(side ? 'legR' : 'legL', base(0, vs[i - 1])[1] - 0.03, 3)), full = shown.length === vs.length;
     if (!o.open) sheet(t, shown.map((v) => turns.map((a) => on(a, v))), w, ink, mid);
     // Lining and a rolled edge at the mouth.
@@ -94,23 +94,23 @@ export function buckle(t: Tailor, o: V3, out: V3, along: V3, r: number, w: (p: V
 }
 /** Laces zig-zag between two rows of eyelets and finish in a bow. `half` is the gap as an angle. */
 export function lace(t: Tailor, shoe: Shoe, v0: number, v1: number, n: number, half: (v: number) => number, ink: Ink, bow = true, lift = 0.006, r = 0.0026): void {
-  const at = (a: number, v: number, h = lift) => shoe.on(a, v, h), i: Ink = { surface: 'plastic', ...ink }, gap = (v1 - v0) / n;
-  for (let j = 0; j < n; j++) for (const d of [1, -1]) { const v = v0 + j * gap, h = half(v), h2 = half(v + gap); t.cord([at(-d * h, v, lift * 0.5), at(-d * h * 0.4, v + gap * 0.3, lift + (d > 0 ? 0.001 : 0)), at(d * h2 * 0.4, v + gap * 0.7, lift + (d > 0 ? 0.001 : 0)), at(d * h2, v + gap, lift * 0.5)], r, shoe.w, i, 3, 3); }
+  const at = (a: number, v: number, h = lift) => shoe.on(a, v, h), i: Ink = { surface: 'plastic', ...ink }, gap = (v1 - v0) / n, under = (v: number) => t.hidden('legL', at(0, v)[1] + 0.016, 3); // laces under a trouser leg would push through it
+  for (let j = 0; j < n; j++) for (const d of [1, -1]) { const v = v0 + j * gap; if (under(v + gap)) continue; const h = half(v), h2 = half(v + gap); t.cord([at(-d * h, v, lift * 0.5), at(-d * h * 0.4, v + gap * 0.3, lift + (d > 0 ? 0.001 : 0)), at(d * h2 * 0.4, v + gap * 0.7, lift + (d > 0 ? 0.001 : 0)), at(d * h2, v + gap, lift * 0.5)], r, shoe.w, i, 3, 3); }
   t.cord([at(-half(v0), v0, lift * 0.4), at(0, v0, lift), at(half(v0), v0, lift * 0.4)], r, shoe.w, i, 3, 2);
-  if (!bow) return; const h = half(v1), c = at(0, v1, lift + 0.003), g = t.m.g, k = t.m.k;
+  if (!bow || under(v1)) return; const h = half(v1), c = at(0, v1, lift + 0.003), g = t.m.g, k = t.m.k;
   for (const d of [1, -1]) {
     const e = at(d * h * 1.6, v1 - gap * 0.5, lift + 0.006), f = at(d * h * 1.3, v1 + gap * 0.25, lift + 0.007), end = at(d * h * 1.05, v1 - gap * 1.5, lift + 0.003);
     t.cord([c, f, [e[0] + d * shoe.s * 0.004 * g, e[1], e[2] + 0.004 * k], at(d * h * 0.8, v1 - gap * 0.6, lift + 0.003), c], r, shoe.w, i, 3, 7); t.cord([c, at(d * h * 0.5, v1 - gap * 0.7, lift + 0.003), end], r, shoe.w, i, 3, 3);
   }
   t.disc({ p: at(0, v1, lift + 0.003), n: norm(sub(at(0, v1, 0.02), at(0, v1, 0.0))), w: shoe.w(c) }, r * 1.9, 0.003, i);
 }
-/** Socks: from inside the shoe, up over the ankle to a ribbed top. */
+/** Socks: from inside the shoe, up over the ankle to a ribbed top. In a boot only the part near the top is made. */
 export function hose(t: Tailor, high: number, from: number, ink: Ink): void {
   if (high < 0.03) return; const { m, bs } = t, { k } = m;
   for (const side of [0, 1] as const) {
     const y1 = m.ankle + (from + 0.012 + high * 0.2) * k, S = side ? 'legR' : 'legL', cx = (side ? -1 : 1) * m.hip[0] * 0.96; if (t.hidden(S, y1, 3)) continue;
     const row = (y: number, h: number) => Array.from({ length: LC + 1 }, (_, c) => { const q = t.limb('leg', side, y, c); return [q.p[0] + q.n[0] * h, y, q.p[2] + q.n[2] * h] as V3; });
-    const n = 1 + Math.round(high * 2), y0 = m.ankle + 0.004, rib = Math.min(0.022 * k, (y1 - y0) * 0.5), low = [2, 1].map((j) => Array.from({ length: LC + 1 }, (_, c) => { const i = bs.feet[side][j][c % LC], p = mad(bs.p[i], bs.n[i], 0.002); return [num(p[0], cx, 0.15), p[1], num(p[2], 0.02, 0.15)] as V3; }));
+    const n = 1 + Math.round(high * 2), deep = from > 0.03, y0 = m.ankle + (deep ? from * k - 0.02 : 0.004), rib = Math.min(0.022 * k, (y1 - y0) * 0.5), low = (deep ? [] : [2, 1]).map((j) => Array.from({ length: LC + 1 }, (_, c) => { const i = bs.feet[side][j][c % LC], p = mad(bs.p[i], bs.n[i], 0.002); return [num(p[0], cx, 0.15), p[1], num(p[2], 0.02, 0.15)] as V3; }));
     const S1 = side ? 'R' : 'L', w = (p: V3): W => (p[1] < m.ankle ? [[B[`foot${S1}`], 1]] : t.limb('leg', side, p[1], 4).w);
     sheet(t, [...low, ...Array.from({ length: n + 1 }, (_, i) => row(num(y0, y1 - rib, i / n), 0.003)), row(y1 - rib + 0.001, 0.0046), row(y1 - 0.002, 0.0046), row(y1, 0.001)], w, ink, [cx, (y0 + y1) / 2, -0.012]);
   }
