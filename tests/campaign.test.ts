@@ -3,10 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { readyFor } from './support/quests';
 import { play } from './support/play';
 import { quests, type Effect } from '@/quests/contracts';
-import { effectsOf } from '@/quests/locks';
+import { effectsOf, hasBerth } from '@/quests/locks';
+import { BERTHS } from '@/world/berths';
 
 const LASTING = new Set<Effect['do']>(['fact', 'site', 'moveIn', 'about']);
+// The harbour is getting these four. A test of the quests need not wait for it.
+const before = ['boathouse-1', 'light-1', 'landing-1', 'book-barge-1'].map((id) => [id, () => hasBerth(quests.get(id))] as const);
 describe('a whole save', () => {
+  it('starts no project the harbour has no room for', () => {
+    const kept = { ...BERTHS };
+    for (const p of ['p1', 'p2', 'p3', 'p4']) delete BERTHS[p];
+    for (const [id, ready] of before) expect(ready(), id).toBe(false);
+    for (const p of ['p1', 'p2', 'p3', 'p4']) BERTHS[p] = kept[p] ?? { ...kept.b5, id: p };
+    for (const [id, ready] of before) expect(ready(), id).toBe(true);
+  });
   it('offers every quest, in good time, with other things to do between the parts of a story', async () => {
     const start = readyFor('finn-scarf'); start.quests = { 'oda-front-step': start.quests['oda-front-step'] }; start.clock.day = 5;
     // Everyone but the household starts as a stranger.

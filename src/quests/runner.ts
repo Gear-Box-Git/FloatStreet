@@ -2,6 +2,7 @@ import type { Game, ModeId } from '@/core/game';
 import type { GameState, Id, QuestState } from '@/core/types';
 import { navOf } from '@/sim/nav';
 import { quests, scenes, type Choice, type Effect, type Line, type QuestDef, type QuestService, type QuestStep, type SceneTools, type TalkNode } from './contracts';
+import { hasBerth } from './locks';
 
 type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string; node: TalkNode; line: number; /** Things to do once the talk is over. */ later: Effect[] };
 const HOLD = 'talk';
@@ -60,7 +61,7 @@ export class Runner implements QuestService {
     const busy = new Set(open.filter(({ q }) => q.status === 'active' || s.clock.day - q.startedDay < 2).map(({ def }) => def.kind));
     // Nobody can wait on two decks at once.
     const engaged = new Set(open.flatMap(({ def }) => def.visitors ?? []));
-    const next = quests.all().filter((d) => !s.quests[d.id] && !busy.has(d.kind) && !d.visitors?.some((v) => engaged.has(v)) && (!d.when || d.when(s)))
+    const next = quests.all().filter((d) => !s.quests[d.id] && !busy.has(d.kind) && !d.visitors?.some((v) => engaged.has(v)) && (!d.when || d.when(s)) && (d.kind !== 'project' || hasBerth(d)))
       .sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.order ?? 99) - (b.order ?? 99))[0];
     if (next) this.offer(next.id);
   }

@@ -3,7 +3,8 @@
  * has to say so itself, and a reward can never be something the player already had.
  */
 import { clothing, decks, floorStyles, items, openings, porches, prints, railings, roofs, rooms, sidings, wallStyles } from '@/data/defs';
-import { quests, type Effect } from './contracts';
+import { BERTHS } from '@/world/berths';
+import { quests, sites, type Effect } from './contracts';
 
 type Lockable = { id: string; name: string; locked?: string };
 const SHELVES: Record<string, { find(id: string): Lockable | undefined }> = {
@@ -18,3 +19,5 @@ export const effectsOf = (q: ReturnType<typeof quests.all>[number]): Effect[] =>
 export function lockRewards(): void {
   for (const q of quests.all()) for (const e of effectsOf(q)) if (e.do === 'unlock') { const def = rewardDef(e.key); if (def) def.locked ??= `Comes from “${q.title}”`; }
 }
+/** A project needs somewhere to tie up. Until the harbour has the berth, the quest that starts it waits. */
+export const hasBerth = (q: ReturnType<typeof quests.all>[number]): boolean => effectsOf(q).every((e) => { const def = e.do === 'site' ? sites.find(e.site) : undefined; return !def || !!BERTHS[def.make().berth]; });

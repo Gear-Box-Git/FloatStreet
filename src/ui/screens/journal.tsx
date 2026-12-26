@@ -16,7 +16,7 @@ export function JournalButton() {
 const KIND = { favour: 'Favour', story: 'Life story', project: 'Harbour project' } as const;
 function Row({ e }: { e: QuestEntry }) {
   const who = state.value.residents[e.giver], part = e.series ? `${e.series.title}, part ${e.series.part} of ${e.series.of}` : KIND[e.kind];
-  return <>{who ? <Portrait r={who} /> : <Icon name={e.kind === 'project' ? 'hammer' : 'heart'} size={26} />}<span class="grow"><b>{e.title}</b><small class="part">{part}{e.answer ? `. You chose: ${e.answer}` : ''}</small>{e.text && <small>{e.text}</small>}</span></>;
+  return <>{who ? <Portrait r={who} /> : <Icon name={e.kind === 'project' ? 'hammer' : 'heart'} size={26} />}<span class="grow"><b>{e.title}</b><small class="which">{part}{e.answer ? `. You chose: ${e.answer}` : ''}</small>{e.text && <small>{e.text}</small>}</span></>;
 }
 
 /** Everything going on in the harbour, and everything that has. A tap puts one on the card. */
