@@ -88,6 +88,7 @@ export class HouseNav {
   readonly ways: Way[] = [];
   readonly gangway: NavPoint;
   private stairs: Stair[];
+  private links: Map<number, number> | null = null;
 
   constructor(readonly house: House) {
     this.layout = deriveLayout(house);
@@ -229,11 +230,19 @@ export class HouseNav {
     const k = this.cellOf(p.x, p.z);
     if (k < 0) return 0;
     const a = this.parts(this.levelOf(p.y), wheels)[k];
-    if (!a || wheels || !this.stairs.length) return a;
-    for (const s of this.stairs) { const [lo, hi] = this.stairEnds(s); if (this.rawArea(hi) === a) return this.rawArea(lo) || a; }
-    return a;
+    return wheels ? a : this.joined().get(a) ?? a;
   }
-  private rawArea(p: NavPoint): number { const n = this.nearest(p, false, 0.8); return n ? this.parts(this.levelOf(n.y), false)[this.cellOf(n.x, n.z)] : 0; }
+  /** Areas that a flight of stairs makes into one: each maps to the lowest it joins. */
+  private joined(): Map<number, number> {
+    if (this.links) return this.links;
+    const links = new Map<number, number>(), root = (a: number): number => (links.has(a) ? root(links.get(a)!) : a);
+    for (const s of this.stairs) {
+      const [lo, hi] = this.stairEnds(s).map((e) => { const n = this.nearest(e, false, 0.8); return n ? this.parts(this.levelOf(n.y), false)[this.cellOf(n.x, n.z)] : 0; });
+      const [a, b] = [root(lo), root(hi)];
+      if (lo && hi && a !== b) links.set(Math.max(a, b), Math.min(a, b));
+    }
+    return (this.links = new Map([...links.keys()].map((a) => [a, root(a)])));
+  }
   private stairEnds(s: Stair): [NavPoint, NavPoint] {
     const [ux, uz] = DIR[s.dir];
     return [{ x: s.x - ux * 0.35, z: s.z - uz * 0.35, y: s.y }, { x: s.x + ux * (s.run + 0.35), z: s.z + uz * (s.run + 0.35), y: s.y + s.rise }];
