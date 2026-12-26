@@ -37,15 +37,15 @@ type Shader = WebGLProgramParametersWithUniforms;
 const swap = (s: string, chunk: string, by: string) => s.replace(`#include <${chunk}>`, by);
 
 /** Lamplight that fills open rooms after dark, stronger near the ceiling lamps than on the boards. */
-const warmPars = 'uniform float warm; uniform float night;';
-const warmLight = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.64, 0.34) * warm * night;';
+const warmPars = 'uniform float houseWarm; uniform float houseNight;';
+const warmLight = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.64, 0.34) * houseWarm * houseNight;';
 
 function inside(sh: Shader, u: CutUniforms, cut: boolean): void {
   if (cut) {
     sh.uniforms.cuts = u.cuts;
     sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN);
   }
-  sh.uniforms.warm = u.warm; sh.uniforms.night = nightUniform;
+  sh.uniforms.houseWarm = u.warm; sh.uniforms.houseNight = nightUniform;
   sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', `#include <common>\n${warmPars}`), 'emissivemap_fragment', warmLight);
 }
 
@@ -64,8 +64,8 @@ const PANE_COLOUR = `
   vec3 paneIn = mix(vec3(0.66, 0.79, 0.87), vColor.rgb, 0.04);
   vec3 paneGlow = mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.68, 0.32), clamp(vPane.y, 0.0, 1.0)) * (0.7 + 0.5 * vInk.y);
   vec3 paneDark = vec3(0.012, 0.02, 0.05) + paneSky * 0.03;
-  vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 1.5, vInk.x), night);
-  diffuseColor.rgb = mix(vec3(0.05), paneOut * 0.4, vInk.x) * (1.0 - night * 0.8);`;
+  vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 1.5, vInk.x), houseNight);
+  diffuseColor.rgb = mix(vec3(0.05), paneOut * 0.4, vInk.x) * (1.0 - houseNight * 0.8);`;
 
 function finishMaterial(id: string, u: CutUniforms | null, cut: boolean): Material {
   const f = finishOf(id), m = new MeshStandardMaterial({ vertexColors: true, roughness: f.rough, metalness: f.metal ?? 0 });
@@ -77,7 +77,7 @@ function finishMaterial(id: string, u: CutUniforms | null, cut: boolean): Materi
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = swap(sh.vertexShader, 'common', '#include <common>\nattribute vec3 ink; varying vec3 vInk; varying vec2 vPane;');
     sh.fragmentShader = swap(sh.fragmentShader, 'common', '#include <common>\nvarying vec3 vInk; varying vec2 vPane;');
-    if (u) inside(sh, u, cut); else if (kind === 'pane') { sh.uniforms.night = nightUniform; sh.fragmentShader = swap(sh.fragmentShader, 'common', '#include <common>\nuniform float night;'); }
+    if (u) inside(sh, u, cut); else if (kind === 'pane') { sh.uniforms.houseNight = nightUniform; sh.fragmentShader = swap(sh.fragmentShader, 'common', '#include <common>\nuniform float houseNight;'); }
     sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvInk = ink; vPane = uv;');
     // Slide the texture with the wall so it is trimmed, not squashed.
     if (cut && kind === 'map') sh.vertexShader = sh.vertexShader.replace(CUT_BEGIN, `${CUT_BEGIN}

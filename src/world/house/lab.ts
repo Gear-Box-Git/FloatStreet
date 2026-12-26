@@ -10,7 +10,8 @@ import type { Game } from '@/core/game';
 import { Services } from '@/core/services';
 import type { Access, Exterior, FlagId, House, Side } from '@/core/types';
 import { look } from '@/data/palette';
-import { createHouseView, setHoist } from './index';
+import * as defs from '@/data/defs';
+import { createHouseView, setHoist, styleSample, type StyleKind } from './index';
 
 const gameWith = (art: ArtService, flag: string | null): Game => {
   const services = new Services();
@@ -64,6 +65,13 @@ function tallHouse(shape: string): House {
   if (shape === 't') { delete h.rooms['t.bedroom650']; put('study', 6, 2); put('bathroom', 5, 1, 1); put('bedroom', 1, 1, 1); }
   return h;
 }
+
+/** ?styles=wall|floor|roof|porch|siding|railing|deck|access|opening: every style of a kind in a row, as the trays show them. */
+addLabView('styles', (into, q, { art }) => {
+  const kind = q.get('styles') as StyleKind, table = { wall: defs.wallStyles, floor: defs.floorStyles, roof: defs.roofs, porch: defs.porches, siding: defs.sidings, railing: defs.railings, deck: defs.decks, access: defs.accessStyles, opening: defs.openings, hull: defs.decks }[kind];
+  const gap = Number(q.get('gap') ?? 3), across = Number(q.get('across') ?? 4), game = gameWith(art, null);
+  table.all().forEach((d, i) => { const o = styleSample(kind, d.id, d.look, game); o.position.set((i % across) * gap, 0, Math.floor(i / across) * gap * 1.3); into.add(o); });
+});
 
 /* ---------- Five ways ---------- */
 /** One little two-storey house, 4 m wide, made directly so every window can be chosen. */

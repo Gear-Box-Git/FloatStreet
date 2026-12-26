@@ -56,7 +56,7 @@ describe('house view', () => {
     expect(after.length).toBe(parts + 1); // the living room's furniture and its shade
     v.setCut('closed'); v.setCut('open');
     expect([...meshes(v.group)].filter((id) => !before.has(id)).sort()).toEqual(after.sort());
-    v.dispose(); expect(v.group.children.filter((c) => (c as Mesh).isMesh)).toHaveLength(0);
+    v.dispose(); expect(meshes(v.group).size).toBe(1); // only the empty picker
   });
   it('picks through walls that are down but not walls that are up', () => {
     const h = home(); h.items = { a: sofa('a', 2.5, 2.4) };

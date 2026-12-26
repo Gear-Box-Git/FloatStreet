@@ -12,7 +12,7 @@ const bricks = (rows: number, cols: number) => (u: number, v: number, n: Paramet
   return { tint: 0.95 - 0.13 * (1 - on) + on * (0.12 * (t - 0.5) + 0.06 * (n.fbm(u, v, 24) - 0.5)), height: on * 0.8 + 0.12 * n.fbm(u, v, 32), rough: 1 - 0.25 * on * t, ink: 1 - on };
 };
 addFinish(
-  { id: 'wallpaint', tile: [1.6, 1.6], rough: 0.8, bump: 0.3, size: 128, fn: (u, v, n) => ({ tint: 0.975 + 0.025 * n.fbm(u, v, 5), height: 0.3 * n.fbm(u, v, 24, 24, 2) }) },
+  { id: 'wallpaint', tile: [1.6, 1.6], rough: 0.8, bump: 0.12, size: 128, fn: (u, v, n) => ({ tint: 0.985 + 0.015 * n.fbm(u, v, 5), height: 0.3 * n.fbm(u, v, 24, 24, 2) }) },
   { id: 'brick', tile: [1.68, 1.2], rough: 0.78, bump: 2.2, size: 512, fn: bricks(8, 4) },
   { id: 'walltile', tile: [0.8, 0.8], rough: 0.3, bump: 1.8, size: 256, fn: (u, v, n) => {
     const x = u * 4, y = v * 4, m = Math.min(joint(frac(x), 0.05), joint(frac(y), 0.05)), on = smooth(0.4, 0.8, m);

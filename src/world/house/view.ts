@@ -1,4 +1,4 @@
-import { Box3, Group, Matrix4, Object3D, Ray, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
+import { Box3, BufferGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, type Object3D, Ray, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
 import { itemDrawers, type ArtService } from '@/art/contracts';
 import { PLINTH, WALL_H, WALL_T, type HouseLayout } from '@/build/contracts';
 import { deriveLayout, roomFloorY, roomToHouse, turnSide } from '@/build/layout';
@@ -76,14 +76,17 @@ export class BuiltHouse implements HouseView {
     this.flag.update(dt);
     if ((this.flagIn -= dt) <= 0) { this.flagIn = 0.5; this.flag.show(this.game.services.find('sim')?.flagOf(this.id) ?? 'sun'); }
     for (const g of this.lifts.values()) g.position.y = hoistHeight(this.id) * PLINTH;
-    if (this.cut === 'open') this.lowerWalls(dt, camera);
+    if (this.cut === 'open') this.lowerWalls(dt, camera); else if (dt > 0) this.fresh = false;
   }
 
+  private fresh = true;
   private look = new Vector3();
   private turn = new Matrix4();
   private lowerWalls(dt: number, camera: Camera): void {
     camera.getWorldDirection(this.look).transformDirection(this.turn.copy(this.group.matrixWorld).invert());
-    const flat = Math.hypot(this.look.x, this.look.z) || 1, cuts = this.indoor.uniforms.cuts.value, ease = 1 - Math.exp(-dt * 8);
+    const flat = Math.hypot(this.look.x, this.look.z) || 1, cuts = this.indoor.uniforms.cuts.value, ease = this.fresh ? 1 : 1 - Math.exp(-dt * 8);
+    // The first look at a house shows it already open; later changes ease.
+    if (dt > 0) this.fresh = false;
     const move = (slot: number, to: number) => {
       const from = Math.min(cuts[slot], WALL_H), v = from + (to - from) * ease;
       cuts[slot] = Math.abs(v - to) > 0.004 ? v : to >= WALL_H ? FULL : to;
@@ -91,7 +94,7 @@ export class BuiltHouse implements HouseView {
     for (const s of SIDES) {
       const facing = -(NORMAL[s][0] * this.look.x + NORMAL[s][1] * this.look.z) / flat;
       // A little slack stops a wall bobbing up and down when the camera rests right on the edge.
-      this.near[s] = facing > (this.near[s] ? 0.08 : 0.18);
+      this.near[s] = facing > (this.near[s] ? 0.03 : 0.1);
       move(SLOT_OF[s], this.near[s] ? NEAR_H : WALL_H);
       move(SLOT_OF[s] + SLOT_BEHIND, this.near[s] ? NEAR_H : LOW_H);
     }
@@ -195,15 +198,12 @@ export class BuiltHouse implements HouseView {
     const { parts } = this.art.drawItem(it.def, it.look);
     for (const p of parts) m.part(p, mat, hung ? { foot: Math.max(LOW_H + 0.05, it.y + size.h / 2) } : {});
     if (hung || def.mount === 'ceiling' || def.mount === 'wall') return;
-    const rug = def.mount === 'rug', top = it.y > 0.03;
-    if (rug) m.footShade(x, y + 0.005, z, size.w, size.d, rot, 0.05, 0.35);
-    else if (top) m.footShade(x, y + 0.004, z, size.w * 0.8, size.d * 0.8, rot, 0.05, 0.4);
-    else {
-      const solid = solidity(parts, size.w * size.d);
-      // Above rugs, below anyone's ankles.
-      m.footShade(x, y + 0.026, z, size.w * 0.94, size.d * 0.94, rot, 0.2, 0.34 + 0.3 * solid);
-      if (solid > 0.3) m.footShade(x, y + 0.024, z, size.w, size.d, rot, 0.06, 0.4);
-    }
+    if (def.mount === 'rug') return;
+    const b = baseOf(parts), c = Math.cos(rot), n = Math.sin(rot), bx = x + b.x * c + b.z * n, bz = z - b.x * n + b.z * c;
+    if (it.y > 0.03) { m.footShade(bx, y + 0.004, bz, b.w * 0.9, b.d * 0.9, rot, 0.05, 0.4); return; }
+    // Above rugs, below anyone's ankles.
+    m.footShade(bx, y + 0.026, bz, b.w * 0.94, b.d * 0.94, rot, 0.2, 0.34 + 0.3 * b.solid);
+    if (b.solid > 0.3) m.footShade(bx, y + 0.024, bz, b.w, b.d, rot, 0.06, 0.4);
   }
   private hung(m: Mesher, it: PlacedItem, room: Room, house: House, layout: HouseLayout): void {
     const side = turnSide(it.wall!, room.rot), p = roomToHouse(room, it.x, it.z), flip: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };
@@ -218,7 +218,8 @@ export class BuiltHouse implements HouseView {
    * which walls are down, so a finger reaches the sofa behind a lowered wall.
    */
   private picker(): Object3D {
-    const o = new Object3D(), local = new Ray(), inverse = new Matrix4();
+    // A mesh, because that is what scene pickers look for; its material keeps it out of the drawing.
+    const o = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ visible: false })), local = new Ray(), inverse = new Matrix4();
     o.name = 'picker';
     o.userData.pickAt = (i: Intersection & { pick?: Pick }) => i.pick ?? null;
     o.raycast = (caster: Raycaster, hits: Intersection[]) => {
@@ -250,20 +251,23 @@ export class BuiltHouse implements HouseView {
   }
 }
 
-const solids = new WeakMap<object, number>();
-/** How much of its footprint a piece fills near the floor: 1 for a chest, near 0 for a table on legs. */
-function solidity(parts: ReturnType<ArtService['drawItem']>['parts'], area: number): number {
-  let s = solids.get(parts);
-  if (s !== undefined) return s;
-  s = 0;
+interface Base { x: number; z: number; w: number; d: number; /** 1 for a chest, near 0 for a table on legs. */ solid: number }
+const bases = new WeakMap<object, Base>();
+/** The part of a piece that meets the floor, so a palm in a small pot casts a small shadow. */
+function baseOf(parts: ReturnType<ArtService['drawItem']>['parts']): Base {
+  const hit = bases.get(parts);
+  if (hit) return hit;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, area = 0;
   for (const { geometry } of parts) {
     const p = geometry.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) if (p[i + 1] < 0.12) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); }
     for (let i = 0; i < p.length; i += 9) {
       if (p[i + 1] > 0.08 || p[i + 4] > 0.08 || p[i + 7] > 0.08) continue;
       const a = (p[i + 3] - p[i]) * (p[i + 8] - p[i + 2]) - (p[i + 6] - p[i]) * (p[i + 5] - p[i + 2]);
-      if (a > 0) s += a / 2;
+      if (a > 0) area += a / 2;
     }
   }
-  s = Math.min(1, s / area); solids.set(parts, s);
-  return s;
+  const w = Math.max(0.02, x1 - x0), d = Math.max(0.02, z1 - z0), base = Number.isFinite(w + d) ? { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w, d, solid: Math.min(1, area / (w * d)) } : { x: 0, z: 0, w: 0.02, d: 0.02, solid: 0 };
+  bases.set(parts, base);
+  return base;
 }
