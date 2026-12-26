@@ -13,8 +13,8 @@ const project = (rig: Rig, p: Vector3, w: number, h: number) => { const q = p.cl
 describe('berths', () => {
   const rects = Object.values(BERTHS).map((b) => berthRect(b, MAX_RAFT));
   const apart = (a: { x0: number; z0: number; x1: number; z1: number }, b: typeof a) => a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0;
-  it('has eight, and the largest rafts touch neither each other nor a jetty', () => {
-    expect(Object.keys(BERTHS)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8']);
+  it('has eight for the harbour and four for friends, and the largest rafts touch neither each other nor a jetty', () => {
+    expect(Object.keys(BERTHS)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'f1', 'f2', 'f3', 'f4']);
     rects.forEach((a, i) => { for (const b of rects.slice(i + 1)) expect(apart(a, b)).toBe(true); for (const w of WALKWAYS) expect(apart(a, w)).toBe(true); });
   });
   it('moors every size of raft at the same gangway', () => {

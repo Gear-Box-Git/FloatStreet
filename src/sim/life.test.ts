@@ -71,6 +71,17 @@ describe('orders', () => {
     void p.sim.goTo('ellis', 'home', { x: 7, z: 10, y: 0 }); await p.run(20);
     void p.sim.use('mara', sofa, 'seat0'); await p.run(25, () => at(p, 'mara')!.using !== null); expect(at(p, 'mara')!.using?.item).toBe(sofa);
   });
+  it('sits down at a friend’s when both houses have the very same sofa, unless a friend is on it', async () => {
+    const p = await play(), sofa = Object.values(p.s.houses.home.items).find((i) => i.def === 'sofa-three')!.id;
+    const twin = structuredClone(p.s.houses.home); p.edit((s) => { s.houses['pal~home'] = { ...twin, id: 'pal~home', owner: 'guest', berth: 'f3' }; s.houses.home.berth = 'f1'; });
+    // Ellis on the same seat at home takes nothing away from the one next door.
+    void p.sim.use('ellis', sofa, 'seat0', 'home'); await p.run(25, () => at(p, 'ellis')!.using !== null);
+    void p.sim.use('mara', sofa, 'seat0', 'pal~home'); await p.run(60, () => at(p, 'mara')!.using !== null);
+    expect(at(p, 'mara')).toMatchObject({ house: 'pal~home', using: { item: sofa, use: 'seat0' } }); expect(at(p, 'ellis')!.house).toBe('home');
+    p.game.actors.set('pal~zed', { ...at(p, 'mara')!, id: 'pal~zed', house: 'home', held: 'friend', using: { item: sofa, use: 'seat1' } });
+    let ok: boolean | null = null; void p.sim.use('ellis', sofa, 'seat1', 'home').then((v) => { ok = v; });
+    await p.run(20, () => ok !== null); expect(ok).toBe(false);
+  });
   it('lets a new order take over from an old one, and says no when there is no way', async () => {
     const p = await play(); let first: boolean | null = null, second: boolean | null = null;
     void p.sim.goTo('mara', 'home', { x: 12, z: 4, y: 0 }).then((ok) => { first = ok; }); await p.run(1);
