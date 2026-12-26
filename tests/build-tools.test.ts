@@ -143,6 +143,11 @@ describe('Oda’s way up', () => {
     for (let i = 0; i < 14; i++) b.ramp('shorter');
     expect(Object.values(oda().access)[0].legs).toEqual([{ length: 0.5, turn: 0 }]);
   });
+  it('folds a ramp that was dragged into the sea back onto the raft', () => {
+    b.designAccess('oda-house', 'ramp'); const a = Object.values(oda().access)[0];
+    game.store.dispatch('access.set', { house: 'oda-house', access: { ...a, legs: [{ length: 8, turn: 0 }] } }); expect(b.accessReport('oda-house').text).toMatch(/runs off the raft/);
+    b.ramp('longer'); expect(b.accessReport('oda-house')).toMatchObject({ ok: true });
+  });
   it('slides the hoist to the door', () => {
     b.designAccess('oda-house', 'hoist'); wait(0.1); const h = Object.values(oda().access)[0]; expect(b.accessReport('oda-house').text).toMatch(/Slide it across/);
     expect(fake.finger.down([h.x, 7.65, 0.95], { kind: 'access', house: 'oda-house', id: h.id })).toBe(true); fake.finger.move([6.5, 7.65, 0.95]); fake.finger.move([5.9, 7.65, 0.95]); fake.finger.up();

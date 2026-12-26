@@ -13,9 +13,12 @@ export function Title() {
     <div class="title-in">
       <Logo />
       <p class="strap">Every house floats. Bring your own curtains.</p>
+      {/* The buttons wait for the list, or “New harbour” would jump out from under a quick finger. */}
+      {slots.value && <>
       {latest && <Btn class="big coral" icon="play" onClick={() => void open(latest)}><span>Carry on<small>{latest.name}, {ago(latest.savedAt)}</small></span></Btn>}
       <Btn class={`big ${latest ? 'sunny' : 'coral'}`} icon="plus" onClick={() => setNaming(true)}>New harbour</Btn>
       <div class="line">{!!slots.value?.length && <Btn class="chip card" icon="book" size={20} onClick={() => { overlay.value = 'saves'; }}>Saved games</Btn>}<Btn class="chip card" icon="gear" size={20} onClick={() => { overlay.value = 'settings'; }}>Settings</Btn></div>
+      </>}
     </div>
     {naming && <Modal title="Moving in" onClose={() => setNaming(false)} class="naming"><form onSubmit={(e) => { e.preventDefault(); begin(); }}>
       <label>What should the neighbours call you?<input value={name} maxLength={18} autocomplete="off" placeholder="Neighbour" onInput={(e) => setName(e.currentTarget.value)} /></label>

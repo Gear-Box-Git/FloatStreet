@@ -1,4 +1,4 @@
-import { AgXToneMapping, Box3, Color, DirectionalLight, Euler, HemisphereLight, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
+import { AgXToneMapping, Box3, Color, DirectionalLight, Euler, HemisphereLight, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, ShaderChunk, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
 import { nightUniform } from '@/art/materials';
 import { DECK_H, WALL_H } from '@/build/contracts';
 import { roomRect } from '@/build/layout';
@@ -20,6 +20,9 @@ import { Water, type Hull } from './water';
 
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
 interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number }
+// Thin spinning things such as spokes can give a pixel no direction at all, and one such pixel spreads into
+// a black smear in the water and the contact shadows. Dim it instead.
+ShaderChunk.opaque_fragment = `if ( any( isnan( outgoingLight ) ) || any( isinf( outgoingLight ) ) ) outgoingLight = diffuseColor.rgb * 0.3;\n${ShaderChunk.opaque_fragment}`;
 const STEP_KEY = 'float-street.quality-step', LAMPS = 3, SHADOW_SIZES = { low: 1024, medium: 2048, high: 2048 } as const;
 const WARM = new Color('#ffca90');
 

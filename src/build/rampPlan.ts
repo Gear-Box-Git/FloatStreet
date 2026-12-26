@@ -68,7 +68,9 @@ export function changeRamp(house: House, a: Access, action: RampAction, fits: Fi
       for (const more of [0.5, 0.4, 0.3, 0.2, 0.1]) if (fits(house, to(more))) return next;
       // Turning a corner beats running into the sea.
       to(0.5);
-      return bend(house, a, 0, slopeOf(legs), fits) ?? next;
+      // One dragged far out to sea may not fold up at its full length, so take the longest that will.
+      for (let total = slopeOf(legs); total >= LEG.min * 2; total = tidy(total - 0.5)) { const bent = bend(house, a, 0, total, fits); if (bent && (slopeOf(legsOf(bent)) > slopeOf(legsOf(a)) || !fits(house, a))) return bent; }
+      return next;
     }
     case 'shorter': if (last.length <= LEG.min && legs.length > 1) legs.pop(); else last.length = tidy(Math.max(LEG.min, last.length - 0.5)); break;
     case 'add-leg': {

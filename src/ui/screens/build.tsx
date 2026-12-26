@@ -141,14 +141,14 @@ function buildTools(h: House, sel: ReturnType<typeof selection>, target: Target 
 const selection = () => game.services.find('build')?.selection() ?? null;
 
 /* ---------- Focused helpers for a favour ---------- */
-function Helper({ title, icon, house, done, tip, children, target }: { tip?: string; title: string; icon: string; house: Id; done: string; children: ComponentChildren; target: Target | null }) {
+function Helper({ title, icon, house, done, tip, says, children, target }: { tip?: string; /** Said in place of the report while there is work to do. */ says?: string; title: string; icon: string; house: Id; done: string; children: ComponentChildren; target: Target | null }) {
   void buildTick.value;
   const report = game.services.find('build')?.accessReport(house), ref = useCover<HTMLElement>(trayEdge());
   return <>
-    <EditBar icon={icon} title={title} done={report?.ok ? done : 'Leave for now'} later={!report?.ok} onDone={() => { leave(); if (!report?.ok) toast('It will all be here when you come back. Tap the card to carry on.'); }} />
+    <EditBar icon={icon} title={title} done={report?.ok ? done : 'Leave for now'} later={!report?.ok} onDone={() => { leave(); if (!report?.ok) toast('It will keep. Tap the card to carry on.'); }} />
     <section class="dock tray helper card" ref={ref} aria-label={title}>
       <Scroll>
-        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{report?.text ?? 'Nobody has measured this yet.'}{(report?.ok || tip) && <small>{report?.ok ? `Change the colours if you like. ${owner(house)} will try it when you’re done.` : tip}</small>}</span></p>
+        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{(!report?.ok && says) || report?.text || 'Nobody has measured this yet.'}{(report?.ok || tip) && <small>{report?.ok ? `${target ? 'Change the colours' : 'Shuffle the rooms about'} if you like. ${owner(house)} will try it when you’re done.` : tip}</small>}</span></p>
         <div class="helper-cols">{children}{target && <div class="paint"><Customiser of={subject(target)} order={['parts', 'colours', 'prints', 'shape']} /><Surprise s={subject(target)} wide /></div>}</div>
       </Scroll>
     </section>
@@ -167,7 +167,7 @@ function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
   const buttons: { icon: string; name: string; run: () => void; on?: boolean; off?: boolean }[] = [
     { icon: 'longer', name: 'Longer', run: () => b?.ramp('longer') }, { icon: 'shorter', name: 'Shorter', run: () => b?.ramp('shorter') },
     { icon: 'plus', name: 'Add a leg', run: () => b?.ramp('add-leg') }, { icon: 'minus', name: 'Drop a leg', run: () => b?.ramp('drop-leg'), off: legs < 2 },
-    { icon: 'corner', name: 'Turn', run: () => b?.ramp('turn'), off: legs < 2 }, { icon: 'wider', name: 'Wider', run: () => b?.ramp('wider') },
+    { icon: 'corner', name: 'Turn', run: () => b?.ramp('turn') }, { icon: 'wider', name: 'Wider', run: () => b?.ramp('wider') },
     { icon: 'narrower', name: 'Narrower', run: () => b?.ramp('narrower') }, { icon: 'fence', name: 'Handrail', run: () => b?.ramp('rail'), on: way?.rail },
   ];
   return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons.' : 'Drag it along to the door, or use the buttons.'}>
@@ -176,14 +176,16 @@ function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
   </Helper>;
 }
 
+const stillUp = (n: number) => `${n === 1 ? 'One room is' : `${n === 2 ? 'Two' : n} rooms are`} still up on the steps.`;
+
 /** A floor plan is the third answer: bring the raised rooms down to where the wheels are. */
 function Move({ house: hid }: { house: Id }) {
   const h = state.value.houses[hid], raised = Object.values(h.rooms).filter((r) => r.level === 0 && r.raised);
   const set = (r: Room, up: boolean) => act('room.move', { house: hid, room: r.id, x: r.x, z: r.z, rot: r.rot, level: r.level, raised: up }, mergeKey('lower'));
-  return <><SelectionFrame tools={buildTools(h, selection(), null)} /><Helper title={`${placeName(h)} rooms`} icon="home" house={hid} done="Done" target={null}>
+  return <><SelectionFrame tools={buildTools(h, selection(), null)} /><Helper title={`${placeName(h)} rooms`} icon="home" house={hid} says={raised.length ? stillUp(raised.length) : undefined} tip="Bring a room down and the steps in front of it go too." done="Done" target={null}>
     <div class="controls rows">
       {Object.values(h.rooms).filter((r) => r.level === 0).map((r) => <div class="room-row" key={r.id}><Icon name={r.raised ? 'steps' : 'floor'} size={26} /><span class="grow"><b>{rooms.get(r.def).name}</b><small>{r.raised ? 'Up three steps' : 'Down on the deck'}</small></span><Btn class="chip" onClick={() => void set(r, !r.raised)}>{r.raised ? 'Bring down' : 'Raise'}</Btn></div>)}
     </div>
-    <div class="paint"><p class="note">Drag a room to move it, with everything still inside. Rooms at different heights can’t share a doorway.</p>{raised.length > 1 && <Btn class="big coral" icon="down" onClick={() => { for (const r of raised) if (!set(r, false)) break; }}>Bring them all down</Btn>}</div>
+    <div class="paint first">{raised.length > 1 && <Btn class="big coral" icon="down" onClick={() => { for (const r of raised) if (!set(r, false)) break; }}>Bring them all down</Btn>}<p class="note">Drag a room to move it, with everything still inside. Rooms at different heights can’t share a doorway.</p></div>
   </Helper></>;
 }

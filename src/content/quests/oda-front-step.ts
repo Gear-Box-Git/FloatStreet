@@ -22,6 +22,9 @@ export function odaCanGetHome(game: Game): GoalStatus {
   const h = oda(game.store.state), sim = game.services.find('sim'), rooms = Object.values(h.rooms).filter((r) => r.level === 0).map((r) => r.id);
   if (!rooms.length) return { done: false, progress: 0, hint: 'Oda will need at least one room.' };
   const reach = rooms.map((r) => (sim ? sim.canReach(h, r, WHEELS) : navOf(h).canReach(r, true))), ok = reach.filter((r) => r.ok).length;
+  // Half a hoist left over from the last idea is beside the point once the plan is to do without.
+  const up = Object.values(h.rooms).filter((r) => r.raised && r.level === 0).length;
+  if (ok < rooms.length && up && answerOf(game.store.state, ID) === 'move') return { done: false, progress: (1 - up / rooms.length) * 0.8, hint: `${up === 1 ? 'One room is' : `${up === 2 ? 'Two' : up} rooms are`} still up on the steps.` };
   return ok === rooms.length ? { done: true, progress: 1 } : { done: false, progress: ok / rooms.length * 0.8, hint: reach.find((r) => !r.ok)?.why };
 }
 const WOOD = new Set(['oak', 'brown', 'walnut', 'sandy', 'amber', 'grey', 'white', '']);
