@@ -4,9 +4,10 @@ import { cloneLook, items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
+import { SAVE_VERSION } from '@/save/migrate';
 import '@/content';
 
-export const SAVE_VERSION = 1;
+export { SAVE_VERSION };
 
 export const exterior = (e: Partial<Exterior> = {}): Exterior => ({
   roof: 'roof-gable', roofLook: look('ink', 'white', 'brick'), porch: 'porch-lean', porchLook: look('ink', 'white', 'white'),
