@@ -11,6 +11,8 @@ export interface SimService {
   goTo(resident: Id, house: Id | null, p: NavPoint): Promise<boolean>;
   use(resident: Id, item: Id, useId: string): Promise<boolean>;
   talk(resident: Id, other: Id, topic?: string): Promise<boolean>;
+  /** Walk over to someone, next door if need be, and stop facing each other, ready for a conversation. */
+  meet(resident: Id, other: Id): Promise<boolean>;
   /** Freeze autonomy for a scene; pass null to let go. */
   hold(resident: Id, reason: string | null): void;
   /** Put someone somewhere at once. */

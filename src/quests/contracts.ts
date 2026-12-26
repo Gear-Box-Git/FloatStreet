@@ -1,5 +1,5 @@
-import type { Game } from '@/core/game';
-import type { GameState, Id } from '@/core/types';
+import type { Game, ModeId } from '@/core/game';
+import type { GameState, Id, Look } from '@/core/types';
 import type { Mood } from '@/characters/contracts';
 import { Registry } from '@/core/registry';
 
@@ -16,7 +16,16 @@ export interface Choice {
   /** Marks this as the player's answer to the quest. */
   answer?: string;
 }
-export interface TalkNode { id: string; lines: Line[]; choices?: Choice[]; to?: string; effects?: Effect[] }
+/**
+ * Lines are said in order, then a choice is offered, or the talk moves `to` another node, or ends.
+ * Effects run as the talk leaves the node. A line may use {me}, for whoever the player is, and {name}
+ * for any quest variable.
+ */
+export interface TalkNode {
+  id: string; lines: Line[]; choices?: Choice[]; to?: string; effects?: Effect[];
+  /** Picks the next node from what the player actually did. Used in place of `to`. */
+  go?: (s: GameState) => string;
+}
 
 export type Effect =
   | { do: 'step'; step: string }
@@ -24,9 +33,12 @@ export type Effect =
   | { do: 'fact'; key: string; value: string | number | boolean }     // lasting fact
   | { do: 'unlock'; key: string } | { do: 'shells'; amount: number }
   | { do: 'give'; def: string } | { do: 'bond'; a: Id; b: Id; like?: number; love?: number }
+  /** Mode 'tool' opens whatever the current step's `tool` says. */
   | { do: 'mode'; mode: string; args?: Record<string, string> }
   | { do: 'moveIn'; resident: Id; house: Id } | { do: 'lend'; house: Id; on: boolean }   // let the player edit a neighbour's house
   | { do: 'scene'; scene: string }
+  /** A finish of theirs to use on anything. */
+  | { do: 'recipe'; id: string; name: string; maker: string; look: Look }
   | { do: 'run'; fn: (game: Game) => void };
 
 export interface GoalStatus { done: boolean; progress?: number; hint?: string }
@@ -35,7 +47,11 @@ export interface QuestStep {
   /** Short task line for the HUD card, for example "Find a way up without stairs". */
   task: string | ((s: GameState) => string);
   /** Conversation that opens this step when you talk to someone. */
-  talk?: { with: Id; start: string };
+  talk?: { with: Id; start: string; /** Starts by itself as soon as the step begins. */ auto?: boolean };
+  /** Which dot on the card this belongs to, from 0. Steps that share one are different ways through the same part. */
+  phase: number;
+  /** Opens the right tool again if the player left it, for example { mode: 'dress', args: { resident: 'finn' } }. */
+  tool?: (s: GameState) => { mode: ModeId; args?: Record<string, string> };
   /** Checked after every change. When done, `then` runs. */
   goal?: (game: Game) => GoalStatus;
   then?: Effect[];
@@ -59,6 +75,12 @@ export interface QuestDef {
   rewards: Effect[];
   /** Shown before finishing. */
   rewardText: string;
+  /** Favours are offered one at a time, lowest first. */
+  order?: number;
+  /** Neighbours who come over and wait on your deck while this is going on. */
+  visitors?: Id[];
+  /** A card for the quiet spell afterwards. No goal, just an idea. */
+  after?: { title: string; task: string };
 }
 export const quests = new Registry<QuestDef>('quests');
 
@@ -70,7 +92,32 @@ export interface QuestService {
   talk(): { quest: string | null; with: Id; line: Line; choices: Choice[]; more: boolean } | null;
   startTalk(withWho: Id): boolean;
   next(): void; choose(id: string): void;
+  /** Do the obvious next thing for the pinned quest: walk over and talk, or open the right tool. For a tap on the quest card. */
+  follow(): boolean;
   /** Bumps whenever talk() or pinned() may have changed. */
   onChange(fn: () => void): () => void;
 }
 declare module '@/core/services' { interface ServiceMap { quests: QuestService } }
+
+/** A short piece of acting between steps. It must leave things right even if it is cut short. */
+export interface SceneTools {
+  game: Game;
+  /** Seconds of play, not of the harbour's clock. */
+  wait(seconds: number): Promise<void>;
+  says(who: Id, text: string, mood?: Mood): void;
+  /** True once the scene has been given up on, so it should stop where it is. */
+  readonly over: boolean;
+}
+export interface SceneDef { id: string; play(t: SceneTools): Promise<void>; /** Puts everything where the scene would have left it. Safe to run twice. */ settle(game: Game): void }
+export const scenes = new Registry<SceneDef>('scenes');
+
+declare module '@/core/store' {
+  interface CommandMap {
+    'quest.offer': { quest: string };
+    'quest.begin': { quest: string };
+    'quest.answer': { quest: string; answer: string };
+    /** The parts of a step's effects that change the save, all at once. `key` stops gifts being given twice. */
+    'quest.apply': { quest: string; key: string; effects: Effect[] };
+    'quest.finish': { quest: string };
+  }
+}
