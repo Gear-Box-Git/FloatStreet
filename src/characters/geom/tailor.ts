@@ -49,6 +49,7 @@ export class Tailor {
   begin(look: Look, defaults: Record<string, number>, printSlot: number, tag: number, level: number): void { this.look = look; this.shapeDefaults = defaults; this.printSlot = printSlot; this.tag = tag; this.level = level; }
   /** Things under this garment may now be left out. Called after each garment, outermost first. */
   end(): void { this.covers.push(...this.pending); this.pending = []; }
+  hide(cover: Cover): void { this.pending.push(cover); }
   s(id: string): number { return this.look.shape[id] ?? this.shapeDefaults[id] ?? 0.5; }
   hidden(part: Part, at: number, c: number): boolean { return this.covers.some((f) => f(part, at, c)); }
 
@@ -63,7 +64,10 @@ export class Tailor {
   /* ----- Reading the body ----- */
   /** Trunk row for a share. */
   row(q: number): number { const a = this.bs.torso.at; let i = 0; while (i < a.length - 2 && a[i + 1] < q) i++; return i + sat((q - a[i]) / (a[i + 1] - a[i])); }
-  torso(r: number, c: number): Spot { return this.sheet(this.bs.torso.rows, r, ((c % TC) + TC) % TC); }
+  torso(r: number, c: number): Spot {
+    const f = Math.floor(c); if (f !== c) { const a = this.torso(r, f), b = this.torso(r, f + 1), t = c - f; return { p: mix(a.p, b.p, t), n: norm(mix(a.n, b.n, t)), w: blendW(a.w, b.w, t) }; }
+    return this.sheet(this.bs.torso.rows, r, ((c % TC) + TC) % TC);
+  }
   private sheet(rows: number[][], r: number, c: number): Spot {
     const { p, n, w } = this.bs; let i = Math.max(0, Math.min(rows.length - 2, Math.floor(r))), j = i + 1;
     while (rows[i][c] < 0) i--; while (rows[j][c] < 0) j++; // span the armhole
@@ -98,9 +102,11 @@ export class Tailor {
     if (cut.folds) pos.forEach((row, i) => { if (list[i] >= h0) return; row.forEach((p, c) => { const a = ((c % TC) / TC) * Math.PI * 2, y = p[1], k = 1 - i / n1; scaleTo(p, bodyR(p) + cut.folds! * (0.55 * lumps(Math.cos(a) * 3.4, y * 22, Math.sin(a) * 3.4) + 0.5 * k * Math.sin(a * 7 + y * 9))); }); });
     relax(pos, 2, 0.4, (r, c) => holeIdx[r][c]);
     pos.forEach((row, i) => row.forEach((p, c) => { if (list[i] > h1) return; const s = spots[i][c], d = (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1] + (p[2] - s.p[2]) * s.n[2]; if (d < ease * 0.8) { const q = mad(p, s.n, ease * 0.8 - d); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } }));
+    // Whatever an outer layer hides lies flat, so it cannot bulge out past the edge.
+    pos.forEach((row, i) => row.forEach((_, c) => { if (this.hidden('torso', at[i][c], c % TC)) row[c] = mad(spots[i][c].p, spots[i][c].n, 0.003); }));
     pos.forEach((row) => { row[TC] = row[0]; });
     // Bodies tilt at the hips but hems are cut level.
-    const level = pos[0].reduce((a, p) => a + p[1] / (TC + 1), 0); if (!short) for (let i = 0; i < 3; i++) pos[i].forEach((p) => { p[1] += (level - p[1]) * 0.85 * (1 - i / 3); });
+    const level = pos[0].reduce((a, p) => a + p[1] / (TC + 1), 0); if (!short) { const drop = pos[0].map((p) => (level - p[1]) * 0.85), m = Math.min(5, n1); for (let i = 0; i < m; i++) pos[i].forEach((p, c) => { if (c < TC) p[1] += drop[c] * (1 - i / m); }); }
     // Flat pattern: u round the chest, v up each column.
     const b = this.buf(cut.ink), col = this.rgb(cut.ink), ink = this.inkOf(cut.ink), h = short ? list.length - 1 : list.indexOf(h0), us = [0]; for (let c = 1; c <= TC; c++) us.push(us[c - 1] + len(sub(pos[h][c], pos[h][c - 1])));
     const vs = pos.map(() => new Array<number>(TC + 1).fill(0)); for (let c = 0; c <= TC; c++) { vs[h][c] = 1; for (let i = h - 1; i >= 0; i--) vs[i][c] = vs[i + 1][c] - len(sub(pos[i][c], pos[i + 1][c])); for (let i = h + 1; i < pos.length; i++) vs[i][c] = vs[i - 1][c] + len(sub(pos[i][c], pos[i - 1][c])); }
@@ -114,7 +120,7 @@ export class Tailor {
   /** Tube of cloth down an arm. `to` is the share of the whole arm, 1 = wrist. */
   sleeve(side: 0 | 1, on: { hole: Map<number, number>; buf: Buf } | null, to: number, o: { ease: number; end?: number; loose?: (t: number) => number; folds?: number; ink: Ink; rows?: number }): number[][] {
     const { bs, m } = this, L = m.upper + m.fore, last = to * L, ease = o.ease + this.level, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'armR' : 'armL', n = o.rows ?? Math.max(4, Math.round(to * 13));
-    const ds = Array.from({ length: n + 1 }, (_, i) => (i / n) * last), loop = bs.arms[side].rows[0], out: number[][] = [], us: number[] = [];
+    const ds = Array.from({ length: n + 1 }, (_, i) => (i / n) ** 1.3 * last), loop = bs.arms[side].rows[0], out: number[][] = [], us: number[] = [];
     // Crowd rows round the elbow, where cloth has to bend.
     if (last > m.upper * 1.2) for (let i = 1; i < n; i++) ds[i] = num(ds[i], m.upper, 0.45 * Math.max(0, 1 - Math.abs(ds[i] - m.upper) / (m.upper * 0.7)));
     ds.forEach((d, i) => {

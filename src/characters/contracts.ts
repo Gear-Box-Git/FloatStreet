@@ -24,6 +24,7 @@ export interface CharacterView {
   update(dt: number): void;
   /** 0 = full detail, 1 = simple. */
   setDetail(level: 0 | 1): void;
+  /** Top of the head above the root, sitting down for wheelchair users. */
   readonly headHeight: number;
   dispose(): void;
 }

@@ -41,7 +41,7 @@ export function buildPerson(r: Resident): Built {
   const order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
-    const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : 0)); garments.get(p.def).cut(t); t.end();
+    const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
   }
 
   for (const a of r.aids) if (garments.has(a.def)) { t.begin(a.look, {}, 1, TAGS.indexOf('aid'), 0); garments.get(a.def).cut(t); t.end(); }

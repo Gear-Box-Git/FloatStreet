@@ -88,7 +88,7 @@ export class Dressing implements DressingRoom {
     this.yaw += (this.wantYaw - this.yaw) * (1 - Math.exp(-dt * 10)); now.root.rotation.y = this.yaw; now.root.position.y = 0.022; now.update(dt); now.root.updateMatrixWorld(true); this.frame(dt);
   }
   private frame(dt: number): void {
-    const world = this.game.services.get('world'), el = world.renderer.domElement, w = el.clientWidth || 1280, h = el.clientHeight || 800, S = this.person!.headHeight + 0.13, chair = this.game.store.state.residents[this.who!]?.aids.some((a) => a.def === 'aid-wheelchair'), H = chair ? S * 0.82 : S;
+    const world = this.game.services.get('world'), el = world.renderer.domElement, w = el.clientWidth || 1280, h = el.clientHeight || 800, H = this.person!.headHeight + 0.05, chair = this.game.store.state.residents[this.who!]?.aids.some((a) => a.def === 'aid-wheelchair');
     // The camera rig knows which part of the screen the panels cover.
     const i = (world.rig as { insets?: { top: number; right: number; bottom: number; left: number } }).insets ?? { top: 0, right: 0, bottom: 0, left: 0 }, fw = Math.max(120, w - i.left - i.right), fh = Math.max(120, h - i.top - i.bottom);
     const [y, tall, wide] = { whole: [H * 0.52, H * 1.16, chair ? 1.1 : 0.95], face: [H - 0.17, 0.62, 0.5], top: [H * 0.72, H * 0.62, 0.8], feet: [0.2, 0.62, 0.7] }[this.on], tan = Math.tan((FOV * Math.PI) / 360) * 2, dist = Math.max((tall / tan) * (h / fh), (wide / tan) * (h / fw)), lift = this.on === 'feet' ? 0.5 : this.on === 'whole' ? 0.16 : 0.03;

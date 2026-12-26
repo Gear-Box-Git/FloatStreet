@@ -31,7 +31,7 @@ export class Barber {
   }
   private press(p: V3): V3 {
     const q = this.squash; if (!q) return p;
-    const line = num(q.front, q.back, sat((8 - p[2]) / 17)), k = step(line - 2.2, line + 0.2, p[1]); if (!k) return p;
+    const line = num(q.front, q.back, sat((8 - p[2]) / 17)), k = step(line - 4.5, line - 0.4, p[1]); if (!k) return p;
     const [i, j, r] = this.bin(p), lim = (this.table[j * 24 + i] || r) + q.out; if (r <= lim) return p;
     const s = num(1, lim / r, k); return [p[0] * s, 13 + (p[1] - 13) * s, (p[2] + 0.8) * s - 0.8];
   }
@@ -51,12 +51,12 @@ export class Barber {
     (o.curly ? this.curly : this.straight).sheet(out, o.flip, o.keep && ((r, c) => o.keep!(r / rows, cols[c]))); return out;
   }
   /** One lock along a path. Wide in the middle, folded down its length, sharp at the tip. */
-  lock(pts: V3[], width: number, o: { thick?: number; curly?: boolean; seg?: number; tipAt?: number; blunt?: number; shade?: number; centre?: V3; w?: (p: V3) => W } = {}): void {
+  lock(pts: V3[], width: number, o: { thick?: number; curly?: boolean; seg?: number; tipAt?: number; blunt?: number; shade?: number; /** Width where it starts, 0 to 1. */ root?: number; centre?: V3; w?: (p: V3) => W } = {}): void {
     const n = o.seg ?? 6, th = o.thick ?? 0.35, c0 = o.centre ?? [0, 12, -1], b = o.curly ? this.curly : this.straight, rows: number[][] = [], h = Math.abs(Math.sin(pts[0][0] * 12.9 + pts[0][1] * 7.7 + pts[0][2] * 3.1)), tone = (o.shade ?? 0) + (h - 0.5) * 0.24;
     const at = (t: number): V3 => { const f = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), u = f - i, q = (k: number) => pts[Math.max(0, Math.min(pts.length - 1, k))]; return [0, 1, 2].map((k) => 0.5 * (2 * q(i)[k] + (q(i + 1)[k] - q(i - 1)[k]) * u + (2 * q(i - 1)[k] - 5 * q(i)[k] + 4 * q(i + 1)[k] - q(i + 2)[k]) * u * u + (3 * q(i)[k] - q(i - 1)[k] - 3 * q(i + 1)[k] + q(i + 2)[k]) * u ** 3)) as V3; };
     for (let i = 0; i <= n; i++) {
       const t = i / n, p = at(t), d = norm(sub(at(Math.min(1, t + 0.05)), at(Math.max(0, t - 0.05)))), rad = sub(p, c0), out = norm(sub(rad, mul(d, dot(rad, d)))), side = cross(d, out);
-      const w = width * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7) * (t > 0.7 ? num(1, o.blunt ?? 0.08, ((t - 0.7) / 0.3) ** 1.6) : 1) * 0.5;
+      const w = width * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.12)) ** 0.7) * (t > 0.7 ? num(1, o.blunt ?? 0.08, ((t - 0.7) / 0.3) ** 1.6) : 1) * 0.5 * num(o.root ?? 1, 1, step(0, 0.3, t));
       const c = tint(tint(this.root, this.main, step(0, 0.3, t)), this.tip, step(0.5, 1, t)), col = tone > 0 ? tint(c, [1, 0.95, 0.9], tone * 0.22) : tint(c, [0, 0, 0], -tone * 1.4), edge = tint(col, [0, 0, 0], 0.3);
       rows.push([[-1, -0.7], [-0.3, 0.45], [0.35, 0.4], [1, -0.7]].map(([x, y]) => this.vert(add(mad(p, side, x * w), mul(out, y * th)), Math.abs(x) === 1 ? edge : col, [0.02 + x * w * 0.01 + h, t * 0.2], o.curly, o.w)));
     }

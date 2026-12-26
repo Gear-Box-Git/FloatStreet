@@ -6,6 +6,7 @@ import type { Anim, CharacterView, Mood } from './contracts';
 import { CANE, knownAnim, pose, PROPS, type Ctx, type Posture, type Prop } from './anim/clips';
 import { Face } from './anim/face';
 import { Poser, type Side } from './anim/poser';
+import { CHAIR_SEAT } from './geom/chair';
 import { buildPerson, outfitOf, TAGS, type Built, type Tag } from './geom/person';
 import { B, makeSkeleton, WHEEL, CASTER } from './geom/rig';
 import { simplify } from './geom/simple';
@@ -53,8 +54,8 @@ export class Person implements CharacterView {
     if (!sameRig) {
       this.body.clear(); this.skeleton?.dispose(); const s = makeSkeleton(built.rig); this.bones = s.bones; this.skeleton = s.skeleton; this.body.add(...s.roots);
       const was = this.poser; this.poser = new Poser(built.m, built.rig); this.from = new Poser(built.m, built.rig); if (was) this.poser.copy(was);
-      this.headHeight = built.m.S - built.m.headH * 0.5;
     } else for (const m of this.meshes) this.body.remove(m);
+    this.headHeight = r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR_SEAT + built.m.seat + built.m.S - built.m.hip[1] : built.m.S;
     if (this.low) { this.body.remove(this.low); this.low = null; }
     this.meshes = built.parts.map((p) => {
       const [kind, name] = p.key.split(':'), [surf, print] = name.split('|'), m = new SkinnedMesh(p.geometry, kind === 'people' ? peopleMaterial(name as PeopleSurface) : this.art.material(surf as Surface, print || null));

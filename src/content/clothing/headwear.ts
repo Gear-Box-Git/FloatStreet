@@ -56,11 +56,11 @@ garments.add(
     cowl(t, 0.036 + d * 0.012, 3, ink, 0.012);
   } },
   { id: 'scarf-knit', cut(t) {
-    const ink: Ink = { colour: 0, print: true }, { k } = t.m; cowl(t, 0.036, 2, ink, 0.022);
-    const L = num(0.16, 0.42, t.s('length')) * k; t.level += 0.02;
+    const ink: Ink = { colour: 0, print: true }, { k } = t.m; cowl(t, 0.036, 2, ink, 0.016 + t.level);
+    const L = num(0.16, 0.42, t.s('length')) * k;
     for (const s of [1, -1]) {
       const long = s > 0 ? L : L * 0.8, rows: V3[][] = [];
-      for (let i = 0; i <= 8; i++) { const y = t.m.pit - 0.005 - (long * i) / 8, r = t.rowAtY(Math.max(y, t.m.crotch)), sp = t.torso(r, s * 2.6), z = Math.max(sp.p[2], 0.09 * t.m.g) + 0.024 + (s > 0 ? 0.008 : 0), x = s * num(0.028, 0.05, i / 8) * t.m.g; rows.push([-1, -0.92, 0, 0.92, 1].map((u, j) => [x + u * 0.036, y, z + (j === 0 || j === 4 ? -0.006 : 0.003 * Math.cos(u * 2)) - i * 0.0006] as V3)); }
+      for (let i = 0; i <= 8; i++) { const y = t.m.pit - 0.005 - (long * i) / 8, r = t.rowAtY(Math.max(y, t.m.crotch)), sp = t.torso(r, s * 2.6), z = Math.max(sp.p[2], 0.09 * t.m.g) + 0.02 + t.level + (s > 0 ? 0.008 : 0), x = s * num(0.028, 0.05, i / 8) * t.m.g; rows.push([-1, -0.92, 0, 0.92, 1].map((u, j) => [x + u * 0.036, y, z + (j === 0 || j === 4 ? -0.006 : 0.003 * Math.cos(u * 2)) - i * 0.0006] as V3)); }
       const w = (p: V3) => t.torso(t.rowAtY(Math.max(p[1], t.m.crotch)), s * 3).w; t.grid(rows, w, ink, true); t.grid(rows.map((r) => r.map((p) => [p[0], p[1], p[2] - 0.011] as V3)), w, { colour: 0, shade: -0.2 });
       const e = rows[8]; for (let i = 0; i < 6; i++) { const x = num(e[0][0] + 0.004, e[4][0] - 0.004, i / 5); t.cord([[x, e[2][1] + 0.004, e[2][2] - 0.004], [x + 0.001, e[2][1] - 0.02, e[2][2] - 0.004], [x - 0.001, e[2][1] - 0.04, e[2][2] - 0.005]], 0.0035, w, { colour: 2 }, 5, 3); }
     }

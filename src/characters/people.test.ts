@@ -1,14 +1,67 @@
+import { Group, Quaternion, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import '@/content';
+import { artSystem } from '@/art';
+import { createGame } from '@/app/createGame';
+import { newGame } from '@/app/newGame';
 import { PEOPLE } from '@/content/people/starters';
-import { buildPerson } from './geom/person';
+import type { Resident } from '@/core/types';
+import { clothing, hairs } from '@/data/defs';
+import { ANIMS } from './contracts';
+import { pose, strideLength, type Ctx } from './anim/clips';
+import { Poser } from './anim/poser';
+import { FACE_HANDLES } from './geom/head';
+import { buildPerson, CHAIR, LIMIT, type Built } from './geom/person';
+import { makeRig, measure } from './geom/rig';
+import { charactersSystem } from './index';
 
-describe('people', () => {
+const sound = (b: Built) => { for (const p of b.parts) for (const n of ['position', 'normal', 'skinWeight'] as const) expect(Array.from(p.geometry.attributes[n].array).every(Number.isFinite), `${p.key} ${n}`).toBe(true); };
+const tris = (b: Built) => b.parts.reduce((n, p) => n + p.geometry.index!.count / 3, 0);
+const edit = (id: string, f: (r: Resident) => void) => { const r = structuredClone(PEOPLE[id]); f(r); return r; };
+
+describe('bodies and clothes', () => {
   for (const r of Object.values(PEOPLE)) it(`builds ${r.name} within budget`, () => {
-    const t0 = performance.now(), b = buildPerson(r), tris = b.parts.reduce((s, p) => s + p.geometry.index!.count / 3, 0);
-    console.log(r.id, Math.round(performance.now() - t0), 'ms', tris, b.parts.map((p) => `${p.key} ${p.geometry.index!.count / 3}`).join(', '));
-    expect(b.parts.length).toBeLessThanOrEqual(6);
-    for (const p of b.parts) for (const a of [p.geometry.attributes.position, p.geometry.attributes.normal, p.geometry.attributes.skinWeight]) expect((a.array as Float32Array).every(Number.isFinite)).toBe(true);
-    expect(tris).toBeLessThanOrEqual(14000);
+    const b = buildPerson(r); sound(b); expect(b.parts.length).toBeLessThanOrEqual(6); expect(tris(b)).toBeLessThanOrEqual(LIMIT + (r.aids.length ? CHAIR : 0) + 50);
+  });
+  it('makes every garment and hairstyle on small and large people', () => {
+    for (const b of [{ weight: 0, height: 0, muscle: 0, shoulders: 0, hips: 0, chest: 0 }, { weight: 1, height: 1, muscle: 1, shoulders: 1, hips: 1, chest: 1, age: 'elder' as const }]) {
+      for (const [i, d] of clothing.all().entries()) sound(buildPerson(edit('mara', (r) => { Object.assign(r.body, b); r.outfits.everyday = { [d.layer]: { def: d.id, look: { ...d.look, shape: Object.fromEntries((d.sliders ?? []).map((s) => [s.id, i % 2])) } } }; })));
+      for (const h of hairs.all()) sound(buildPerson(edit('mara', (r) => { Object.assign(r.body, b); if (h.kind === 'beard') r.beard = { def: h.id, look: h.look }; else r.hair = { def: h.id, look: h.look }; })));
+    }
+  }, 60000);
+  it('survives clothes and hair it has never heard of', () => { sound(buildPerson(edit('mara', (r) => { r.hair.def = ''; r.outfits.everyday!.top!.def = 'top-gone'; }))); });
+  it('moves the face when a handle is pulled', () => {
+    const base = buildPerson(PEOPLE.mara).parts[0].geometry.attributes.position.array;
+    for (const h of FACE_HANDLES) { const p = buildPerson(edit('mara', (r) => { r.body.face[h.id] = 1; })).parts[0].geometry.attributes.position.array; expect(p.length !== base.length || p.some((x, i) => Math.abs(x - base[i]) > 1e-3), h.id).toBe(true); }
+  }, 30000);
+});
+
+describe('movement', () => {
+  const m = measure(PEOPLE.mara.body), ctx = (o: Partial<Ctx>): Ctx => ({ m, t: 1, now: 1, seed: 0.3, speed: 0, way: 0, walk: 'walk-easy', posture: 'stand', seat: 0.45, cane: false, elder: false, child: false, ...o });
+  it('has a finite pose for everything in every posture', () => {
+    const p = new Poser(m, makeRig(m));
+    for (const a of ANIMS) for (const posture of ['stand', 'sit', 'chair', 'lie'] as const) for (const t of [0, 0.7, 3.1]) { pose(p, a, ctx({ t, now: t, posture })); for (const q of p.q) expect(Number.isFinite(q.x + q.y + q.z + q.w), a).toBe(true); }
+  });
+  it('keeps the planted foot still while walking', () => {
+    const at3 = new Vector3(), turn = new Quaternion(), p = new Poser(m, makeRig(m)), v = 1.2, at = (way: number) => { pose(p, 'walk', ctx({ speed: v, way })); p.world('footL', at3, turn); return at3.z + way; }, cycle = strideLength(m, v, false);
+    // The left foot is flat on the ground around the middle of its half of the stride.
+    const spots = Array.from({ length: 6 }, (_, i) => at(cycle * (0.9 + i * 0.03))); expect(Math.max(...spots) - Math.min(...spots)).toBeLessThan(0.03);
+  });
+});
+
+describe('in the game', () => {
+  const start = async () => { const game = await createGame(newGame(), [artSystem, charactersSystem]); return game; };
+  it('dresses people, swaps dresses for tops and can undo', async () => {
+    const g = await start(), top = g.store.state.residents.mara.outfits.everyday!.top!.def, dress = clothing.get('dress-tiered');
+    expect(g.store.dispatch('resident.wear', { resident: 'mara', occasion: 'everyday', layer: 'dress', piece: { def: dress.id, look: dress.look } }).ok).toBe(true);
+    expect(g.store.state.residents.mara.outfits.everyday!.top).toBeUndefined(); g.store.undo(); expect(g.store.state.residents.mara.outfits.everyday!.top!.def).toBe(top);
+    expect(g.store.dispatch('resident.wear', { resident: 'mara', occasion: 'everyday', layer: 'hat', piece: { def: dress.id, look: dress.look } }).ok).toBe(false);
+  });
+  it('brings actors on stage, lets them go, and marks them for picking', async () => {
+    const g = await start(), world = new Group(); g.services.provide('world', { add: (o: Group) => world.add(o), house: () => undefined } as never);
+    g.actors.set('mara', { id: 'mara', house: null, x: 1, y: 0, z: 2, heading: 0, anim: 'idle', using: null, doing: '', speed: 0, held: null });
+    charactersSystem.update!(0.016, g); const v = g.services.get('characters').view('mara')!; expect(v.root.userData.pick).toEqual({ kind: 'actor', id: 'mara' }); expect(v.root.position.x).toBe(1);
+    v.root.updateMatrixWorld(true); const ray = new Raycaster(); ray.set(v.root.position.clone().set(1, 1, 5), v.root.position.clone().set(0, 0, -1)); expect(ray.intersectObject(world, true).length).toBeGreaterThan(0);
+    g.actors.delete('mara'); charactersSystem.update!(0.016, g); expect(world.children.length).toBe(0);
   });
 });

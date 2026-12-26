@@ -20,7 +20,7 @@ style('hair-afro', 'Big curls', 'hairdark', [vol], (b) => {
     const p = b.skull(a, up(q, line), full * body * (x < 0.9 ? num(0.62, 1, Math.min(1, q * 2.4)) : 1) * (0.9 + 0.1 * Math.sin(q * 3)) * k), c = curls(p, size) - 0.5, o = k === 1 ? c * 1.7 * step(0, 0.1, q) : 0, l = Math.hypot(p[0], p[1] - 13, p[2] + 1);
     return [p[0] * (1 + o / l), p[1] + ((p[1] - 13) * o) / l, p[2] + ((p[2] + 1) * o) / l];
   };
-  b.shell(around(50), 16, (q, a) => at(q, a), { curly: true, colour: (q, _a, p) => tint(tint(b.main, [0, 0, 0], 0.66 - 0.66 * curls(p, size)), b.tip, 0.35 * q) });
+  b.shell(around(56), 16, (q, a) => at(q, a), { curly: true, colour: (q, _a, p) => tint(tint(b.main, [0, 0, 0], 0.66 - 0.66 * curls(p, size)), b.tip, 0.35 * q) });
 });
 
 style('hair-curls-short', 'Short curls', 'hairgrey', [vol], (b) => {
@@ -76,9 +76,9 @@ function combed(b: Barber, knot: V3, fringe: number): void {
   const r = rng(6); cap(b, (q, a) => 0.5 + 0.45 * q + 0.15 * bell(fromFront(a), 1));
   for (let i = 0; i < 34; i++) {
     const a = num(-2.75, 2.75, (i + r() * 0.4) / 34), y0 = hairline(a) + 0.25, from = b.skull(a, y0, 0.35);
-    b.lock([0, 0.25, 0.5, 0.75, 1].map((t) => { if (t === 0) return from; if (t === 1) return knot; const y = num(y0, knot[1], t) + Math.sin(Math.PI * t) * (y0 > 14 ? 24 - Math.max(y0, knot[1]) : 1.2) * 0.86; return b.skull(num(a, a > 0 ? Math.PI : -Math.PI, t * t * (3 - 2 * t) * 0.92), Math.min(23.6, y), 0.75 + 0.35 * Math.sin(Math.PI * t)); }), 2.9, { thick: 0.35, seg: 5, blunt: 0.5 });
+    b.lock([0, 0.25, 0.5, 0.75, 1].map((t) => { if (t === 0) return from; if (t === 1) return knot; const y = num(y0, knot[1], t) + Math.sin(Math.PI * t) * (y0 > 14 ? 24 - Math.max(y0, knot[1]) : 1.2) * 0.86; return b.skull(num(a, a > 0 ? Math.PI : -Math.PI, t * t * (3 - 2 * t) * 0.92), Math.min(23.6, y), 0.75 + 0.35 * Math.sin(Math.PI * t)); }), 2.9, { thick: 0.35, seg: 5, blunt: 0.5, root: 0.6 });
   }
-  if (fringe) for (let i = 0; i < 9; i++) { const t0 = i / 8; b.lock([0, 0.3, 0.6, 0.85, 1].map((t) => b.skull(num(-0.42 + t0 * 0.2, num(0.35, 1.18, t0), t), num(21.8, num(15.2, 11.2, t0 ** 2), t ** 1.25), 1.15 + 0.45 * Math.sin(Math.PI * t) - t * 0.5)), 2.0, { thick: 0.35, seg: 6, blunt: 0.12 }); }
+  if (fringe) for (let i = 0; i < 9; i++) { const t0 = i / 8; b.lock([0, 0.3, 0.6, 0.85, 1].map((t) => b.skull(num(-0.42 + t0 * 0.2, num(0.35, 1.18, t0), t), num(21.8, num(15.2, 11.2, t0 ** 2), t ** 1.25), 1.15 + 0.45 * Math.sin(Math.PI * t) - t * 0.5)), 1.7, { thick: 0.35, seg: 6, blunt: 0.05 }); }
 }
 style('hair-tied', 'Tied up', 'hairblack', [{ id: 'bun', name: 'Bun', def: 0.5, low: 'Small', high: 'Big' }], (b) => {
   const k: V3 = [0, 18.6, -10.8], R = num(2.2, 4.2, b.s('bun')); combed(b, k, 1); const o: V3 = [0, k[1] + 0.5, k[2] - R * 0.7];

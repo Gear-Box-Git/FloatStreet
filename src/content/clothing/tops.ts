@@ -33,7 +33,7 @@ garments.add(
   { id: 'top-tee', cut(t) {
     const fit = t.s('fit'), sl = num(0.12, 0.98, t.s('sleeve') ** 1.35), ink: Ink = { colour: 0, print: true }, p = t.trunk({ hem: num(0.34, 0.0, t.s('length')), neck: crew(), ease: 0.006 + fit * 0.006, flare: 0.004 + fit * 0.012, taut: 0.45 + fit * 0.4, drape: 0.25 + fit * 0.6, folds: 0.002 + fit * 0.003, ink });
     finishTop(t, p, { colour: 2 });
-    for (const s of [0, 1] as const) { const a = t.sleeve(s, p, sl, { ease: 0.006 + fit * 0.004, end: sl < 0.6 ? 0.006 + fit * 0.012 : 0.001, folds: sl > 0.5 ? 0.0016 : 0.0006, ink }); t.band(p.buf, a[a.length - 1], a[a.length - 2], 0.011, 0.0012, { colour: 2 }, s === 0); t.hem(p.buf, a[a.length - 1], a[a.length - 2], { colour: 0 }, 0.004, 0.02, s === 0 ? true : false); }
+    for (const s of [0, 1] as const) { const a = t.sleeve(s, p, sl, { ease: 0.006 + fit * 0.004, end: sl < 0.6 ? 0.006 + fit * 0.012 : 0.001, folds: sl > 0.5 ? 0.0016 : 0.0006, ink }); t.band(p.buf, a[a.length - 1], a[a.length - 2], 0.013, 0.0024, { colour: 2 }, s === 0); t.hem(p.buf, a[a.length - 1], a[a.length - 2], { colour: 0 }, 0.004, 0.02, s === 0 ? true : false); }
   } },
   { id: 'top-shirt', cut(t) {
     const fit = t.s('fit'), sl = num(0.62, 0.99, t.s('sleeve')), ink: Ink = { colour: 0, print: true }, hem = num(0.2, -0.02, t.s('length'));
