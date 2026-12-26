@@ -4,6 +4,7 @@ import type { Look } from '@/core/types';
 import { items, openings, type Customisable } from '@/data/defs';
 import { itemDrawers, openingDrawers, type Anchor, type ArtService, type Drawn } from './contracts';
 import { DrawKit } from './kit';
+import type { Shade } from './occlusion';
 import { bakeSurfaces, surfaceMaterial } from './materials';
 import { printImage } from './prints';
 import { createThumbs } from '@/world/thumbs';
@@ -17,9 +18,9 @@ const NO_CAST = new Set(['glass', 'glow', 'water']);
 class Cache<T> {
   private map = new Map<string, T>();
   constructor(private max: number) {}
-  get(key: string, make: () => T): T {
+  get(key: string, make: () => T, found?: (v: T) => void): T {
     let v = this.map.get(key);
-    if (v === undefined) v = make(); else this.map.delete(key);
+    if (v === undefined) v = make(); else { this.map.delete(key); found?.(v); }
     this.map.set(key, v);
     if (this.map.size > this.max) this.map.delete(this.map.keys().next().value!);
     return v;
@@ -27,11 +28,13 @@ class Cache<T> {
 }
 
 export function createArt(): ArtService {
-  const cache = new Cache<{ parts: Drawn[]; anchors: Anchor[] }>(400);
+  const cache = new Cache<{ parts: Drawn[]; anchors: Anchor[] }>(400), shades = new Cache<Shade>(150);
   const art: ArtService = {
     drawItem: (id, look) => cache.get(`i:${id}:${JSON.stringify(look)}`, () => {
       const kit = new DrawKit(look, defaultsOf(items.get(id))); itemDrawers.get(id).draw(kit);
-      return kit.occlude(items.get(id).mount === 'wall' ? { wall: true } : { floor: true }).finish();
+      const shape = `${id}:${JSON.stringify(look.shape)}`;
+      shades.get(shape, () => kit.occlude(items.get(id).mount === 'wall' ? { wall: true } : { floor: true }), (known) => kit.occlude({}, known));
+      return kit.finish();
     }),
     drawOpening: (id, look, wall, lit) => cache.get(`o:${id}:${wall}:${lit}:${JSON.stringify(look)}`, () => {
       const def = openings.get(id), kit = new DrawKit(look, defaultsOf(def));

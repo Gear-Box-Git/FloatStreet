@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Anchor, Drawn, Kit, PartOptions, Surface } from './contracts';
 import type { Look } from '@/core/types';
 import { hexOf } from '@/data/palette';
-import { occlude, type Block, type Ground } from './occlusion';
+import { occlude, type Block, type Ground, type Shade } from './occlusion';
 import { pillow, roundBox, spin } from './shapes';
 
 type Vec = [number, number, number];
@@ -82,9 +82,9 @@ export class DrawKit implements Kit {
 
   /**
    * Darken corners and undersides before merging. The house passes nothing, since its own
-   * surfaces are large and flat; furniture passes what it stands on.
+   * surfaces are large and flat; furniture passes what it stands on. Give it an earlier result for the same shape to skip the sums.
    */
-  occlude(ground: Ground): this { occlude(this.pieces, ground); return this; }
+  occlude(ground: Ground, known?: Shade): Shade { return occlude(this.pieces, ground, known); }
 
   finish(): { parts: Drawn[]; anchors: Anchor[] } {
     const groups = new Map<string, Piece[]>();

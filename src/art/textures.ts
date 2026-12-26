@@ -18,12 +18,11 @@ export type SurfaceFn = (u: number, v: number, n: Noise) => Texel;
 export class Noise {
   private grid: Float32Array;
   constructor(seed: number) { const r = rng(seed); this.grid = Float32Array.from({ length: 65536 }, r); }
-  /** Smooth tiling noise, `fx` and `fy` whole numbers of features across the tile. */
+  /** Smooth tiling noise, `fx` and `fy` whole numbers of features across the tile. `u` and `v` must be in 0..1. */
   at(u: number, v: number, fx: number, fy = fx, salt = 0): number {
-    const x = u * fx, y = v * fy, x0 = Math.floor(x), y0 = Math.floor(y);
-    const sx = smooth(x - x0), sy = smooth(y - y0);
-    const g = (i: number, j: number) => this.grid[(((i % fx) + fx) % fx) * 131 + (((j % fy) + fy) % fy) * 7919 + salt * 977 & 65535];
-    const a = g(x0, y0), b = g(x0 + 1, y0), c = g(x0, y0 + 1), d = g(x0 + 1, y0 + 1);
+    const x = u * fx, y = v * fy, x0 = Math.floor(x), y0 = Math.floor(y), x1 = x0 + 1 >= fx ? 0 : x0 + 1, y1 = y0 + 1 >= fy ? 0 : y0 + 1;
+    const sx = smooth(x - x0), sy = smooth(y - y0), g = this.grid, j0 = y0 * 7919 + salt * 977, j1 = y1 * 7919 + salt * 977;
+    const a = g[(x0 * 131 + j0) & 65535], b = g[(x1 * 131 + j0) & 65535], c = g[(x0 * 131 + j1) & 65535], d = g[(x1 * 131 + j1) & 65535];
     return a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy;
   }
   fbm(u: number, v: number, fx: number, fy = fx, octaves = 4, salt = 0): number {

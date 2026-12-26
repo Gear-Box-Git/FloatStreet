@@ -3,7 +3,7 @@ import { piece, sized, val } from '@/art/piece';
 import { drape } from '@/art/shapes';
 import { look } from '@/data/palette';
 
-const rug = (s: Record<string, number>) => ({ w: 1.05 + 3 * val(s, 'width'), d: 0.62 + 2.4 * val(s, 'depth'), h: 0.014 });
+const rug = (s: Record<string, number>) => ({ w: 1.05 + 3 * val(s, 'width'), d: 0.62 + 2.4 * val(s, 'depth'), h: 0.02 });
 piece({
   id: 'rug-plain', name: 'Woven rug', category: 'rugs', mount: 'rug', price: 40,
   parts: ['Rug', 'Pattern', 'Border'], look: look('chalk', 'pebble', 'cream'), printable: true, printSlot: 1, ...sized(rug),
@@ -15,7 +15,7 @@ piece({
   for (const s of [-1, 1]) k.box([w, h, b], [0, h / 2, s * (d - b) / 2], { ...f, colour: 2 }).box([b, h, d - b * 2], [s * (w - b) / 2, h / 2, 0], { ...f, colour: 2 });
 });
 
-const tiles = (s: Record<string, number>) => { const q = 0.2 + 0.16 * val(s, 'squares'), nx = 4 + 2 * Math.round(val(s, 'width') * 4), nz = 3 + 2 * Math.round(val(s, 'depth') * 2.4); return { w: q * nx, d: q * nz, h: 0.014, q, nx, nz }; };
+const tiles = (s: Record<string, number>) => { const q = 0.2 + 0.16 * val(s, 'squares'), nx = 4 + 2 * Math.round(val(s, 'width') * 4), nz = 3 + 2 * Math.round(val(s, 'depth') * 2.4); return { w: q * nx, d: q * nz, h: 0.02, q, nx, nz }; };
 const checkSize = (s: Record<string, number>) => { const { w, d, h } = tiles(s); return { w, d, h }; };
 piece({
   id: 'rug-check', name: 'Checked rug', category: 'rugs', mount: 'rug', price: 46,

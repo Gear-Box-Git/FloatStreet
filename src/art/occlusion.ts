@@ -5,6 +5,8 @@ import type { Surface } from './contracts';
 export interface Ground { floor?: boolean; wall?: boolean }
 /** A primitive as a turned box, which is close enough to cast soft shade. */
 export interface Block { box: Box3; inverse: Matrix4 }
+/** How dark each vertex of each piece came out. Colours do not affect it, so repainting can use it again. */
+export type Shade = (Float32Array | null)[];
 interface Shaded { surface: Surface; geometry: BufferGeometry; block: Block }
 
 const GLOWS = new Set<Surface>(['glass', 'glow', 'water', 'screen']);
@@ -17,18 +19,21 @@ const REACH = 0.22, STRENGTH = 0.55;
  * other primitives are. If something is nearer than the step was long, light has trouble getting
  * in, so the vertex colour drops. It costs a few milliseconds when a piece is made and nothing per frame.
  */
-export function occlude(pieces: Shaded[], ground: Ground): void {
+export function occlude(pieces: Shaded[], ground: Ground, known?: Shade): Shade {
+  if (known?.length === pieces.length) { pieces.forEach((p, i) => darken(p, known[i])); return known; }
+  const shade: Shade = pieces.map(() => null);
   // Leaves are shaded where they are drawn: there are many, and as boxes they would block far too much.
-  const blockers = pieces.filter((p) => !GLOWS.has(p.surface) && p.surface !== 'leaf').map((p) => {
+  // Books and bubbles are too small and too many to be worth asking about.
+  const blockers = pieces.filter((p) => !GLOWS.has(p.surface) && p.surface !== 'leaf' && p.surface !== 'paper').map((p) => {
     p.geometry.computeBoundingBox();
     return { piece: p, reach: p.geometry.boundingBox!.clone().expandByScalar(REACH), centre: p.block.box.getCenter(new Vector3()), half: p.block.box.getSize(new Vector3()).multiplyScalar(0.5), m: p.block.inverse.elements };
   });
-  for (const p of pieces) {
-    if (GLOWS.has(p.surface) || p.surface === 'leaf') continue;
+  pieces.forEach((p, n) => {
+    if (GLOWS.has(p.surface) || p.surface === 'leaf') return;
     p.geometry.computeBoundingBox();
     const near = blockers.filter((b) => b.piece !== p && b.reach.intersectsBox(p.geometry.boundingBox!));
     const pos = p.geometry.attributes.position, nrm = p.geometry.attributes.normal, seen = new Map<string, number>();
-    const inks = [p.geometry.attributes.color, p.geometry.attributes.ink].filter(Boolean);
+    const out = (shade[n] = new Float32Array(pos.count));
     const distance = (x: number, y: number, z: number): number => {
       let d = REACH;
       if (ground.floor) d = Math.min(d, y);
@@ -51,7 +56,13 @@ export function occlude(pieces: Shaded[], ground: Ground): void {
         if (distance(x, y, z) < -0.004) shut = Math.min(shut, 0.4);
         seen.set(key, (ao = 1 - STRENGTH * shut));
       }
-      for (const a of inks) a.setXYZ(i, a.getX(i) * ao, a.getY(i) * ao, a.getZ(i) * ao);
+      out[i] = ao;
     }
-  }
+    darken(p, out);
+  });
+  return shade;
+}
+function darken(p: Shaded, by: Float32Array | null): void {
+  if (!by) return;
+  for (const a of [p.geometry.attributes.color, p.geometry.attributes.ink]) if (a) for (let i = 0; i < by.length; i++) a.setXYZ(i, a.getX(i) * by[i], a.getY(i) * by[i], a.getZ(i) * by[i]);
 }

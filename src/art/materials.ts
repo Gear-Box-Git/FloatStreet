@@ -19,11 +19,11 @@ const step = (t: number, a: number, b: number) => Math.min(1, Math.max(0, (t - a
 
 const RECIPES: Record<Surface, Recipe> = {
   paint: { tile: [1.2, 1.2], rough: 0.68, bump: 0.18, size: 128, fn: (u, v, n) => ({ tint: 0.99 + 0.01 * n.fbm(u, v, 6, 6, 2), height: n.fbm(u, v, 24, 24, 2) * 0.3 }) },
-  wood: { tile: [1.4, 0.5], rough: 0.5, bump: 0.5, size: 256, gain: 1.22, mute: 0.08, fn: (u, v, n) => {
+  wood: { tile: [1.4, 0.5], rough: 0.5, bump: 0.5, size: 256, gain: 1.16, fn: (u, v, n) => {
     const bend = n.at(u, v, 2, 3) * 0.09, w = (v + bend) % 1, fine = n.fbm(u, w, 3, 56, 2), broad = n.fbm(u, w, 2, 9, 2, 4), t = 0.86 + 0.16 * (fine - 0.5) + 0.2 * (broad - 0.5);
     return { tint: [t + 0.02, t, t - 0.02], height: fine * 0.5, rough: 0.88 + 0.12 * fine }; } },
   // Boards 15 cm wide and about 1.2 m long, each its own shade. A little less orange than furniture so pieces stand out against the floor.
-  plank: { tile: [3.6, 1.2], rough: 0.6, bump: 1.1, size: 512, gain: 1.4, mute: 0.36, fn: (u, v, n) => {
+  plank: { tile: [3.6, 1.2], rough: 0.6, bump: 1.1, size: 512, gain: 1.3, mute: 0.16, fn: (u, v, n) => {
     const row = Math.floor(v * 8), fv = v * 8 - row, uu = (u + n.cell(row, 3)) % 1, col = Math.floor(uu * 3), fu = uu * 3 - col;
     const tone = n.cell(row, col, 5), warm = n.cell(row, col, 8) - 0.5, shift = (u + tone * 0.71) % 1;
     const streak = n.fbm(shift, v, 5, 72, 2), figure = n.fbm(shift, v, 3, 20, 2, 5), seam = Math.min(step(edge(fv, 0.5), 0.012, 0.05), step(edge(fu, 0.5), 0.002, 0.0065));
