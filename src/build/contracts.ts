@@ -54,8 +54,12 @@ declare module '@/core/store' {
     'access.remove': { house: Id; id: Id };
     'recipe.save': { recipe: Recipe };
     'recipe.remove': { id: Id };
+    /** Put a room, every room joined to it and whatever stands above them on the plinth, or down on the deck. */
+    'room.raise': { house: Id; room: Id; raised: boolean };
   }
 }
+/** What `room.*`, `opening.set` and `item.look` return in `value`: anything else that had to change, in words. */
+export interface BuildOutcome { notes: string[]; /** Items packed into storage. */ stored: Id[]; /** Items moved aside. */ moved: Id[]; /** Steps, ramps or hoists that led nowhere any more. */ removed: Id[] }
 
 /* ---------- The hands-on tools. They own dragging, snapping, the crane and the ghosts. ---------- */
 export type Selection =
