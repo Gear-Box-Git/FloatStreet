@@ -9,5 +9,7 @@ No models, textures, sounds or pictures come from outside. Everything is made by
 | three | 3D drawing | MIT | Yes |
 | preact, @preact/signals | Interface | MIT | Yes |
 | immer | Save changes and undo | MIT | Yes |
+| Capacitor | Wraps the game as an Android app | MIT | Yes |
+| AndroidX (AppCompat, SplashScreen, WebKit and what they need) | Android app shell | Apache 2.0 | Yes |
 
 Add a row before you add anything.

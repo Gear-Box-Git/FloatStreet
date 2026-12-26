@@ -1,11 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#17545c">
+<meta name="theme-color" content="#1b7f9e">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>Float Street</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#1b7f9e;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}#view{position:fixed;inset:0;touch-action:none}#view canvas{display:block;width:100%;height:100%}#ui{position:fixed;inset:0;pointer-events:none}</style>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b7f9e;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;touch-action:none}#view canvas{display:block;width:100%;height:100%}#ui{position:fixed;inset:0;pointer-events:none}
+/* The loading screen is in the page itself, so it shows before any script has arrived. */
+#boot{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3vh,26px);box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,#3aa3bd 0,#1b7f9e 46%,#14657f 100%);color:#fff;font:600 17px/1.4 'Nunito Sans Variable',system-ui,sans-serif;transition:opacity .45s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot svg{width:min(44vmin,300px);overflow:visible;position:relative}
+#boot h1{margin:0;font:600 clamp(34px,7vmin,58px)/1 'Outfit Variable',system-ui,sans-serif;letter-spacing:-.01em;position:relative}
+#boot .bob{transform-origin:53px 74px;animation:bob 3.6s ease-in-out infinite}
+#boot .wave{transform-origin:70px 36px;animation:wave 1.8s ease-in-out infinite}
+#boot .sea{position:absolute;inset:0 -420px 0 0;opacity:.13;background-image:/*sea*/url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22420%22%20height%3D%22260%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M40%2C40c9%2C-5%2018%2C-5%2027%2C0s18%2C5%2027%2C0%22%2F%3E%3Cpath%20d%3D%22M250%2C90c9%2C-5%2018%2C-5%2027%2C0s18%2C5%2027%2C0%22%2F%3E%3Cpath%20d%3D%22M110%2C160c9%2C-5%2018%2C-5%2027%2C0s18%2C5%2027%2C0%22%2F%3E%3Cpath%20d%3D%22M330%2C220c9%2C-5%2018%2C-5%2027%2C0s18%2C5%2027%2C0%22%2F%3E%3C%2Fsvg%3E")/*end*/;animation:drift 26s linear infinite}
+#boot .bar{width:min(60vw,300px);height:10px;border-radius:5px;background:#0d485b80;overflow:hidden;position:relative}
+#boot .bar i{display:block;height:100%;border-radius:5px;background:#e9b93c;transform:translateX(-100%);transition:transform .5s ease-out}
+#boot p{margin:0;min-height:1.4em;position:relative}
+@keyframes bob{0%,100%{transform:translateY(-.7px) rotate(-1.3deg)}50%{transform:translateY(.8px) rotate(1.3deg)}}
+@keyframes wave{0%,100%{transform:skewY(-3deg)}50%{transform:skewY(4deg) scaleX(.94)}}
+@keyframes drift{to{transform:translateX(-420px)}}
+@media (prefers-reduced-motion:reduce){#boot *{animation:none!important}}
+</style>
 </head>
-<body><div id="view"></div><div id="ui"></div><script type="module" src="/src/app/main.ts"></script></body>
+<body><div id="view"></div><div id="ui"></div>
+<div id="boot" role="status">
+<div class="sea"></div>
+<!--house--><svg viewBox="22 24 64 62" aria-hidden="true"><path d="M26,77.5a27.5,4.6 0 1,0 55,0a27.5,4.6 0 1,0 -55,0z" fill="#166d89"/><path d="M34,83.8c3,-1.3 6,-1.3 9,0M61,84.6c3.5,-1.5 7,-1.5 10.5,0" fill="none" stroke="#4fb0c6" stroke-width="1.2" stroke-linecap="round"/><g class="bob"><path d="M28.5,69h50v4.5a4,4 0 0,1 -4,4h-42a4,4 0 0,1 -4,-4z" fill="#1f3a5f"/><path d="M38.5,70h0.4a1.5,1.5 0 0,1 1.5,1.5v3a1.5,1.5 0 0,1 -1.5,1.5h-0.4a1.5,1.5 0 0,1 -1.5,-1.5v-3a1.5,1.5 0 0,1 1.5,-1.5zM53.3,70h0.4a1.5,1.5 0 0,1 1.5,1.5v3a1.5,1.5 0 0,1 -1.5,1.5h-0.4a1.5,1.5 0 0,1 -1.5,-1.5v-3a1.5,1.5 0 0,1 1.5,-1.5zM68.1,70h0.4a1.5,1.5 0 0,1 1.5,1.5v3a1.5,1.5 0 0,1 -1.5,1.5h-0.4a1.5,1.5 0 0,1 -1.5,-1.5v-3a1.5,1.5 0 0,1 1.5,-1.5z" fill="#122640"/><path d="M28.7,67.2h49.6a1.5,1.5 0 0,1 1.5,1.5v0a1.5,1.5 0 0,1 -1.5,1.5h-49.6a1.5,1.5 0 0,1 -1.5,-1.5v0a1.5,1.5 0 0,1 1.5,-1.5z" fill="#ffffff"/><path d="M29.6,65.2h47.8a0.6,0.6 0 0,1 0.6,0.6v1a0.6,0.6 0 0,1 -0.6,0.6h-47.8a0.6,0.6 0 0,1 -0.6,-0.6v-1a0.6,0.6 0 0,1 0.6,-0.6z" fill="#c98a4e"/><path d="M34,46.5l12.5,-12.5l12.5,12.5v18.7h-25z" fill="#fbfaf5"/><path d="M46.5,34l12.5,12.5v18.7h-3v-17z" fill="#e3e6e2"/><path d="M34.6,51.5h20.9M34.6,55.8h20.9M34.6,60.1h20.9" fill="none" stroke="#e0e5e3" stroke-width="0.7" stroke-linecap="round"/><path d="M29.6,48.2l16.9,-16.6l16.9,16.6" fill="none" stroke="#263238" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.8,53h5a0.8,0.8 0 0,1 0.8,0.8v10.6a0.8,0.8 0 0,1 -0.8,0.8h-5a0.8,0.8 0 0,1 -0.8,-0.8v-10.6a0.8,0.8 0 0,1 0.8,-0.8z" fill="#e2613f"/><path d="M42.35,59.5a0.65,0.65 0 1,0 1.3,0a0.65,0.65 0 1,0 -1.3,0z" fill="#f6f4ee"/><path d="M48.8,52.8h6a0.8,0.8 0 0,1 0.8,0.8v5.4a0.8,0.8 0 0,1 -0.8,0.8h-6a0.8,0.8 0 0,1 -0.8,-0.8v-5.4a0.8,0.8 0 0,1 0.8,-0.8z" fill="#e9b93c"/><path d="M51.8,52.8v7M48,56.3h7.6" fill="none" stroke="#fbfaf5" stroke-width="0.9" stroke-linecap="round"/><path d="M44,44.3a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" fill="#2f8f9d" stroke="#dfe3e2" stroke-width="1" stroke-linecap="round"/><path d="M47.7,62.4a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0zM50,61.9a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0zM52.9,62.4a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z" fill="#4f8a5a"/><path d="M48.2,62.6h7.2a0.6,0.6 0 0,1 0.6,0.6v1.5a0.6,0.6 0 0,1 -0.6,0.6h-7.2a0.6,0.6 0 0,1 -0.6,-0.6v-1.5a0.6,0.6 0 0,1 0.6,-0.6z" fill="#6d7679"/><path d="M69.5,65.5v-36" fill="none" stroke="#f6f4ee" stroke-width="1.7" stroke-linecap="round"/><path d="M68,28.8a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0z" fill="#e2613f"/><g class="wave"><path d="M70.3,31c3.6,-1.5 6.5,1.5 11.7,-0.3v10c-5.2,1.8 -8.1,-1.2 -11.7,0.3z" fill="#f2bf3b"/><path d="M73.7,36a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0z" fill="#dc4a34"/></g></g></svg><!--/house-->
+<h1>Float Street</h1><div class="bar"><i></i></div><p>Untying the ropes</p></div>
+<script>
+// Plain old script: if the browser is too old to read the game, it can still say so.
+window.floatStreetStuck = function () {
+  if (document.documentElement.dataset.ready || window.floatStreetBooted) return;
+  document.querySelector('#boot .bar').style.display = 'none';
+  document.querySelector('#boot p').textContent = 'The game couldn’t start. Update Android System WebView or your browser, then try again.';
+};
+addEventListener('error', window.floatStreetStuck);
+</script>
+<script type="module" src="/src/app/boot.ts" onerror="floatStreetStuck()"></script></body>
 </html>

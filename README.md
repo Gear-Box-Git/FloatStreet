@@ -10,6 +10,8 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # rules, sim and content checks
 npm run build      # static site in dist/
+npm run play       # scripts that play the real game and take pictures
+npm run apk        # the Android app, see docs/RELEASING.md
 ```
 `/lab.html?item=sofa-three` shows one piece on its own. `node tools/shot.mjs / out.png --size tablet` takes a picture.
 
@@ -19,4 +21,6 @@ npm run build      # static site in dist/
 - [docs/AREAS.md](docs/AREAS.md): who owns which folder, so work can run in parallel
 - [docs/DESIGN.md](docs/DESIGN.md): look, interface and writing rules
 - [docs/DECISIONS.md](docs/DECISIONS.md): what was decided and why
+- [docs/INSTALL.md](docs/INSTALL.md): putting it on a tablet
+- [docs/RELEASING.md](docs/RELEASING.md): building, signing and releasing the app
 - [docs/ASSETS.md](docs/ASSETS.md): every outside asset and its licence
