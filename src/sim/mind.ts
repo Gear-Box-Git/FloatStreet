@@ -75,6 +75,8 @@ export interface Ctx {
    * They come back by themselves, at `back` or the end of the quay.
    */
   sendAway(id: Id, until: number, doing: string, back?: NavPoint): void;
+  /** Set while someone is away like that. */
+  absent(id: Id): { doing: string; until: number } | null;
 }
 export const houseOf = (c: Ctx, id: Id | null): House | undefined => (id ? c.game.store.state.houses[id] : undefined);
 export const resident = (c: Ctx, id: Id): Resident | undefined => c.game.store.state.residents[id];

@@ -168,6 +168,7 @@ export class Sim implements SimService, Ctx {
       const settle = m.settle, ordered = m.kind === 'order';
       m.script = null; m.settle = null; m.kind = 'auto'; m.light = true; m.actor.speed = 0; m.actor.anim = 'idle';
       m.pause = ordered ? 12 : 1 + this.rand() * 3;
+      if (ordered) m.recent.set('order', this.time);
       if (!m.actor.held) m.actor.doing = ordered && end.value ? 'Waiting to be told what’s next' : 'Taking a moment';
       settle?.(!!end.value);
       if (m.gone) this.vanish(m);

@@ -1,4 +1,5 @@
 import type { FlagId, GameState, House, Id, NeedId, Resident } from '@/core/types';
+import { couldLove, rowAt } from './feelings';
 import { navOf } from './nav';
 import { isWheels } from './mind';
 
@@ -26,10 +27,13 @@ export function readFlag(s: Readonly<GameState>, id: Id): { flag: FlagId; why: s
   if (typeof flown === 'string' && flown.includes(':')) { const k = flown.indexOf(':'); return { flag: flown.slice(0, k) as FlagId, why: flown.slice(k + 1) }; }
   const out = shutOut(house, people);
   if (out) return { flag: 'waves', why: `${out.who.name} can’t get up to ${out.who.pronouns === 'she' ? 'her' : out.who.pronouns === 'he' ? 'his' : 'their'} own front door` };
-  for (const a of people) for (const b of people) if (a.id !== b.id && (a.bonds[b.id]?.feud || (a.bonds[b.id]?.like ?? 0) < -20)) return { flag: 'lightning', why: `${a.name} and ${b.name} have had words` };
+  const row = rowAt(s, id);
+  if (row) return { flag: 'lightning', why: row.why };
+  for (const a of people) for (const b of people) if (a.id !== b.id && (a.bonds[b.id]?.like ?? 0) < -20) return { flag: 'lightning', why: `${a.name} and ${b.name} have had words` };
   const low = people.flatMap((r) => (['rest', 'company', 'purpose'] as NeedId[]).filter((n) => r.needs[n] < 32).map((n) => ({ r, n }))).sort((a, b) => a.r.needs[a.n] - b.r.needs[b.n])[0];
   if (low) return { flag: 'waves', why: `${low.r.name} ${WANTS[low.n]}` };
+  // In love, or about to be.
   for (const a of people) for (const [b, k] of Object.entries(a.bonds)) if (k.love >= 50 && s.residents[b]) return { flag: 'heart', why: `${a.name} and ${s.residents[b].name} are sweet on each other` };
-  for (const a of people) for (const b of people) if (a.id < b.id && (a.bonds[b.id]?.like ?? 0) >= 88) return { flag: 'heart', why: `${a.name} and ${b.name} are thick as thieves` };
+  for (const a of people) for (const [b, k] of Object.entries(a.bonds)) if (k.love >= 34 && couldLove(s, a.id, b)) return { flag: 'heart', why: a.home === s.residents[b].home ? `${a.name} keeps making ${s.residents[b].name} tea` : `${a.name} keeps finding reasons to pass ${s.residents[b].name}’s door` };
   return { flag: 'sun', why: people.length ? `${joined(people.map((p) => p.name))} ${people.length > 1 ? 'are' : 'is'} doing nicely` : 'Nobody home' };
 }

@@ -1,8 +1,9 @@
 /** The things people do: use furniture, eat, sleep, talk, potter and wave. */
-import type { Id, PlacedItem } from '@/core/types';
+import type { Id, PlacedItem, Resident } from '@/core/types';
 import { items as itemDefs, rooms as roomDefs, type Use } from '@/data/defs';
 import type { NavPoint } from './contracts';
-import { FALLBACK_GREETINGS, GREETINGS, TOPICS, type Topic } from './lines';
+import { mayFallOut, meeting, rowBetween, sorry, temper } from './feelings';
+import { FALLBACK_GREETINGS, GREETINGS, pairKey, PEACE, TOPICS, type Topic } from './lines';
 import { angleTo, houseOf, navFor, resident, roomFor, type Chat, type Ctx, type Mind, type Script } from './mind';
 import { face, freeSpot, PACE, shift, standUp, turnTowards, wait, walkTo } from './moves';
 import { fromItem, type HouseNav, type ItemBox } from './nav';
@@ -85,7 +86,7 @@ export function usesHere(c: Ctx, m: Mind, want: (u: Use, it: PlacedItem) => bool
   for (const it of Object.values(h.items)) for (const use of itemDefs.find(it.def)?.uses ?? []) if (want(use, it) && !taken(c, m, it.id, it.def, use)) out.push({ it, use });
   return out;
 }
-const nearestFirst = (m: Mind, nav: HouseNav | null) => (a: { it: PlacedItem }, b: { it: PlacedItem }): number => {
+export const nearestFirst = (m: Mind, nav: HouseNav | null) => (a: { it: PlacedItem }, b: { it: PlacedItem }): number => {
   const d = (it: PlacedItem) => { const q = nav?.boxes.get(it.id); return q ? Math.hypot(q.x - m.actor.x, q.z - m.actor.z) : 99; };
   return d(a.it) - d(b.it);
 };
@@ -141,10 +142,16 @@ export function* eat(c: Ctx, m: Mind, meal: string): Script {
       yield* useItem(c, m, cook.it.id, cook.use.id, { minutes: 14, doing: `Making ${meal}` });
     }
   }
-  const nav = navFor(c, m), tables = Object.values(h.items).filter((i) => itemDefs.find(i.def)?.category === 'tables').map((i) => nav?.boxes.get(i.id)).filter((b) => b !== undefined);
-  const chairs = usesHere(c, m, (u, it) => { const b = nav?.boxes.get(it.id); return !!b && (u.anim === 'eat' || (u.anim === 'sit' && tables.some((t) => Math.hypot(t.x - b.x, t.z - b.z) < 1.4))); }).sort(nearestFirst(m, nav));
+  const chairs = tableSeats(c, m);
   for (const s of chairs.slice(0, 5)) if (yield* useItem(c, m, s.it.id, s.use.id, { minutes: 20, anim: 'eat', doing: `Having ${meal}`, gives: { rest: 14, company: 6 } })) return true;
   return yield* potter(c, m, { doing: `Having ${meal} out on deck`, anim: 'eat', minutes: 10, where: 'deck', gives: { rest: 6 } });
+}
+/** Chairs drawn up to a table, nearest first. */
+export function tableSeats(c: Ctx, m: Mind): { it: PlacedItem; use: Use }[] {
+  const h = houseOf(c, m.actor.house), nav = navFor(c, m);
+  if (!h) return [];
+  const tables = Object.values(h.items).filter((i) => itemDefs.find(i.def)?.category === 'tables').map((i) => nav?.boxes.get(i.id)).filter((b) => b !== undefined);
+  return usesHere(c, m, (u, it) => { const b = nav?.boxes.get(it.id); return !!b && (u.anim === 'eat' || (u.anim === 'sit' && tables.some((t) => Math.hypot(t.x - b.x, t.z - b.z) < 1.4))); }).sort(nearestFirst(m, nav));
 }
 const served = new WeakMap<Ctx, Map<string, number>>();
 const serve = (c: Ctx, key: string): void => { let s = served.get(c); if (!s) served.set(c, (s = new Map())); s.set(key, c.now()); };
@@ -169,18 +176,29 @@ export function* sleep(c: Ctx, m: Mind, awake: () => boolean): Script {
 
 /* ---------- Talking ---------- */
 const chattable = (o: Mind): boolean => !o.chat && !o.asleep && !o.actor.held && o.kind === 'auto';
-export const canChat = (c: Ctx, m: Mind, o: Mind): boolean => o !== m && !!o.actor.house && o.actor.house === m.actor.house && chattable(o) && o.light && (!o.script || o.v < 0.05) && !!resident(c, o.id);
+export const canChat = (c: Ctx, m: Mind, o: Mind): boolean => o !== m && !!o.actor.house && o.actor.house === m.actor.house && chattable(o) && o.light && (!o.script || o.v < 0.05) && !!resident(c, o.id) && !rowBetween(c.game.store.state, m.id, o.id);
 
 export function pickTopic(c: Ctx, m: Mind, o: Mind, wanted?: string): Topic {
   const s = c.game.store.state, a = resident(c, m.id)!, b = resident(c, o.id)!, t = c.minute();
-  const fit = TOPICS.filter((p) => (p.quirk ? a.quirks.includes(p.quirk) : true) && (!p.who || p.who === a.id) && (!p.to || p.to === b.id) && (p.from ?? 0) <= t && t < (p.until ?? 1441) && (!p.when || p.when(s, a, b)) && !p.tiff);
+  // Sent round to put in a word for somebody else.
+  if (wanted?.startsWith('peace:')) { const l = PEACE[Math.floor(c.rand() * PEACE.length)], them = resident(c, wanted.slice(6))?.name ?? 'Somebody'; return { id: 'peace', lines: l.map((x) => x.replaceAll('{them}', them)), mood: 'happy' }; }
+  // Two people who are not speaking have only one thing to say to each other.
+  if (rowBetween(s, a.id, b.id)) return sorry(s, a.id, b.id, () => c.rand());
+  const fits = (p: Topic) => (p.quirk ? a.quirks.includes(p.quirk) : true) && (!p.who || p.who === a.id) && (!p.to || p.to === b.id) && (p.from ?? 0) <= t && t < (p.until ?? 1441) && (!p.when || p.when(s, a, b));
   const named = wanted && TOPICS.find((p) => p.id === wanted);
-  if (named) return named;
-  // Falling out takes two people who have been short of sleep or company.
-  if (c.rand() < 0.03 && Math.min(a.needs.rest, b.needs.rest) < 55 && a.home === b.home) return TOPICS.find((p) => p.tiff && c.rand() < 0.6) ?? TOPICS.filter((p) => p.tiff).at(-1)!;
-  const fresh = fit.filter((p) => c.now() - (m.recent.get(`topic:${p.id}`) ?? -9999) > 1200), from = fresh.length ? fresh : fit;
-  const special = from.filter((p) => p.quirk || p.who), list = special.length && c.rand() < 0.6 ? special : from;
-  return list[Math.floor(c.rand() * list.length)];
+  if (named) return fill(c, named, a, b);
+  if (c.rand() < temper(a, b) && mayFallOut(s, a, b)) { const rows = TOPICS.filter((p) => p.tiff && fits(p)); if (rows.length) return rows[Math.floor(c.rand() * rows.length)]; }
+  const fit = TOPICS.filter((p) => !p.tiff && fits(p)), fresh = fit.filter((p) => c.now() - (m.recent.get(`topic:${p.id}`) ?? -9999) > 2800), from = fresh.length ? fresh : fit;
+  // What only these two would say comes before what anybody might.
+  const own = from.filter((p) => p.quirk || p.who || p.when), special = own.filter((p) => p.to || p.mood === 'love' || p.id.startsWith('made-up')), r = c.rand();
+  const list = special.length && r < 0.4 ? special : own.length && r < 0.75 ? own : from;
+  return fill(c, list[Math.floor(c.rand() * list.length)], a, b);
+}
+/** Puts today's names into a line. */
+function fill(c: Ctx, t: Topic, a: Resident, b: Resident): Topic {
+  if (!t.lines.some((l) => l.includes('{'))) return t;
+  const s = c.game.store.state, cats = Object.values(s.cats ?? {}), cat = cats[Math.floor(c.rand() * cats.length)]?.name ?? 'The cat', put = (l: string) => l.replaceAll('{me}', a.name).replaceAll('{you}', b.name).replaceAll('{cat}', cat).replaceAll('{boat}', s.houses[b.home]?.name ?? 'Home');
+  return { ...t, lines: t.lines.map(put) };
 }
 
 /** Stand near someone so the two can talk, facing each other. Ends with both in place. */
@@ -218,6 +236,20 @@ function* attend(c: Ctx, m: Mind, chat: Chat): Script {
   } finally { chat.over = true; }
 }
 
+/** Say one topic's lines, turn and turn about. Ends early, with false, if they are parted. `still` people keep their hands and seats as they are. */
+export function* exchange(c: Ctx, first: Mind, second: Mind, said: Topic, talk: { speaker: Id | null; over: boolean }, still: (m: Mind) => boolean = () => false): Script {
+  for (const [i, line] of said.lines.entries()) {
+    const who = i % 2 ? second : first, them = i % 2 ? first : second;
+    if (talk.over || them.actor.house !== who.actor.house) return false;
+    talk.speaker = who.id;
+    if (!still(who)) who.actor.anim = said.tiff ? 'argue' : who.fx.some((f) => f.likes?.['talk-big']) ? 'talk-big' : 'talk';
+    if (!still(them)) them.actor.anim = 'listen';
+    c.says(who.id, line, said.mood);
+    yield* wait(1.9 + line.length * 0.045, (dt) => { for (const [a, b] of [[first, second], [second, first]]) if (!still(a)) turnTowards(a, angleTo(a.actor, b.actor), dt, 3); });
+  }
+  return true;
+}
+
 export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = false): Script {
   const o = c.minds.get(other);
   if (!o || o === m || o.chat || o.actor.held) return false;
@@ -236,22 +268,13 @@ export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = fals
     const seats = [m, o].map((q) => (q === o && stays() ? q.actor.anim : null)), was = o.actor.doing;
     m.actor.doing = `Chatting with ${name}`; if (!seats[1]) o.actor.doing = `Chatting with ${resident(c, m.id)!.name}`;
     m.chatGain = 20 * factor(fx[0], (f) => f.talk) * factor(fx[1], (f) => f.heard); o.chatGain = 20 * factor(fx[1], (f) => f.talk) * factor(fx[0], (f) => f.heard);
-    const rounds = 1 + Math.round(c.rand() * 1.4);
+    const rounds = t.id === 'sorry' || t.id === 'peace' ? 1 : 1 + Math.round(c.rand() * 1.4);
     try {
       for (let r = 0; r < rounds; r++) {
         const first: Mind = r % 2 ? o : m, second: Mind = r % 2 ? m : o, said: Topic = r ? pickTopic(c, first, second) : t;
-        for (const [i, line] of said.lines.entries()) {
-          const who: Mind = i % 2 ? second : first, them: Mind = i % 2 ? first : second;
-          if (talk.over || them.actor.house !== who.actor.house) return true;
-          talk.speaker = who.id;
-          const big = who.fx.some((f) => f.likes?.['talk-big']);
-          if (!(who === o && seats[1])) who.actor.anim = said.tiff ? 'argue' : big ? 'talk-big' : 'talk';
-          if (!(them === o && seats[1])) them.actor.anim = 'listen';
-          c.says(who.id, line, said.mood);
-          yield* wait(1.9 + line.length * 0.045, (dt) => { turnTowards(m, angleTo(m.actor, o.actor), dt, 3); });
-        }
+        if (!(yield* exchange(c, first, second, said, talk, (q) => q === o && !!seats[1]))) return true;
         if (!said.tiff && c.rand() < 0.5) { for (const q of [m, o]) if (!(q === o && seats[1])) q.actor.anim = 'laugh'; yield* wait(1.6); }
-        if (said.tiff) { bond(c, m.id, o.id, -6, true); return true; }
+        if (said.tiff) { bond(c, first.id, second.id, -8, said.id); return true; }
       }
       const like = resident(c, m.id)!.bonds[o.id]?.like ?? 0, keen = Math.max(...[m, o].map((q) => Math.max(0, ...q.fx.map((f) => f.hugs ?? 0))));
       const back = { x: m.actor.x, z: m.actor.z, y: m.actor.y }, d = angleTo(o.actor, m.actor);
@@ -275,20 +298,20 @@ export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = fals
     m.recent.set('chat', c.now()); o.recent.set('chat', c.now()); m.recent.set(`with:${o.id}`, c.now()); o.recent.set(`with:${m.id}`, c.now());
   }
 }
-/** Friendship after a chat. A falling-out is remembered until they next talk it over. */
-export function bond(c: Ctx, a: Id, b: Id, like: number, tiff = false): void {
-  c.game.store.dispatch('sim.write', {
-    apply: (s) => {
-      for (const [x, y] of [[a, b], [b, a]]) {
-        const r = s.residents[x]; if (!r) continue;
-        const k = (r.bonds[y] ??= { like: 0, love: 0, met: true });
-        k.met = true;
-        // The last stretch to the top is slow.
-        k.like = Math.max(-100, Math.min(100, k.like + (like > 0 ? like * (k.like > 60 ? (105 - k.like) / 45 : 1) : like)));
-        if (tiff) k.feud = true; else if (k.feud) { delete k.feud; k.like = Math.min(100, k.like + 6); }
-      }
-    },
-  });
+/** Friendship after a chat. A falling-out, given its cause, is remembered until they next talk it over. */
+export function bond(c: Ctx, a: Id, b: Id, like: number, row?: string): void {
+  const day = c.game.store.state.clock.day, seen = metOn(c, day), key = pairKey(a, b), today = seen.get(key) ?? 0;
+  let turned: ReturnType<typeof meeting> = null;
+  c.game.store.dispatch('sim.write', { apply: (s) => { turned = meeting(s, { a, b, like, today, ...(row === undefined ? {} : { row }) }); } });
+  seen.set(key, today + 1);
+  if (turned) c.game.bus.emit('bond.turned', { a, b, to: turned, why: turned === 'row' ? rowBetween(c.game.store.state, a, b)?.why ?? '' : '' });
+}
+const met = new WeakMap<Ctx, { day: number; pairs: Map<string, number> }>();
+/** Who has met whom on a day, and how often. */
+export function metOn(c: Ctx, day: number): Map<string, number> {
+  let m = met.get(c);
+  if (m?.day !== day) met.set(c, (m = { day, pairs: new Map() }));
+  return m.pairs;
 }
 
 /* ---------- Waving ---------- */
