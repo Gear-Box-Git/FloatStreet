@@ -48,3 +48,5 @@
 .upright .fk-hud { right: calc(var(--edge) + var(--sr)); width: auto; bottom: calc(102px + var(--sb)); gap: 8px; } .upright:has(.go-home) .fk-hud { bottom: calc(164px + var(--sb)); }
 .short .fk-two { grid-template-columns: 210px 1fr; gap: 14px 18px; } .short .fk-hud { bottom: calc(12px + var(--sb)); width: min(440px, calc(100vw - 390px)); } .short:has(.go-home) .fk-hud { bottom: calc(70px + var(--sb)); } .short .fk-note { padding: 10px; } .short .fk-note h2 { font-size: calc(17px * var(--f)); } .short .fk-note p { font-size: .88em; line-height: 1.28; } .short .fk-made { width: 60px; height: 60px; } .short .fk-voyage .portrait { width: 88px; height: 88px; }
 .person .chip.more { margin-top: 8px; }
+/* Lying down there is only room for the bars and both buttons; the quirks are on the full card. */
+.short .person .quirks { display: none; }

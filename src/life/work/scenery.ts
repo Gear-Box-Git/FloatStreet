@@ -1,6 +1,6 @@
 /**
  * The things people work at out of doors: the launch, the tea hut, nets, the band's crates and the
- * harbour's tubs. Only loaded where there is something to look at them with.
+ * harbour's tubs. Small things share the painted surface, which keeps the whole quay to a few draws. Only loaded where there is something to look at them with.
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import type { ArtService, Kit, PartOptions } from '@/art/contracts';
@@ -38,9 +38,9 @@ function hut(k: Kit, x: number, z: number): void {
   // Urn, mugs, a jar of money nobody counts and a plate under a dome.
   const c = Y + 0.985, urn = x - 0.62;
   k.lathe([[0, 0], [0.12, 0], [0.12, 0.03], [0.1, 0.05], [0.135, 0.09], [0.14, 0.3], [0.1, 0.36], [0.03, 0.39], [0.02, 0.43], [0, 0.44]], [urn, c, front - 0.02], { ...BRASS, sides: 24 }).cylinder(0.012, 0.012, 0.07, [urn, c + 0.1, front + 0.15], { ...BRASS, rot: [Math.PI / 2, 0, 0], sides: 10 });
-  ['#e2613f', '#f4f1e9', '#e9b93c', '#17545c'].forEach((m, i) => k.lathe([[0, 0.004], [0.035, 0.004], [0.04, 0.09], [0.034, 0.09], [0.031, 0.02], [0, 0.018]], [x - 0.28 + i * 0.12, c, front + (i % 2) * 0.09 - 0.02], { surface: 'ceramic', colour: m, sides: 16 }));
-  k.cylinder(0.13, 0.11, 0.018, [x + 0.55, c + 0.01, front + 0.06], { surface: 'ceramic', colour: '#f4f1e9', sides: 24 });
-  for (let i = 0; i < 6; i++) k.sphere(0.047, [x + 0.55 + Math.cos(i * 1.26) * (i === 5 ? 0 : 0.066), c + (i === 5 ? 0.085 : 0.045), front + 0.06 + Math.sin(i * 1.26) * (i === 5 ? 0 : 0.066)], { surface: 'rubber', colour: '#c98a4a', squash: [1, 0.72, 1], shade: (i % 3) * 0.06 - 0.06 });
+  ['#e2613f', '#f4f1e9', '#e9b93c', '#17545c'].forEach((m, i) => k.lathe([[0, 0.004], [0.035, 0.004], [0.04, 0.09], [0.034, 0.09], [0.031, 0.02], [0, 0.018]], [x - 0.28 + i * 0.12, c, front + (i % 2) * 0.09 - 0.02], { surface: 'paint', colour: m, sides: 16 }));
+  k.cylinder(0.13, 0.11, 0.018, [x + 0.55, c + 0.01, front + 0.06], { surface: 'paint', colour: '#f4f1e9', sides: 24 });
+  for (let i = 0; i < 6; i++) k.sphere(0.047, [x + 0.55 + Math.cos(i * 1.26) * (i === 5 ? 0 : 0.066), c + (i === 5 ? 0.085 : 0.045), front + 0.06 + Math.sin(i * 1.26) * (i === 5 ? 0 : 0.066)], { surface: 'paint', colour: '#c98a4a', squash: [1, 0.72, 1], shade: (i % 3) * 0.06 - 0.06 });
   // Shelves of tins behind.
   for (const h of [1.25, 1.62]) { k.box([w - 0.4, 0.03, 0.2], [x + 0.05, Y + h, back + 0.14], OAK); for (let i = 0; i < 7; i++) { const t = 0.1 + ((i * 7 + h * 10) % 4) * 0.022; k.cylinder(0.055, 0.055, t, [x - 0.62 + i * 0.215, Y + h + 0.015 + t / 2, back + 0.14], { surface: 'paint', colour: ['#e9b93c', '#e2613f', '#cfdedd', '#2f6d74', '#d98aa6'][(i + (h > 1.5 ? 2 : 0)) % 5], sides: 16 }); } }
   // The sign is a mug. It says everything it needs to.
@@ -61,11 +61,11 @@ function nets(k: Kit, x: number, z: number): void {
   const hole = (i: number, j: number) => i >= 8 && i <= 9 && j >= 2 && j <= 3;
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { if (hole(i, j)) continue; const a = at(i, j), b = at(i + 1, j + 1), c = at(i + 1, j), d = at(i, j + 1); k.tube([a, b], 0.0065, { ...mesh, sides: 3 }).tube([c, d], 0.0065, { ...mesh, sides: 3 }); }
   k.tube(Array.from({ length: cols + 1 }, (_, i) => at(i, rows)), 0.014, { ...ROPE, sides: 5 });
-  for (let i = 1; i < cols; i += 2) k.sphere(0.052, at(i, rows), { surface: 'plastic', colour: i % 4 === 1 ? '#e2613f' : '#e9b93c', squash: [1.25, 1, 1] });
+  for (let i = 1; i < cols; i += 2) k.sphere(0.052, at(i, rows), { surface: 'paint', colour: i % 4 === 1 ? '#e2613f' : '#e9b93c', squash: [1.25, 1, 1] });
   // The heap.
   const r = rng(71), hx = x + 1.95, hz = z + 0.1;
-  for (let i = 0; i < 9; i++) { const a = i * 0.7, q = 0.32 - i * 0.026; k.tube(Array.from({ length: 13 }, (_, n) => { const t = (n / 12) * Math.PI * 2 + a, e = q * (1 + (r() - 0.5) * 0.25); return [hx + Math.cos(t) * e, Y + 0.05 + i * 0.034 + (r() - 0.5) * 0.02, hz + Math.sin(t) * e * 0.85]; }), 0.045, { ...mesh, colour: i % 3 ? '#3f7d86' : '#4f9090', sides: 5 }); }
-  for (const [fx, fz, c] of [[0.42, 0.28, '#e2613f'], [0.55, 0.02, '#f4f1e9'], [0.34, 0.5, '#e9b93c']] as const) k.sphere(0.1, [hx + fx, Y + 0.1, hz + fz], { surface: 'plastic', colour: c });
+  for (let i = 0; i < 9; i++) { const a = i * 0.7, q = 0.32 - i * 0.026; k.tube(Array.from({ length: 8 }, (_, n) => { const t = (n / 7) * Math.PI * 2 + a, e = q * (1 + (r() - 0.5) * 0.25); return [hx + Math.cos(t) * e, Y + 0.05 + i * 0.034 + (r() - 0.5) * 0.02, hz + Math.sin(t) * e * 0.85]; }), 0.045, { ...mesh, colour: i % 3 ? '#3f7d86' : '#4f9090', sides: 5 }); }
+  for (const [fx, fz, c] of [[0.42, 0.28, '#e2613f'], [0.55, 0.02, '#f4f1e9'], [0.34, 0.5, '#e9b93c']] as const) k.sphere(0.1, [hx + fx, Y + 0.1, hz + fz], { surface: 'paint', colour: c });
   k.box([0.5, 0.3, 0.36], [x - 1.85, Y + 0.15, z + 0.15], { ...OAK, colour: '#a8713f' }).box([0.52, 0.04, 0.38], [x - 1.85, Y + 0.31, z + 0.15], { ...OAK, colour: '#d49a62' });
 }
 
@@ -80,7 +80,7 @@ function band(k: Kit, x: number, z: number): void {
   const sx = x + 0.75, sz = z + 0.6;
   k.cylinder(0.012, 0.012, 1.02, [sx, Y + 0.52, sz], { ...IRON, sides: 8 }).box([0.44, 0.3, 0.014], [sx, Y + 1.12, sz], { ...IRON, rot: [0.35, 0, 0] }).box([0.4, 0.27, 0.006], [sx, Y + 1.125, sz - 0.012], { surface: 'paper', colour: '#fbf7ea', rot: [0.35, 0, 0] });
   for (let i = 0; i < 3; i++) k.cylinder(0.009, 0.009, 0.32, [sx + Math.sin(i * 2.09) * 0.12, Y + 0.09, sz + Math.cos(i * 2.09) * 0.12], { ...IRON, sides: 6, rot: [Math.cos(i * 2.09) * 0.95, 0, -Math.sin(i * 2.09) * 0.95] });
-  k.sphere(0.075, [sx + 0.05, Y + 0.05, sz + 0.09], { surface: 'brick', colour: '#8d9496', squash: [1.2, 0.7, 1] });
+  k.sphere(0.075, [sx + 0.05, Y + 0.05, sz + 0.09], { surface: 'paint', colour: '#8d9496', squash: [1.2, 0.7, 1] });
 }
 
 /** Skin between two lines that run the length of a hull. */
@@ -137,6 +137,9 @@ export class Scenery {
     const make = (draw: (k: Kit) => void): Object3D => { const k = art.kit(look('oak', 'white', 'navy')); draw(k); return art.toObject(k.finish().parts); };
     // The near tub is its own piece, so the quay can be skipped when it is out of sight.
     this.still.add(make((k) => { hut(k, HUT.x, HUT.z); nets(k, NETS.x, NETS.z); band(k, BAND.x, BAND.z); TUBS.slice(1).forEach(([x, z], i) => tub(k, x, z, i + 1)); }), make((k) => tub(k, ...TUBS[0], 0)));
+    // Only big plain shapes throw shadows worth having out here; the small stuff would triple the cost of drawing it.
+    const casts = new Set(['wood', 'siding', 'shingle', 'paint'].map((x) => art.material(x as 'wood')));
+    this.still.traverse((o) => { if (o instanceof Mesh && !casts.has(o.material as never)) o.castShadow = false; });
     this.still.userData.pick = { kind: 'jetty' };
     this.still.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
     this.launch.add(make(boat)); this.launch.visible = this.foam.visible = false;
