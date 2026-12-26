@@ -106,6 +106,8 @@ export function theme(looks: Look[]): { colour: string; count: number } {
 }
 const BRIGHT = new Set('coral marigold red orange sun lemon lagoon rose violet lilac blue peach amber salmon mint sky'.split(' '));
 export const isBright = (l: Look): boolean => l.c.some((c) => BRIGHT.has(c) || c.startsWith('#'));
+/** The same for one colour, when it is the main one that has to shout and not the trim. */
+export const isLoud = (colour: string): boolean => BRIGHT.has(colour) || colour.startsWith('#');
 /** What someone has laid out for an occasion, or nothing if they would go in everyday clothes. */
 export const outfitFor = (s: Readonly<GameState>, who: Id, when: Occasion): Outfit | undefined => s.residents[who]?.outfits[when];
 /** Put clothes on somebody as part of the story. Any piece of that layer will do if the named one has gone. */
