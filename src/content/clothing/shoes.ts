@@ -18,7 +18,7 @@ function pair(t: Tailor, o: Last, extra: (side: 0 | 1, s: number, on: (z: number
   // front y, front z, back y, back z, half width
   const f = curve([
     [0, top + 0.006, 0.030, top + 0.004, -0.056, 0.040], [1, 0.078 + o.vamp, 0.040, 0.055, -0.067, 0.041], [2, 0.074 + o.vamp, 0.054, 0.024, -0.070, 0.042], [3, 0.068 + o.vamp, 0.072, o.sole, -0.062, 0.042], [4, 0.060 + o.vamp * 0.8, 0.096, o.sole, -0.022, 0.0425],
-    [5, 0.052 + o.vamp * 0.6, 0.124, o.sole, 0.04, 0.048], [6, 0.046 + o.vamp * 0.4, 0.156, o.sole, 0.1, 0.052], [7, 0.041 + o.vamp * 0.3, 0.182, o.sole, 0.15, 0.049], [8, 0.030 + o.sole * 0.4, z1 - 0.004, o.sole, 0.188, 0.036], [9, 0.018 + o.sole * 0.4, z1 + 0.002, o.sole, 0.2, 0.018],
+    [5, 0.052 + o.vamp * 0.6, 0.124, o.sole, 0.04, 0.048], [6, 0.046 + o.vamp * 0.4, 0.156, o.sole, 0.1, 0.052], [7, 0.041 + o.vamp * 0.3, 0.182, o.sole, 0.15, 0.049], [8, 0.030 + o.sole * 0.4, z1 - 0.003, o.sole, 0.192, 0.040], [9, 0.016 + o.sole * 0.5, z1 + 0.004, o.sole - 0.002, 0.2, 0.024],
   ]);
   for (const side of [0, 1] as const) {
     const s = side ? -1 : 1, S = side ? 'R' : 'L', cx = s * m.hip[0] * 0.96 + s * 0.003, w = (p: V3): W => blendW(blendW([[B[`foot${S}`], 1]], [[B[`toe${S}`], 1]], step(0.085 * k, 0.13 * k, p[2])), [[B[`shin${S}`], 1]], step(m.ankle + 0.02, m.ankle + 0.075, p[1]) * 0.9);
@@ -34,7 +34,7 @@ function pair(t: Tailor, o: Last, extra: (side: 0 | 1, s: number, on: (z: number
     // Sole: the footprint, a little wider than the shoe, with a heel.
     const print = (y: number, out: number) => Array.from({ length: 23 }, (_, i) => { const a = (i / 22) * Math.PI * 2, z = num(-0.072 - out, z1 + 0.006 + out, (1 - Math.cos(a)) / 2), q = (z + 0.072) / (z1 + 0.078), hw = (num(0.036, 0.047, step(0.15, 0.7, q)) - 0.004 * step(0.3, 0.45, q) * step(0.62, 0.45, q)) * o.wide + out, x = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.62 * hw; return [cx + s * (x * g + (q > 0.4 ? 0.004 : 0) - (q > 0.75 ? (q - 0.75) * 0.03 : 0)), y * k, z * k] as V3; });
     const cup = (y: number) => [...print(y, 0)].map((p) => [cx, p[1], num(p[2], 0.06, 0.6)] as V3), sole: Ink = { colour: 1, surface: o.surface };
-    t.grid([cup(0.001), print(0.001, -0.002), print(o.sole * 0.75, 0.0035), print(o.sole + 0.003, 0.0015), print(o.sole + 0.004, -0.004)], w, sole, side === 0);
+    t.grid([cup(0.001), print(0.001, -0.002), print(o.sole * 0.75, 0.0035), print(o.sole + 0.003, 0.0015), print(o.sole + 0.004, -0.004), cup(o.sole + 0.002)], w, sole, side === 0);
     extra(side, s, pt, w);
     t.covers.push((q, y) => q === (side ? 'legR' : 'legL') && y < m.ankle + (o.top - 0.012) * k);
   }
@@ -56,9 +56,10 @@ garments.add(
     socks(t, t.s('sock'), 0.012, 'white');
   } },
   { id: 'shoes-loafers', cut(t) {
-    pair(t, { sole: 0.016, top: 0.0, toe: 0.01, wide: 1.0, heel: 0.01, surface: 'plastic', vamp: 0 }, (_side, _s, on, w) => {
-      t.cord([0.35, 0.8, 1.2, 1.57, 1.94, 2.35, 2.8].map((a) => on(3.6, a, 0.003)), 0.011, w, { colour: 2, surface: 'plastic' }, 6, 8, 0.28);
-      t.cord([on(4.4, 0.55, 0.001), on(5.6, 0.72, 0.001), on(6.7, 1.0, 0.001), on(7.1, 1.57, 0.001), on(6.7, 2.14, 0.001), on(5.6, 2.42, 0.001), on(4.4, 2.6, 0.001)], 0.0022, w, { colour: 0, shade: 0.08, surface: 'plastic' }, 4, 12);
+    pair(t, { sole: 0.016, top: 0.0, toe: 0.01, wide: 1.0, heel: 0.01, surface: 'plastic', vamp: 0 }, (side, _s, on, w) => {
+      const strip = (us: number[], a0: number, a1: number, lift: number, ink: Ink) => { const e = us.length - 1, row = (u: number, h: number) => Array.from({ length: 11 }, (_, i) => on(u, num(a0, a1, i / 10), i % 10 ? h : -0.002)); t.grid([row(us[0], -0.002), ...us.map((u) => row(u, lift)), row(us[e], -0.002)], w, ink, side === 0); };
+      strip([4.7, 5.6, 6.5, 7.1], 0.75, Math.PI - 0.75, 0.0022, { colour: 0, shade: 0.05, surface: 'plastic' });
+      strip([3.0, 3.6, 4.4], 0.15, Math.PI - 0.15, 0.004, { colour: 2, surface: 'plastic' });
     });
     socks(t, t.s('sock'), 0.0, 'chalk');
   } },

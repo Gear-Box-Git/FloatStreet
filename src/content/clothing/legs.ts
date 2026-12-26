@@ -26,7 +26,7 @@ clothing.add(
 );
 garments.add(
   { id: 'legs-jeans', cut(t) {
-    const w = t.s('width'), { p } = trousers(t, { waist: 0.4, hem: num(0.72, 1, t.s('length')), ease: 0.005, width: [0.07 + w * 0.02, 0.05 + w * 0.045, 0.038 + w * 0.065], folds: 0.0022, ink: { colour: 0, print: true }, band: { colour: 0, shade: -0.12 } });
+    const w = t.s('width'), { p } = trousers(t, { waist: 0.4, hem: num(0.72, 1, t.s('length')), ease: 0.005, width: [0.07 + w * 0.02, 0.05 + w * 0.045, 0.05 + w * 0.055], folds: 0.0022, ink: { colour: 0, print: true }, band: { colour: 0, shade: -0.12 } });
     const y = yq(t, 0.33), st: Ink = { colour: 2 };
     for (const s of [-1, 1]) { t.cord([0, 0.5, 1].map((q) => p.at(s * num(0.05, 0.118, q) * t.m.g, y + 0.006 - 0.05 * bell(1 - q, 1.3) * t.m.k, 0.0005).p), 0.0012, (v) => t.skirtW(v).slice(0, 1).map(([b]) => [b, 1]), st, 4, 6); backPocket(t, p, s, { colour: 0, shade: -0.06 }); }
     t.button(p, 0, yq(t, 0.375), 0.007, 0.004, { colour: 2, surface: 'plastic' });

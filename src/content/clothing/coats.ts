@@ -26,7 +26,7 @@ function jacket(t: Tailor, o: { ease: number; hem: number; vee: number; lapel: n
       const q = i / 9, y = num(yv - 0.004, top - 0.012 * k, q), inn = num(0.0, 0.064, q ** 0.95) * g, wide = o.lapel * g * (q < 0.8 ? Math.sin((q / 0.8) * Math.PI * 0.5) ** 0.8 : num(1, 0.55, (q - 0.8) / 0.2));
       return [0, 0.34, 0.67, 1].map((u) => [s * (inn - 0.003 + (wide + 0.003) * u), y + u * wide * 0.35] as [number, number]);
     });
-    t.patch(p, rows, 0.0075, { colour: 0, print: true, shade: 0.03 }, false, 0.006);
+    t.patch(p, rows, 0.0075, { colour: 0, print: true, shade: 0.03 }, false, 0.006, 6);
     for (let i = 0; i < 3; i++) t.button(p, s * (0.055 - (i === 2 ? -0.006 : 0)) * g, num(y0 + 0.08 * k, yv - 0.018, i / 2), 0.0095, 0.0045, { colour: 2, surface: 'plastic' });
     if (o.pockets) t.patch(p, [0, 1, 2].map((r) => [0, 1, 2, 3, 4].map((c) => [s * num(0.062, 0.135, c / 4) * g, y0 + (0.055 + r * 0.018) * k] as [number, number])), 0.006, { colour: 0, shade: -0.04 });
     const a = t.sleeve(s > 0 ? 0 : 1, p, 1.0, { ease: o.ease - 0.001, end: 0.002, loose: (q) => 0.008 * Math.sin(Math.PI * Math.min(1, q * 0.9)) ** 0.6, folds: 0.003, ink }), e = a.length - 1;

@@ -39,8 +39,8 @@ function torsoRings(m: Measures): (q: number) => Ring {
     [0.58, y(0.58), 0.098 + belly * 0.6 + dn * 0.01, 0.124 + fx * 1.0 + shP * 0.006 + muscle + slim * 0.4 + m.pec * 0.006, y(0.58), -0.008, y(0.6), -0.099 - fx * 0.5, 2.35, 2.5],
     [0.72, y(0.715), 0.108 + belly * 0.25 + muscle, 0.136 + fx * 0.8 + shP * 0.011 + muscle, y(0.72), -0.010, y(0.73), -0.110 - fx * 0.5 - muscle * 0.6, 2.4, 2.6],
     [0.83, y(0.83), 0.106 + fx * 0.3 + muscle, 0.138 + fx * 0.65 + shP * 0.014 + muscle, y(0.83), -0.012, y(0.845), -0.113 - fx * 0.4 - muscle * 0.6, 2.5, 2.7],
-    [0.92, y(0.905), 0.091 + fx * 0.25 + muscle * 0.7, sx / g * 0.97 + fx * 0.3, y(0.925), -0.013, y(0.945), -0.112 - fx * 0.4, 2.5, 2.7],
-    [1.0, y(0.955), 0.073 + fx * 0.2, sx / g * 0.88 + fx * 0.15, top + 0.012 * k + fx * 0.1, -0.015, top + 0.008 * k, -0.103 - fx * 0.3, 2.4, 2.6],
+    [0.92, y(0.905), 0.091 + fx * 0.25 + muscle * 0.7, sx / g * 1.0 + fx * 0.3, y(0.925), -0.013, y(0.945), -0.112 - fx * 0.4, 2.5, 2.7],
+    [1.0, y(0.955), 0.073 + fx * 0.2, sx / g * 0.95 + fx * 0.15, top + 0.019 * k + fx * 0.1, -0.015, top + 0.008 * k, -0.103 - fx * 0.3, 2.4, 2.6],
     [1.06, y(0.98), 0.058 + fx * 0.2, 0.088 + shP * 0.006 + fx * 0.2, top + (0.032 + Math.max(0, mus) * 0.012) * k, -0.020, top + 0.035 * k, -0.091 - fx * 0.2, 2.2, 2.3],
     [1.12, y(1.0), 0.044 + fx * 0.15, 0.055 + mus * 0.004 + m.pec * 0.006 + fx * 0.15, top + 0.058 * k, -0.022, top + 0.062 * k, -0.078 - fx * 0.15, 2, 2],
   ];
@@ -60,7 +60,7 @@ function trunkW(m: Measures, p: V3): W {
 function armW(m: Measures, side: string, t: number, base: W): W {
   // t is metres down the arm from the shoulder joint.
   const e = m.upper, r = 0.045 * m.g;
-  let w = blendW(base, [[B[`swing${side}`], 1]], step(-0.05 * m.g, 0.05 * m.g, t));
+  let w = blendW(base, [[B[`swing${side}`], 1]], step(-0.075 * m.g, 0.085 * m.g, t));
   w = blendW(w, [[B[`upper${side}`], 1]], step(e * 0.25, e * 0.6, t));
   w = blendW(w, [[B[`fore${side}`], 1]], step(e - r, e + r, t));
   w = blendW(w, [[B[`twist${side}`], 1]], step(e + m.fore * 0.3, e + m.fore * 0.8, t));
@@ -80,7 +80,7 @@ const armShape = (m: Measures) => {
   const f = Math.max(0, m.fat) * 0.014 + Math.min(0, m.fat) * 0.005, u = m.mus * 0.006, c = m.child ? -0.004 : 0;
   // Share of upper arm (0..1) then forearm (1..2): out-to-in radius, front-to-back radius, outward shift.
   return curve([
-    [-0.2, 0.042, 0.047, 0], [0.05, 0.042 + f + u, 0.049 + f + u, 0.002], [0.25, 0.040 + f + u * 1.4, 0.046 + f + u * 1.3, 0.003], [0.5, 0.0365 + f + u * 1.2, 0.042 + f + u * 1.4, 0],
+    [-0.2, 0.042, 0.047, 0], [0.05, 0.045 + f + u, 0.050 + f + u, 0.005], [0.25, 0.041 + f + u * 1.4, 0.046 + f + u * 1.3, 0.004], [0.5, 0.0365 + f + u * 1.2, 0.042 + f + u * 1.4, 0],
     [0.8, 0.0345 + f * 0.9 + u * 0.5, 0.037 + f * 0.9 + u * 0.5, 0], [1, 0.0325 + f * 0.7, 0.034 + f * 0.7, 0], [1.22, 0.0345 + f * 0.7 + u * 0.7, 0.037 + f * 0.7 + u, 0.001],
     [1.5, 0.030 + f * 0.6 + u * 0.4, 0.033 + f * 0.6 + u * 0.4, 0], [1.8, 0.0215 + f * 0.35, 0.0265 + f * 0.35, 0], [2, 0.0185 + f * 0.25, 0.0255 + f * 0.25, 0],
   ].map((r) => [r[0], r[1] + c, r[2] + c, r[3]] as [number, ...number[]]));
@@ -188,7 +188,7 @@ export function buildBody(m: Measures, rig: Rig): BodySurf {
   }
   for (let r = 1; r < 5; r++) for (let c = 0; c < TC; c++) soft.push(torso[r][c]);
 
-  smooth(p, w, quads, new Set(soft), 5, 0.5);
+  smooth(p, w, quads, new Set(soft), 4, 0.5);
   smooth(p, w, quads, knuckles, 3, 0.45);
   smooth(p, w, quads, new Set(p.keys()), 2, 0.5, true);
   return { p, w, quads, n: normalsOf(p, quads), m, rig, torso: { rows: torso, at }, hole: [hole0, hole1], arms: arms as [Sheet, Sheet], legs: legs as [Sheet, Sheet], hands: hands as [number[][], number[][]], feet: feet as [number[][], number[][]], crotch: [bridge], nails };

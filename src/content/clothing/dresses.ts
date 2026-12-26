@@ -22,11 +22,11 @@ garments.add(
     const n = 3, drop = (waist - end) / (n + 0.35), first = t.skirt(waist + 0.012, waist - drop * 1.5, { ease: 0.008, flare: 0.035, ruffle: 0.004 + ruf * 0.012, waves: 8, ink, rows: 9 });
     t.hem(p.buf, last(first), first[first.length - 2], { colour: 0 }, 0.004, 0.02);
     for (let i = 1; i < n; i++) {
-      const top = waist - drop * (0.45 + i) + 0.0, y1 = waist - drop * (1.42 + i * 1.0) + (i === n - 1 ? drop * 0.07 : 0), r = t.skirt(top, y1, { ease: 0.006 - i * 0.001, start: 0.004, flare: 0.03 + ruf * 0.018, ruffle: 0.006 + ruf * 0.016, waves: 8 + i * 2, puff: 0.006, ink, rows: 6 });
+      const top = waist - drop * (0.2 + i), y1 = waist - drop * (1.42 + i * 1.0) + (i === n - 1 ? drop * 0.07 : 0), r = t.skirt(top, y1, { ease: 0.006 - i * 0.001, start: -0.004, flare: 0.034 + ruf * 0.018, ruffle: 0.005 + ruf * 0.013, waves: 8 + i * 2, puff: 0.006, ink, rows: 6 });
       t.hem(p.buf, last(r), r[r.length - 2], { colour: 0 }, 0.004, 0.02);
     }
     // Belt
-    const b = t.skirt(waist + 0.018, waist - 0.012, { ease: 0.012, flare: 0, ink: { colour: 2 }, rows: 2 }); void b;
+    t.skirt(waist + 0.018, waist - 0.012, { ease: 0.012, flare: 0, ink: { colour: 2 }, rows: 2 });
     t.disc({ p: [0, waist + 0.003, Math.max(...p.rows[1].map((i) => p.buf.verts[i].p[2])) + 0.009], n: [0, 0, 1], w: t.torso(t.row(0.43), 0).w }, 0.013, 0.004, { colour: 2, shade: 0.25, surface: 'plastic' });
   } },
   { id: 'dress-slip', cut(t) {

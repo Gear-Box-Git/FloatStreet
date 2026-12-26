@@ -26,7 +26,7 @@ export function drawRoom(art: ArtService): Group {
   for (const s of [-1, 1]) wardrobe(k, s);
   g.add(art.toObject(k.finish().parts)); return g;
 }
-function rug(k: Kit, z: number): void { k.lathe([[0, 0.022], [1.1, 0.022], [1.16, 0.016], [1.18, 0.006], [1.17, 0], [0, 0]], [0, 0, z], { surface: 'fabric', colour: 'chalk', sides: 64 }); k.lathe([[0.98, 0.0225], [0.985, 0.0255], [1.01, 0.0255], [1.015, 0.0225]], [0, 0, z], { surface: 'fabric', colour: 'mist', sides: 64 }); }
+function rug(k: Kit, z: number): void { k.lathe([[1.17, 0], [1.18, 0.006], [1.16, 0.016], [1.1, 0.022], [0, 0.022]], [0, 0, z], { surface: 'fabric', colour: 'chalk', sides: 64 }); k.lathe([[1.015, 0.021], [1.01, 0.0245], [0.985, 0.0245], [0.98, 0.021]], [0, 0, z], { surface: 'fabric', colour: 'mist', sides: 64 }); }
 const HUNG = [['sun', 'sky', 'plum', 'teal', 'cream', 'coral', 'fern', 'navy'], ['sky', 'plum', 'lagoon', 'white', 'sun', 'rose', 'harbour', 'brick']], STACK = ['white', 'blue', 'coral', 'chalk'];
 function wardrobe(k: Kit, s: number): void {
   const x = s * 1.62, w = 1.5, h = 2.42, d = 0.58, z = WALL + d / 2, p = { surface: 'paint', colour: 'white', round: 0.012 } as const, t = 0.05;

@@ -99,6 +99,8 @@ export class Tailor {
     relax(pos, 2, 0.4, (r, c) => holeIdx[r][c]);
     pos.forEach((row, i) => row.forEach((p, c) => { if (list[i] > h1) return; const s = spots[i][c], d = (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1] + (p[2] - s.p[2]) * s.n[2]; if (d < ease * 0.8) { const q = mad(p, s.n, ease * 0.8 - d); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } }));
     pos.forEach((row) => { row[TC] = row[0]; });
+    // Bodies tilt at the hips but hems are cut level.
+    const level = pos[0].reduce((a, p) => a + p[1] / (TC + 1), 0); if (!short) for (let i = 0; i < 3; i++) pos[i].forEach((p) => { p[1] += (level - p[1]) * 0.85 * (1 - i / 3); });
     // Flat pattern: u round the chest, v up each column.
     const b = this.buf(cut.ink), col = this.rgb(cut.ink), ink = this.inkOf(cut.ink), h = short ? list.length - 1 : list.indexOf(h0), us = [0]; for (let c = 1; c <= TC; c++) us.push(us[c - 1] + len(sub(pos[h][c], pos[h][c - 1])));
     const vs = pos.map(() => new Array<number>(TC + 1).fill(0)); for (let c = 0; c <= TC; c++) { vs[h][c] = 1; for (let i = h - 1; i >= 0; i--) vs[i][c] = vs[i + 1][c] - len(sub(pos[i][c], pos[i + 1][c])); for (let i = h + 1; i < pos.length; i++) vs[i][c] = vs[i - 1][c] + len(sub(pos[i][c], pos[i - 1][c])); }
@@ -170,8 +172,9 @@ export class Tailor {
     const hold = new Array<number>(N).fill(0);
     for (let i = 0; i <= n; i++) {
       const t = i / n, y = num(y0, y1, t), row: number[] = [];
+      for (let k = 0; k < N; k++) hold[k] = Math.max(hold[k] * (y < m.crotch ? 1 : 0.985), reach(y, (k / N) * Math.PI * 2));
       for (let c = 0; c <= N; c++) {
-        const k = c % N, a = (k / N) * Math.PI * 2; if (c < N) hold[k] = Math.max(hold[k] * (y < m.crotch ? 1 : 0.985), reach(y, a));
+        const k = c % N, a = (k / N) * Math.PI * 2;
         const wave = (o.ruffle ?? 0) * t ** 1.3 * Math.sin(a * (o.waves ?? 9) + 0.6) + (o.puff ?? 0) * Math.sin(Math.PI * Math.min(1, t * 1.6)), r = supportToRadius(hold, k, N) + o.ease + this.level + (o.start ?? 0) + o.flare * t + wave;
         const p: V3 = [Math.sin(a) * r, y + (o.ruffle ?? 0) * 0.5 * t * Math.cos(a * (o.waves ?? 9) + 0.6), Math.cos(a) * r - 0.01];
         row.push(b.v(p, col, this.skirtW(p), [(c / N) * 1.0, y], ink));
@@ -210,9 +213,12 @@ export class Tailor {
     b.sheet(rows, flip); return rows;
   }
   /** Flat patch sewn to a panel: outline as rows of [x, y], left to right and bottom to top. */
-  patch(on: Panel, grid: [number, number][][], lift: number, ink: Ink, back = false, round = 0.003): void {
+  patch(on: Panel, grid: [number, number][][], lift: number, ink: Ink, back = false, round = 0.003, press = 0): void {
     const b = this.buf(ink), c = this.rgb(ink), ik = this.inkOf(ink), R = grid.length - 1, C = grid[0].length - 1;
-    const rows = grid.map((row, r) => row.map(([x, y], k) => { const s = on.at(x, y, lift, back); void r; void k; return b.v(s.p, c, s.w, [x, y], ik); }));
+    const spots = grid.map((row) => row.map(([x, y]) => on.at(x, y, lift, back)));
+    // Ironed flat, so it does not repeat every fold of the cloth beneath.
+    for (let i = 0; i < press; i++) for (let k = 0; k <= C; k++) for (let r = 1; r < R; r++) spots[r][k].p[2] = Math.max(spots[r][k].p[2], (spots[r - 1][k].p[2] + spots[r + 1][k].p[2]) / 2);
+    const rows = spots.map((row, r) => row.map((s, k) => b.v(s.p, c, s.w, grid[r][k], ik)));
     const x0 = grid[0][0][0] < grid[0][C][0]; b.sheet(rows, back ? x0 : !x0);
     // Skirt round the rim so the patch has an edge.
     const rim = [...rows[0].map((_, i) => [0, i]), ...rows.slice(1).map((_, i) => [i + 1, C]), ...rows[0].slice(1).map((_, i) => [R, C - 1 - i]), ...rows.slice(1).map((_, i) => [R - 1 - i, 0])];

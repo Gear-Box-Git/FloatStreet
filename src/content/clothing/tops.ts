@@ -17,7 +17,7 @@ export function collar(t: Tailor, p: Panel, stand: number, leaf: number, ink: In
   const edge = last(p.rows).slice(open, last(p.rows).length - open), v = p.buf.verts, n = edge.length - 1, mid: V3 = [0, 0, -0.022 * t.m.g];
   const row = (up: number, out: number, point = 0) => edge.map((i, k) => { const a = v[i].p, o = norm([a[0] - mid[0], 0, a[2] - mid[2]]), tip = bell(Math.min(k, n - k), 3.2); return add(add(a, [0, up - point * tip * 0.55, 0]), [o[0] * out, 0, o[2] * out + point * tip * 0.3]) as V3; });
   const w = edge.map((i) => v[i].w), near = (q: V3) => { let b = 0, d = 9; edge.forEach((i, k) => { const e = sub(v[i].p, q), l = e[0] ** 2 + e[2] ** 2; if (l < d) { d = l; b = k; } }); return w[b]; };
-  t.grid([row(-0.004, 0.0), row(stand * 0.6, -0.003), row(stand, -0.002), row(stand * 1.02, 0.004), row(stand * 0.45, 0.010, leaf * 0.35), row(stand - leaf, 0.015, leaf), row(stand - leaf + 0.001, 0.011, leaf), row(stand * 0.4, 0.004, leaf * 0.3)], near, ink);
+  t.grid([row(-0.004, 0.0), row(stand * 0.6, -0.003), row(stand, -0.002), row(stand * 1.06, 0.004), row(stand * 0.6, 0.014, leaf * 0.35), row(stand - leaf * 0.72, 0.030, leaf), row(stand - leaf * 0.76, 0.025, leaf), row(stand * 0.4, 0.008, leaf * 0.3)], near, ink);
 }
 
 clothing.add(
