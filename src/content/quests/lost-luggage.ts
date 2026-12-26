@@ -4,17 +4,17 @@ import type { GameState, Resident } from '@/core/types';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
-import { answerOf, dressed, checklist, colourWord, family, isLoud, openTool, putOn, setFacts, setVars, takeOff, thank, varsOf } from '@/quests/goals';
+import { answerOf, checklist, colourWord, family, isLoud, openTool, putOn, setFacts, setVars, takeOff, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'lost-luggage';
 const ABOVE = ['coat', 'top', 'dress', 'hat', 'scarf'] as const, SHOWN = [...ABOVE, 'legs', 'shoes'] as const;
-const warmth = (s: Readonly<GameState>) => Object.values(dressed(s, 'juno')).reduce((n, p) => n + (clothing.find(p?.def ?? '')?.warmth ?? 0), 0);
-const beacon = (s: Readonly<GameState>) => { const o = dressed(s, 'juno'); return ABOVE.map((l) => o[l]).find((p) => p && isLoud(p.look.c[0]))?.look.c[0]; };
-const colours = (s: Readonly<GameState>, who: string) => { const o = dressed(s, who); return SHOWN.flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])); };
+const warmth = (s: Readonly<GameState>) => Object.values(outfitOf(s, 'juno')).reduce((n, p) => n + (clothing.find(p?.def ?? '')?.warmth ?? 0), 0);
+const beacon = (s: Readonly<GameState>) => { const o = outfitOf(s, 'juno'); return ABOVE.map((l) => o[l]).find((p) => p && isLoud(p.look.c[0]))?.look.c[0]; };
+const colours = (s: Readonly<GameState>, who: string) => { const o = outfitOf(s, who); return SHOWN.flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])); };
 /** Whoever at home she looks most like, and how many of her things agree. */
 const twin = (s: Readonly<GameState>): { who?: Resident; same: number } => family(s).filter((r) => r.id !== 'juno').map((who) => { const has = colours(s, who.id); return { who, same: colours(s, 'juno').filter((c) => has.includes(c)).length }; }).sort((a, b) => b.same - a.same)[0] ?? { same: 0 };
-const shod = (s: Readonly<GameState>) => !!dressed(s, 'juno').shoes;
+const shod = (s: Readonly<GameState>) => !!outfitOf(s, 'juno').shoes;
 const ended = (how: string) => (s: GameState) => s.facts[`${ID}.end`] === how;
 
 quests.add({
@@ -35,7 +35,7 @@ quests.add({
         const s = game.store.state;
         return checklist([[warmth(s) >= 3, 'Warmer than that. A thick coat would do it, or a jumper and something woolly.'], [!!beacon(s), 'Something above the waist in a loud colour, so the wheelhouse can find her.'], [shod(s), 'And something on her feet. Decks have splinters.']]);
       },
-      then: [{ do: 'run', fn: (g) => { const s = g.store.state; setVars(g, ID, { colour: colourWord(beacon(s) ?? 'orange'), coat: !!dressed(s, 'juno').coat }); } }, { do: 'step', step: 'end' }],
+      then: [{ do: 'run', fn: (g) => { const s = g.store.state; setVars(g, ID, { colour: colourWord(beacon(s) ?? 'orange'), coat: !!outfitOf(s, 'juno').coat }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'juno' }),
     },
     {

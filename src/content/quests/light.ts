@@ -5,7 +5,7 @@ import { look } from '@/data/palette';
 import { quests, sites, type Effect } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
 import { cutTo, derelict, siteOf, toSite } from '@/quests/sites';
-import { answerOf, canSit, changedOutside, checklist, colourWord, freshItems, isA, isBed, lookSign, noteItems, noteOutside, openTool, placeOf, remember, rested, setFacts, setVars, tally, thank, varsOf, windowsOf, worn } from '@/quests/goals';
+import { answerOf, canSit, changedOutside, checklist, colourWord, freshItems, isA, isGrownBed, lookSign, noteItems, noteOutside, openTool, placeOf, remember, rested, setFacts, setVars, tally, thank, varsOf, windowsOf, worn } from '@/quests/goals';
 
 /** One square room on a small square raft, with its top missing. Whatever it becomes, it will be tall for its width. */
 const SITE = 'harbour-light', site = siteOf(SITE), series = (part: number) => ({ id: 'light', title: 'The light on the point', part, of: 3 });
@@ -220,7 +220,7 @@ const THREE = 'light-3', CREW3 = ['juno', 'finn', 'oda'], UNIFORM: ClothingLayer
 /** How far along the best keeper's room is. */
 const quarters = (s: Readonly<GameState>) => {
   const h = site(s), l = freshItems(s, THREE, h);
-  return Object.keys(h.rooms).map((r) => { const q = l.filter((i) => placeOf(i) === r); return { bed: q.find(isBed), seat: q.some((i) => canSit(i) && !isBed(i)), view: q.some((i) => isA(i, 'walls', 'clutter', 'plants', 'fun')) }; })
+  return Object.keys(h.rooms).map((r) => { const q = l.filter((i) => placeOf(i) === r); return { bed: q.find(isGrownBed), seat: q.some((i) => canSit(i) && !isGrownBed(i)), view: q.some((i) => isA(i, 'walls', 'clutter', 'plants', 'fun')) }; })
     .sort((a, b) => Number(!!b.bed) * 4 + Number(b.seat) + Number(b.view) - Number(!!a.bed) * 4 - Number(a.seat) - Number(a.view))[0];
 };
 const wearing = (s: Readonly<GameState>, who: Id, l: ClothingLayer): string => { const w = worn(s, who, l); return w ? `${w.def}/${lookSign(w.look)}` : 'none'; };

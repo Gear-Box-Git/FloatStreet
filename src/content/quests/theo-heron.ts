@@ -1,7 +1,7 @@
 import type { Game } from '@/core/game';
 import type { ClothingLayer, Exterior, GameState, WornPiece } from '@/core/types';
 import { quests } from '@/quests/contracts';
-import { answerOf, dressed, changedClothes, checklist, colourWord, homeOf, isLoud, lookSign, noteClothes, openTool, remember, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { answerOf, changedClothes, checklist, colourWord, homeOf, isLoud, lookSign, noteClothes, openTool, remember, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { smallTalk } from '@/quests/legacy';
 
 const ID = 'theo-heron';
@@ -14,7 +14,7 @@ const changed = (s: Readonly<GameState>) => {
   return PARTS.filter((p, i) => sign(e, p) !== was[i] && !(p === 'railing' && e.railing === 'rail-none')).map((part) => ({ part, loud: e[`${part}Look`].c.slice(0, 2).find(isLoud) })).sort((a, b) => Number(!!b.loud) - Number(!!a.loud));
 };
 const noisy = (p?: WornPiece): p is WornPiece => !!p && p.look.c.slice(0, 2).some(isLoud);
-const din = (s: Readonly<GameState>) => { const o = dressed(s, 'theo'); return (Object.keys(o) as ClothingLayer[]).map((l) => o[l]).filter(noisy); };
+const din = (s: Readonly<GameState>) => { const o = outfitOf(s, 'theo'); return (Object.keys(o) as ClothingLayer[]).map((l) => o[l]).filter(noisy); };
 const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.facts[`${ID}.end`]));
 
 quests.add({
@@ -40,7 +40,7 @@ quests.add({
         const s = game.store.state, d = din(s);
         return checklist([[changedClothes(s, ID, 'theo'), 'Something louder. He’s dressed so as not to upset the beans.'], [d.length >= 3, `Three things in loud colours, all at once. ${d.length} so far.`], [d.some((p) => p.look.print), 'Now a pattern on one of them. Two colours arguing.']]);
       },
-      then: [{ do: 'run', fn: (g) => { const o = dressed(g.store.state, 'theo'); setVars(g, ID, { hat: noisy(o.hat) }); } }, { do: 'step', step: 'end' }],
+      then: [{ do: 'run', fn: (g) => { const o = outfitOf(g.store.state, 'theo'); setVars(g, ID, { hat: noisy(o.hat) }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'theo' }),
     },
     { id: 'oda', phase: 1, task: 'Ask Oda about her heron', talk: { with: 'oda', start: 'oda-heron' }, marker: () => ({ house: 'oda-house', resident: 'oda' }) },

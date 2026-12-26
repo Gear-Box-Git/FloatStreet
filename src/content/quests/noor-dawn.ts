@@ -2,14 +2,14 @@ import type { Game } from '@/core/game';
 import type { GameState, House, PlacedItem, WornPiece } from '@/core/types';
 import { itemBox } from '@/build/layout';
 import { quests } from '@/quests/contracts';
-import { all, answerOf, dressed, changedClothes, checklist, colourWord, dressFor, freshItems, homeOf, isA, isDone, isLoud, lightness, noteClothes, noteItems, openTool, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { all, answerOf, changedClothes, checklist, colourWord, dressFor, freshItems, homeOf, isA, isDone, isLoud, lightness, noteClothes, noteItems, openTool, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'noor-dawn';
 const RUN = 5;
 const glows = (p?: WornPiece): boolean => !!p && (isLoud(p.look.c[0]) || lightness(p.look.c[0]) >= 0.6);
-const biggest = (s: Readonly<GameState>) => { const o = dressed(s, 'noor'); return o.coat ?? o.dress ?? o.top; };
-const shining = (s: Readonly<GameState>) => Object.values(dressed(s, 'noor')).filter((p) => glows(p)).length;
+const biggest = (s: Readonly<GameState>) => { const o = outfitOf(s, 'noor'); return o.coat ?? o.dress ?? o.top; };
+const shining = (s: Readonly<GameState>) => Object.values(outfitOf(s, 'noor')).filter((p) => glows(p)).length;
 const lamps = (s: Readonly<GameState>): PlacedItem[] => all(homeOf(s)).filter((i) => isA(i, 'lights') && i.at.kind === 'deck');
 /** Metres from the first light to the last. */
 const reach = (h: House, l: PlacedItem[]) => { const b = l.map((i) => itemBox(h, i)); return Math.max(0, ...b.flatMap((p) => b.map((q) => Math.hypot(p.x - q.x, p.z - q.z)))); };

@@ -249,11 +249,11 @@ quests.add({
     { id: 'end-leave', to: 'us', lines: [{ who: 'theo', text: 'It’s still up there. People come and look at it, and go home quieter. Pip saluted it.', mood: 'happy' }, { who: 'noor', text: 'I bring a bun over and we sit underneath. It smells better than anything I’ve made. I’m trying to be glad for it.' }] },
     { id: 'us', lines: [], go: (s) => (s.facts['lemon.noor'] === 'kind' ? 'sweet' : 'friends') },
     // Said for each of them, so that both of them know.
-    { id: 'sweet', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 40, love: 55 }, { do: 'bond', a: 'noor', b: 'theo', like: 40, love: 55 }, { do: 'fact', key: 'lemon.sweet', value: true }], lines: [
+    { id: 'sweet', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 40, love: 55 }, { do: 'fact', key: 'lemon.sweet', value: true }], lines: [
       { who: 'theo', text: 'Then she asked if I’d had any supper, and I hadn’t, so we did. And it got dark, and neither of us noticed.', mood: 'love' },
       { who: 'noor', text: 'I noticed.', mood: 'love' },
     ] },
-    { id: 'friends', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 25 }, { do: 'bond', a: 'noor', b: 'theo', like: 25 }], lines: [
+    { id: 'friends', to: 'bye', effects: [{ do: 'bond', a: 'theo', b: 'noor', like: 25 }], lines: [
       { who: 'theo', text: 'Noor’s given me a good knife, for next time. She says every lemon’s the first one to somebody.', mood: 'happy' },
       { who: 'noor', text: 'I said don’t cut towards yourself.' },
     ] },

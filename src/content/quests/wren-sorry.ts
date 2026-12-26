@@ -2,7 +2,7 @@ import type { Game } from '@/core/game';
 import type { ClothingLayer, GameState, PlacedItem } from '@/core/types';
 import { clothing, items } from '@/data/defs';
 import { quests } from '@/quests/contracts';
-import { all, answerOf, dressed, canSit, checklist, colourWord, faces, freshItems, homeOf, isA, isLoud, lightness, near, noteItems, onTopOf, openTool, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { all, answerOf, canSit, checklist, colourWord, faces, freshItems, homeOf, isA, isLoud, lightness, near, noteItems, onTopOf, openTool, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'wren-sorry';
@@ -16,8 +16,8 @@ const settings = (s: Readonly<GameState>): Setting[] => {
   }).sort((a, b) => Number(b.pair) * 2 + Number(!!b.between) - Number(a.pair) * 2 - Number(!!a.between));
 };
 /** The first thing Wren has on that would interrupt. */
-const outspoken = (s: Readonly<GameState>) => { const o = dressed(s, 'wren'); return (['dress', 'coat', 'top', 'legs', 'hat', 'scarf', 'shoes', 'glasses'] as ClothingLayer[]).map((l) => o[l]).find((p) => p && (p.look.print || p.look.c.slice(0, 2).some(isLoud))); };
-const main = (s: Readonly<GameState>) => { const o = dressed(s, 'wren'); return o.coat ?? o.dress ?? o.top; };
+const outspoken = (s: Readonly<GameState>) => { const o = outfitOf(s, 'wren'); return (['dress', 'coat', 'top', 'legs', 'hat', 'scarf', 'shoes', 'glasses'] as ClothingLayer[]).map((l) => o[l]).find((p) => p && (p.look.print || p.look.c.slice(0, 2).some(isLoud))); };
+const main = (s: Readonly<GameState>) => { const o = outfitOf(s, 'wren'); return o.coat ?? o.dress ?? o.top; };
 const nameOf = (def?: string) => (clothing.find(def ?? '')?.name ?? 'outfit').toLowerCase();
 const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.facts[`${ID}.end`]));
 
@@ -47,7 +47,7 @@ quests.add({
         const s = game.store.state, o = outspoken(s), m = main(s);
         return checklist([[!o, `The ${nameOf(o?.def)} is still talking. Something plain, in a quieter colour.`], [!o && !!m && lightness(m.look.c[0]) > 0.24, 'Not so dark, though. It’s a barometer, not a funeral.']]);
       },
-      then: [{ do: 'run', fn: (g) => { const s = g.store.state, m = main(s); setVars(g, ID, { colour: colourWord(m?.look.c[0] ?? 'pebble'), coat: !!dressed(s, 'wren').coat }); } }, { do: 'step', step: 'end' }],
+      then: [{ do: 'run', fn: (g) => { const s = g.store.state, m = main(s); setVars(g, ID, { colour: colourWord(m?.look.c[0] ?? 'pebble'), coat: !!outfitOf(s, 'wren').coat }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'wren' }),
     },
     { id: 'end', phase: 2, task: 'See how Finn took it', talk: { with: 'wren', start: 'end' }, marker: () => ({ resident: 'wren' }) },

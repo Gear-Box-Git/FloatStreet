@@ -23,7 +23,7 @@ const coloursOn = (s: Readonly<GameState>, who: string, worn = outfitOf(s, who),
 const main = (l: Look): string[] => (l.print ? [l.c[0], l.c[1]] : [l.c[0]]);
 const named = (i: PlacedItem): string => `${colourWord(i.look.c[0])} ${shortName(i.def)}`.trim();
 /** Said from both sides, because an effect only reaches the first of the two. */
-const fonder = (like: number, love: number): Effect[] => [{ do: 'bond', a: 'finn', b: 'oda', like, love }, { do: 'bond', a: 'oda', b: 'finn', like, love }];
+const fonder = (like: number, love: number): Effect[] => [{ do: 'bond', a: 'finn', b: 'oda', like, love }];
 const COUNT = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
 /** Finn's boots are as much him as his coat is. */

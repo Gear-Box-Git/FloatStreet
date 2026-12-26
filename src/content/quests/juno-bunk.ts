@@ -1,7 +1,7 @@
 import type { Game } from '@/core/game';
 import type { ClothingLayer, GameState, House, PlacedItem } from '@/core/types';
 import { quests, type Effect } from '@/quests/contracts';
-import { all, answerOf, dressed, checklist, colourWord, freshItems, homeOf, inPlace, isGrownBed, isDone, near, nearWindow, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { all, answerOf, checklist, colourWord, freshItems, homeOf, inPlace, isGrownBed, isDone, near, nearWindow, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'juno-bunk', ODA = 'oda-house';
@@ -13,7 +13,7 @@ const spare = (s: Readonly<GameState>, h: House, key: string): PlacedItem[] => {
 const NEUTRAL = new Set('white chalk pebble slate ink soot cream oak walnut bark sand'.split(' '));
 /** Whatever she has on is what she thinks of as hers. */
 const hers = (s: Readonly<GameState>): string[] => {
-  const o = dressed(s, 'juno'), worn = [...new Set((['top', 'dress', 'coat', 'legs', 'hat', 'scarf', 'shoes'] as ClothingLayer[]).flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])))], own = worn.filter((c) => !NEUTRAL.has(c));
+  const o = outfitOf(s, 'juno'), worn = [...new Set((['top', 'dress', 'coat', 'legs', 'hat', 'scarf', 'shoes'] as ClothingLayer[]).flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])))], own = worn.filter((c) => !NEUTRAL.has(c));
   return own.length ? own : worn.length ? worn : ['navy'];
 };
 const touch = (s: Readonly<GameState>, bed: PlacedItem): string | undefined => {

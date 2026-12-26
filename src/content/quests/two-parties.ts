@@ -373,7 +373,7 @@ quests.add({
     ] },
   ],
   rewards: [
-    { do: 'shells', amount: 240 }, { do: 'feud', a: 'wren', b: 'juno', on: false }, { do: 'bond', a: 'wren', b: 'juno', like: 30 }, { do: 'bond', a: 'juno', b: 'wren', like: 30 },
+    { do: 'shells', amount: 240 }, { do: 'feud', a: 'wren', b: 'juno', on: false }, { do: 'bond', a: 'wren', b: 'juno', like: 30 },
     { do: 'recipe', id: 'gift.two-parties', name: 'One bunting', maker: 'Wren and Juno', look: look('red', 'navy', 'white', 'stripe') },
   ],
   rewardText: 'The colours of one very long bunting, to use on anything. 240 shells.',

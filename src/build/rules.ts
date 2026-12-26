@@ -15,6 +15,8 @@ const inWords = (n: number) => NUMBERS[n] ?? String(n);
 export const isLent = (s: GameState, house: Id): boolean => s.facts[`lend.${house}`] === true;
 export const mayEdit = (s: GameState, house: Id): boolean => !!s.houses[house] && ((s.player.house === house && s.houses[house].owner === 'player') || isLent(s, house));
 /** Building at a neighbour's is on the house. */
+/** A building with nobody living in it, lent to the player to mend. What goes in may come out again. */
+export const isSite = (s: GameState, house: Id): boolean => isLent(s, house) && s.houses[house]?.owner === 'neighbour' && !Object.values(s.residents).some((r) => r.home === house);
 export const costFor = (s: GameState, house: Id, price: number): number => (isLent(s, house) ? 0 : Math.round(price));
 export const roomPrice = (def: string, furnished: boolean): number => Math.round(roomDefs.get(def).price * (furnished ? 1 : 0.6));
 export const isUnlocked = (s: GameState, kind: string, def: { id: string; locked?: string }): boolean => !def.locked || !!s.unlocks[`${kind}:${def.id}`];

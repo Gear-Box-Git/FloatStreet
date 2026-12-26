@@ -2,7 +2,7 @@ import type { Game } from '@/core/game';
 import type { ClothingLayer, GameState, House, PlacedItem } from '@/core/types';
 import { rooms } from '@/data/defs';
 import { quests } from '@/quests/contracts';
-import { answerOf, dressed, checklist, colourWord, freshItems, freshRooms, hasTag, homeOf, inPlace, isA, livesHere, near, noteItems, noteRooms, openTool, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { answerOf, checklist, colourWord, freshItems, freshRooms, hasTag, homeOf, inPlace, isA, livesHere, near, noteItems, noteRooms, openTool, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'mara-bench';
@@ -12,7 +12,7 @@ const bulb = (h: House, i: PlacedItem) => near(h, i, 1.9).some((o) => isA(o, 'li
 const benches = (s: Readonly<GameState>) => { const h = homeOf(s); return freshItems(s, ID, h).filter(isBench).sort((a, b) => Number(bulb(h, b)) - Number(bulb(h, a))); };
 /** The colours she is wearing at the moment, leaving out the ones that are nobody's in particular. */
 const hers = (s: Readonly<GameState>): string[] => {
-  const o = dressed(s, 'mara'), worn = [...new Set((['top', 'dress', 'coat', 'legs', 'hat', 'scarf'] as ClothingLayer[]).flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])))], own = worn.filter((c) => !NEUTRAL.has(c));
+  const o = outfitOf(s, 'mara'), worn = [...new Set((['top', 'dress', 'coat', 'legs', 'hat', 'scarf'] as ClothingLayer[]).flatMap((l) => (o[l] ? [o[l]!.look.c[0]] : [])))], own = worn.filter((c) => !NEUTRAL.has(c));
   return own.length ? own : worn;
 };
 const inWords = (s: Readonly<GameState>) => [...new Set(hers(s).map(colourWord))].join(' or ');

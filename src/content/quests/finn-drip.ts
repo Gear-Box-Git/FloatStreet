@@ -2,7 +2,7 @@ import type { Game } from '@/core/game';
 import type { GameState, House, PlacedItem } from '@/core/types';
 import { items } from '@/data/defs';
 import { quests } from '@/quests/contracts';
-import { answerOf, dressed, checklist, colourWord, dressFor, freshItems, hasTag, homeOf, inPlace, isGrownBed, near, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { answerOf, checklist, colourWord, dressFor, freshItems, hasTag, homeOf, inPlace, isGrownBed, near, noteItems, openTool, placeOf, remember, setFacts, setVars, thank, varsOf, outfitOf } from '@/quests/goals';
 import { habits, smallTalk } from '@/quests/legacy';
 
 const ID = 'finn-drip';
@@ -15,7 +15,7 @@ const berths = (s: Readonly<GameState>) => {
   const h = homeOf(s), score = (i: PlacedItem) => Number(!wet(h, i)) * 2 + Number(shelfFor(h, i));
   return freshItems(s, ID, h).filter((i) => i.at.kind === 'room' && lieDown(i)).sort((a, b) => score(b) - score(a) || Number(isGrownBed(b)) - Number(isGrownBed(a)));
 };
-const topOf = (s: Readonly<GameState>) => { const o = dressed(s, 'finn'), t = o.dress ?? o.top; return t ? `${t.def}/${t.look.c.join()}/${t.look.print}` : ''; };
+const topOf = (s: Readonly<GameState>) => { const o = outfitOf(s, 'finn'), t = o.dress ?? o.top; return t ? `${t.def}/${t.look.c.join()}/${t.look.print}` : ''; };
 const ended = (how: string) => (s: GameState) => s.facts[`${ID}.end`] === how;
 
 quests.add({
@@ -41,10 +41,10 @@ quests.add({
     {
       id: 'dress', phase: 1, task: 'Find Finn something to sleep in, with a hat', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'finn' } }),
       goal: (game) => {
-        const s = game.store.state, o = dressed(s, 'finn');
+        const s = game.store.state, o = outfitOf(s, 'finn');
         return checklist([[!!o.hat, 'A hat first. That’s where it lands.'], [!o.coat, 'Coat off. He’ll only lie there going through the pockets.'], [topOf(s) !== varsOf(s, ID).top, 'A fresh top, in any colour. He’s had that shirt on since the herring.']]);
       },
-      then: [{ do: 'run', fn: (g) => { const o = dressed(g.store.state, 'finn'); setVars(g, ID, { brim: /sun|brim|wester/.test(o.hat?.def ?? ''), colour: colourWord((o.dress ?? o.top ?? o.hat)!.look.c[0]), print: !!(o.dress ?? o.top)?.look.print }); } }, { do: 'step', step: 'end' }],
+      then: [{ do: 'run', fn: (g) => { const o = outfitOf(g.store.state, 'finn'); setVars(g, ID, { brim: /sun|brim|wester/.test(o.hat?.def ?? ''), colour: colourWord((o.dress ?? o.top ?? o.hat)!.look.c[0]), print: !!(o.dress ?? o.top)?.look.print }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ resident: 'finn' }),
     },
     { id: 'end', phase: 2, task: 'Ask Finn how he slept', talk: { with: 'finn', start: 'end' }, marker: () => ({ resident: 'finn' }) },

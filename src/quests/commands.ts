@@ -30,7 +30,6 @@ function change(s: GameState, quest: string, e: Effect): void {
       if (!r || !s.residents[b]) continue;
       const k = (r.bonds[b] ??= { like: 0, love: 0, met: true });
       k.met = true; k.like = Math.max(-100, Math.min(100, k.like + (e.like ?? 0))); k.love = Math.max(0, Math.min(100, k.love + (e.love ?? 0)));
-      break;
     } break;
     case 'raft': {
       const raft = s.houses[s.player.house]?.raft, to = RAFTS[e.rooms];
