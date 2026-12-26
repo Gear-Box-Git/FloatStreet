@@ -1,0 +1,55 @@
+import { Group, Mesh, type Object3D } from 'three';
+import type { System } from '@/core/game';
+import type { Look } from '@/core/types';
+import { items, openings, type Customisable } from '@/data/defs';
+import { itemDrawers, openingDrawers, type Anchor, type ArtService, type Drawn } from './contracts';
+import { DrawKit } from './kit';
+import { surfaceMaterial } from './materials';
+import { printImage } from './prints';
+
+const defaultsOf = (def?: Customisable): Record<string, number> => ({
+  ...Object.fromEntries((def?.sliders ?? []).map((s) => [s.id, s.def])), printSlot: def?.printSlot ?? 1,
+});
+const NO_CAST = new Set(['glass', 'glow', 'water']);
+
+/** Small least-recently-used cache so recolouring does not leak geometry. */
+class Cache<T> {
+  private map = new Map<string, T>();
+  constructor(private max: number) {}
+  get(key: string, make: () => T): T {
+    let v = this.map.get(key);
+    if (v === undefined) v = make(); else this.map.delete(key);
+    this.map.set(key, v);
+    if (this.map.size > this.max) this.map.delete(this.map.keys().next().value!);
+    return v;
+  }
+}
+
+export function createArt(): ArtService {
+  const cache = new Cache<{ parts: Drawn[]; anchors: Anchor[] }>(400);
+  const art: ArtService = {
+    drawItem: (id, look) => cache.get(`i:${id}:${JSON.stringify(look)}`, () => {
+      const kit = new DrawKit(look, defaultsOf(items.get(id))); itemDrawers.get(id).draw(kit); return kit.finish();
+    }),
+    drawOpening: (id, look, wall, lit) => cache.get(`o:${id}:${wall}:${lit}:${JSON.stringify(look)}`, () => {
+      const def = openings.get(id), kit = new DrawKit(look, defaultsOf(def));
+      openingDrawers.get(id).draw(kit, { w: def.w, h: def.h, wall, lit }); return kit.finish();
+    }),
+    itemObject: (id, look) => art.toObject(art.drawItem(id, look).parts),
+    toObject(parts): Object3D {
+      const g = new Group();
+      for (const p of parts) {
+        const m = new Mesh(p.geometry, surfaceMaterial(p.surface, p.print));
+        m.castShadow = !NO_CAST.has(p.surface); m.receiveShadow = true;
+        g.add(m);
+      }
+      return g;
+    },
+    kit: (look: Look, defaults) => new DrawKit(look, defaults),
+    material: surfaceMaterial,
+    printImage,
+  };
+  return art;
+}
+
+export const artSystem: System = { id: 'art', init(game) { game.services.provide('art', createArt()); } };

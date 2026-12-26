@@ -1,0 +1,11 @@
+node_modules
+dist
+shots
+*.log
+.env*
+*.keystore
+*.jks
+*.apk
+*.aab
+android/local.properties
+.DS_Store

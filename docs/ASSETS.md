@@ -1,0 +1,13 @@
+# Outside assets and libraries
+
+No models, textures, sounds or pictures come from outside. Everything is made by the code in this repo.
+
+| What | Used for | Licence | Commercial release |
+|---|---|---|---|
+| Outfit (via Fontsource) | Titles | SIL Open Font Licence 1.1 | Yes |
+| Nunito Sans (via Fontsource) | Text | SIL Open Font Licence 1.1 | Yes |
+| three | 3D drawing | MIT | Yes |
+| preact, @preact/signals | Interface | MIT | Yes |
+| immer | Save changes and undo | MIT | Yes |
+
+Add a row before you add anything.

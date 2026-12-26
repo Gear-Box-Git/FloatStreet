@@ -1,0 +1,41 @@
+# Architecture
+
+TypeScript, Three.js (WebGL 2) for the harbour, Preact for the interface, Vite to build, Capacitor to wrap it as an Android app. Everything is drawn by code: there are no model or texture files.
+
+## The four rules
+1. **The save is one plain JSON document** (`src/core/types.ts`). Nothing derived goes in it. Collections are Records keyed by id.
+2. **Every change is a command** (`store.dispatch('room.move', {...})`). Commands give undo, autosave and multiplayer their patches. Per-frame movement lives in `game.actors` instead, and the sim copies it into the save now and then.
+3. **Areas talk through services and events, never by importing each other's insides.** An area's public face is its `contracts.ts`. You may import another area's `contracts.ts`, plus pure helpers in `build/layout.ts`, `data/` and `core/`.
+4. **Content registers itself.** Any file under `src/content/**` is loaded automatically, so adding a hat or a quest never edits a shared list. One theme per file.
+
+## Folders
+| Folder | Holds |
+|---|---|
+| `core` | Types, store, events, registry, services. Change only when several areas need it. |
+| `data` | Palette and the shape of every content def. No Three.js. |
+| `content` | Rooms, decor, clothing, house styles, people, quests. |
+| `art` | The drawing kit, materials, textures and prints. |
+| `world` | Renderer, camera, gestures, water, sky, jetties, house views, thumbnails. |
+| `build` | Layout, placement rules, build and decorate commands and tools. |
+| `characters` | Bodies, faces, hair, clothes on bodies, animation, dressing-room stage. |
+| `sim` | Clock, needs, flags, walking, what people choose to do. |
+| `quests` | Quest runner and conversations. |
+| `ui` | Everything drawn in HTML. |
+| `audio` `save` `net` | Sound and music, saves, friends. |
+| `app` | Starts it all. `newGame.ts` is the opening state. |
+
+## Space
+Metres. In a house, x runs right, z runs towards the front, y is up from the deck, and the origin is the back-left corner of the raft. Rooms sit on a 1 m grid. A room keeps its furniture in its own unturned space, which is why a finished room can be picked up with everything in it. Raised rooms stand 0.54 m up, on three steps.
+
+`deriveLayout(house)` turns rooms into walls, doorways and floors. The renderer, the nav grid and the tools all read that one result, so what you see is what people can walk through.
+
+## Drawing
+A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per surface with colours in the vertices, and prints are a mask with an ink colour in the vertices. A room's furniture is merged again by surface, so a full house is tens of draw calls. UVs are in metres.
+
+Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k triangles on screen, most furniture under 3k triangles, a resident under 14k, 2048 shadow map. The house you are in is full detail. Others use `setCut('closed')` and simple residents.
+
+## Testing
+- `npm test`: rules, sim, quests and content, with no screen. Systems must run in Node when the view is absent.
+- `lab.html`: one thing at a time. Areas add views in `src/<area>/lab.ts`.
+- `tools/shot.mjs`: pictures at tablet and phone size. `/?freeze` stops the clock so a script can step it with `game.tick(dt)`. `window.game` is the running game.
+- `tests/play/`: scripts that play the game through the real interface.

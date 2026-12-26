@@ -1,0 +1,33 @@
+{
+  "name": "float-street",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A cosy life sim for tablets and phones, set in a harbour where every house floats.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "shot": "node tools/shot.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^6.0.0",
+    "@fontsource-variable/outfit": "^6.0.0",
+    "@preact/signals": "^2.12.0",
+    "immer": "^11.2.26",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

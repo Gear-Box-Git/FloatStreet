@@ -1,0 +1,95 @@
+/**
+ * What each kind of content looks like as data. No three.js here, so the sim, the tests and the
+ * UI can read it. Geometry for a def is registered separately under the same id (see art/contracts).
+ */
+import { Registry } from '@/core/registry';
+import type { ClothingLayer, Look, NeedId } from '@/core/types';
+
+export interface Slider { id: string; name: string; def: number; low?: string; high?: string }
+/** Anything with three named colour parts. */
+export interface Customisable {
+  id: string; name: string;
+  /** Names of the three colour slots, for example ['Fabric', 'Cushions', 'Legs']. */
+  parts: [string, string, string];
+  look: Look;
+  sliders?: Slider[];
+  printable?: boolean;
+  /** Which slot colours the print. Default 1. */
+  printSlot?: 0 | 1 | 2;
+  price: number;
+  /** If set, it must be unlocked first. The text says how. */
+  locked?: string;
+}
+
+export type ItemCategory = 'seating' | 'tables' | 'beds' | 'storage' | 'kitchen' | 'bathroom' | 'lights' | 'rugs' | 'plants' | 'walls' | 'clutter' | 'fun' | 'outdoor';
+/** What a resident can do here. The sim walks to `spot` (item-local metres), faces `face` radians, and plays `anim`. */
+export interface Use {
+  id: string; label: string; anim: string;
+  spot: { x: number; z: number; y?: number }; face: number;
+  /** Need gained per game hour. */
+  gives: Partial<Record<NeedId, number>>;
+  minutes: number;
+  /** A wheelchair user can use it from their chair. Default true; stays in the chair. */
+  fromChair?: boolean;
+}
+export interface ItemDef extends Customisable {
+  category: ItemCategory;
+  /** Footprint in metres at default sliders; `h` is height. Origin is the floor centre, front faces +z. */
+  size: { w: number; d: number; h: number };
+  /** Footprint for given sliders, if sliders change it. */
+  sizeFor?: (shape: Record<string, number>) => { w: number; d: number; h: number };
+  mount: 'floor' | 'wall' | 'surface' | 'ceiling' | 'rug';
+  /** Height of the flat top that clutter can stand on, if it has one. */
+  top?: number;
+  uses?: Use[];
+  tags?: string[];
+}
+export const items = new Registry<ItemDef>('items');
+
+export type RoomKind = 'living' | 'kitchen' | 'bedroom' | 'bathroom' | 'study' | 'studio' | 'nursery' | 'garden' | 'hall' | 'workshop' | 'games' | 'dining';
+export interface RoomDef {
+  id: string; name: string; kind: RoomKind;
+  /** Cells. */
+  w: number; d: number; price: number; locked?: string;
+  wall: Look; wallStyle: string; floor: Look; floorStyle: string;
+  /** Rooms of an `open` kind join each other without a wall between them. */
+  open?: boolean;
+  /** Default windows and doors; `t` in metres along the wall. */
+  openings: { side: 'n' | 'e' | 's' | 'w'; def: string; t: number }[];
+  /** Furniture that comes with the furnished version, in room-local coordinates. `on` is an index into this list. */
+  furniture: { def: string; x: number; z: number; rot?: number; y?: number; look?: Partial<Look>; on?: number; wall?: 'n' | 'e' | 's' | 'w' }[];
+}
+export const rooms = new Registry<RoomDef>('rooms');
+
+export interface OpeningDef extends Customisable { kind: 'window' | 'door'; w: number; h: number; sill: number }
+export const openings = new Registry<OpeningDef>('openings');
+
+export interface StyleDef extends Customisable { }
+export const roofs = new Registry<StyleDef>('roofs');
+export const porches = new Registry<StyleDef>('porches');
+export const sidings = new Registry<StyleDef>('sidings');
+export const railings = new Registry<StyleDef>('railings');
+export const wallStyles = new Registry<StyleDef>('wallStyles');
+export const floorStyles = new Registry<StyleDef>('floorStyles');
+export const accessStyles = new Registry<StyleDef>('accessStyles');
+
+export interface ClothingDef extends Customisable {
+  layer: ClothingLayer;
+  /** Layers this hides while worn (a dress hides top and legs). */
+  hides?: ClothingLayer[];
+  warmth?: number; tags?: string[];
+}
+export const clothing = new Registry<ClothingDef>('clothing');
+export const hairs = new Registry<Customisable & { kind: 'hair' | 'beard' }>('hairs');
+export const aids = new Registry<Customisable & { kind: 'wheelchair' | 'cane' | 'hearing' }>('aids');
+export interface PrintDef { id: string; name: string; locked?: string }
+export const prints = new Registry<PrintDef>('prints');
+export interface QuirkDef { id: string; name: string; text: string }
+export const quirks = new Registry<QuirkDef>('quirks');
+export interface VoiceDef { id: string; name: string }
+export const voices = new Registry<VoiceDef>('voices');
+
+/** Slider value for a look, falling back to the def's default. */
+export const shapeOf = (def: Customisable, look: Look, id: string): number =>
+  look.shape[id] ?? def.sliders?.find((s) => s.id === id)?.def ?? 0.5;
+export const cloneLook = (l: Look): Look => ({ c: [...l.c], print: l.print, shape: { ...l.shape } });
