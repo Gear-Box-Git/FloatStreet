@@ -6,6 +6,7 @@ import type { Platform } from '@/save/service';
 interface Shell {
   /** Asks where to keep the file, then writes it. */
   saveFile(o: { name: string; text: string }): Promise<{ done: boolean }>;
+  shareText(o: { text: string }): Promise<{ done: boolean }>;
   shareFile(o: { name: string; text: string }): Promise<{ done: boolean }>;
 }
 const shell = registerPlugin<Shell>('Shell');
@@ -15,6 +16,14 @@ function download(name: string, text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })), a = document.createElement('a');
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Whether there is a share sheet for words. Not every browser has one. */
+export const canShareText = (): boolean => inApp() || typeof navigator.share === 'function';
+/** False if they backed out. */
+export async function shareText(text: string): Promise<boolean> {
+  if (inApp()) return (await shell.shareText({ text })).done;
+  try { await navigator.share({ text }); return true; } catch { return false; }
 }
 
 export const platform: Platform = {

@@ -46,7 +46,7 @@ describe('lifecycle', () => {
   it('cancel works while the host is making up their mind', async () => {
     const w = new World(), [ann] = await w.party('Ann'), bo = await w.player('Bo'), [a, b] = w.line();
     ann.friends.receive(b, false); fake.link = a;
-    const j = await bo.friends.join('x'); await w.run(0.5); expect(bo.friends.state).toBe('waiting');
+    const j = await bo.friends.join('x', { far: false }); await w.run(0.5); expect(bo.friends.state).toBe('waiting');
     j.cancel(); await w.run(0.5);
     ann.friends.letIn((ann.events.at(-1)!.e as { friend: string }).friend, true); await w.run(1);
     expect(bo.friends.state).toBe('alone');
