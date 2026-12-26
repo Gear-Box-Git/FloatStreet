@@ -45,6 +45,10 @@ export class Tailor {
   look!: Look; private shapeDefaults: Record<string, number> = {}; private printSlot = 1; tag = 0;
   /** Metres added so outer layers clear inner ones. */
   level = 0;
+  /** Set by shoes that show the foot: how it stands in them, and which points they cover. */
+  bare: { stand(p: V3): V3; hid(p: V3): boolean } | null = null;
+  /** Set by boots that trousers tuck into: height of the top and its radius. */
+  tuck: { y: number; r: number } | null = null;
   constructor(readonly bs: BodySurf, readonly m: Measures, readonly head: HeadSurf, readonly body: Body, readonly skin: RGB) {}
   begin(look: Look, defaults: Record<string, number>, printSlot: number, tag: number, level: number): void { this.look = look; this.shapeDefaults = defaults; this.printSlot = printSlot; this.tag = tag; this.level = level; }
   /** Things under this garment may now be left out. Called after each garment, outermost first. */
@@ -261,6 +265,7 @@ export interface GarmentCut {
   /** Worn over the top, like dungarees. */ over?: boolean;
   /** Hats: what happens to hair above the line (head centimetres, front and back). */
   hair?: 'hide' | { front: number; back: number; out: number };
+  /** Boots that trousers go into: they are cut first and hide the cloth inside. */ tuck?: boolean;
 }
 export const garments = new Registry<GarmentCut>('garments');
 
@@ -302,4 +307,26 @@ function edgeNormals(b: Buf, edge: number[], next: number[]): V3[] {
     const a = b.verts[edge[loop ? (k + n - 2) % (n - 1) : Math.max(0, k - 1)]].p, c = b.verts[edge[loop ? (k + 1) % (n - 1) : Math.min(n - 1, k + 1)]].p, t = sub(c, a), up = sub(b.verts[next[k]].p, b.verts[i].p), q = norm(cross(t, up)), out = sub(b.verts[i].p, mid);
     return q[0] * out[0] + q[1] * out[1] + q[2] * out[2] < 0 ? mul(q, -1) : q;
   });
+}
+
+/* ----- Extras for skirts, shoes, hats and scarves ----- */
+/** A grid that works out for itself which side faces away from `mid`, so mirrored pieces need no flags. */
+export function sheet(t: Tailor, pts: V3[][], w: (p: V3) => W, ink: Ink, mid: V3 | ((p: V3) => V3), inside = false, shade?: (r: number, c: number) => number): number[][] {
+  let s = 0; for (let r = 0; r + 1 < pts.length; r++) for (let c = 0; c + 1 < pts[r].length; c++) { const p = pts[r][c], n = cross(sub(pts[r + 1][c + 1], p), sub(pts[r + 1][c], pts[r][c + 1])), d = typeof mid === 'function' ? mid(p) : sub(p, mid); s += n[0] * d[0] + n[1] * d[1] + n[2] * d[2]; }
+  return t.grid(pts, w, ink, s < 0 !== inside, shade);
+}
+/** A raised patch on any surface `at(x, y, lift)`, x and y from 0 to 1, with its edges turned down. */
+export function applique(t: Tailor, at: (x: number, y: number, h: number) => V3, nx: number, ny: number, lift: number, w: (p: V3) => W, ink: Ink, sink = 0.002): void {
+  const xs = [0, ...Array.from({ length: nx + 1 }, (_, i) => i / nx), 1], ys = [0, ...Array.from({ length: ny + 1 }, (_, i) => i / ny), 1], pts = ys.map((y, r) => xs.map((x, c) => at(x, y, r === 0 || c === 0 || r === ny + 2 || c === nx + 2 ? -sink : lift)));
+  const up = sub(at(0.5, 0.5, 0.01), at(0.5, 0.5, 0)); sheet(t, pts, w, ink, () => up);
+}
+/** Reads finished cloth as a surface: r along its rows, c round its columns, lifted off along its own normal. */
+export function cloth(b: Buf, rows: number[][], mid: (p: V3) => V3): (r: number, c: number, lift?: number) => Spot {
+  const R = rows.length - 1, C = rows[0].length - 1, loop = len(sub(b.verts[rows[R][0]].p, b.verts[rows[R][C]].p)) < 1e-4, id = (r: number, c: number) => rows[Math.max(0, Math.min(R, r))][loop ? ((c % C) + C) % C : Math.max(0, Math.min(C, c))];
+  const flat = (r: number, c: number): V3 => { const i = Math.max(0, Math.min(R - 1, Math.floor(r))), j = Math.floor(c), u = sat(r - i), v = c - j, P = (x: number, y: number) => b.verts[id(x, y)].p; return mix(mix(P(i, j), P(i, j + 1), v), mix(P(i + 1, j), P(i + 1, j + 1), v), u); };
+  return (r, c, lift = 0) => { const p = flat(r, c), i = Math.max(0, Math.min(R - 1, Math.floor(r))), n = norm(cross(sub(flat(r, c + 0.6), flat(r, c - 0.6)), sub(flat(Math.min(R, r + 0.5), c), flat(Math.max(0, r - 0.5), c)))), m = mid(p), s = n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0 ? -1 : 1; return { p: mad(p, n, lift * s), n: mul(n, s), w: blendW(b.verts[id(i, Math.round(c))].w, b.verts[id(i + 1, Math.round(c))].w, sat(r - i)) }; };
+}
+/** A small ball: beads, bobbles, berries. */
+export function bead(t: Tailor, o: V3, r: number, w: W, ink: Ink, sides = 7, rows = 5, squash: V3 = [1, 1, 1]): void {
+  t.grid(Array.from({ length: rows + 1 }, (_, i) => { const e = (i / rows) * Math.PI; return Array.from({ length: sides + 1 }, (_, j) => { const a = ((j % sides) / sides) * Math.PI * 2; return [o[0] + Math.sin(e) * Math.sin(a) * r * squash[0], o[1] - Math.cos(e) * r * squash[1], o[2] + Math.sin(e) * Math.cos(a) * r * squash[2]] as V3; }); }), () => w, ink);
 }

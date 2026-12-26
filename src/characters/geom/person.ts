@@ -38,7 +38,8 @@ function bareBody(r: Resident): Bare {
 export function buildPerson(r: Resident): Built {
   const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
-  const order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  let order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  if (out.shoes && garments.find(out.shoes.def)?.tuck) order = ['shoes', ...order.filter((l) => l !== 'shoes')];
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
     const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
@@ -50,13 +51,13 @@ export function buildPerson(r: Resident): Built {
   const s = new Buf(), nailC = tint(skin, [Math.min(1, skin[0] * 1.35 + 0.1), skin[1] * 1.2 + 0.05, skin[2] * 1.2 + 0.05], 0.55), palm: RGB = tint(skin, [0.72, 0.42, 0.3], 0.42);
   const hiddenV = new Uint8Array(bs.p.length), mark = (rows: number[][], at: number[], part: Parameters<Tailor['hidden']>[0]) => rows.forEach((row, i) => row.forEach((id, c) => { if (id >= 0 && c < row.length - 1 && t.hidden(part, part === 'torso' ? i : at[i], c)) hiddenV[id] = 1; }));
   mark(bs.torso.rows, bs.torso.at, 'torso'); for (const i of [0, 1] as const) { mark(bs.arms[i].rows.slice(1), bs.arms[i].at.slice(1), i ? 'armR' : 'armL'); mark(bs.legs[i].rows.slice(1), bs.legs[i].at.slice(1), i ? 'legR' : 'legL'); }
-  if (out.shoes) bs.feet.flat(2).forEach((i) => { hiddenV[i] = 1; });
+  const bare = t.bare; if (out.shoes) bs.feet.flat(2).forEach((i) => { if (!bare || bare.hid(bs.p[i])) hiddenV[i] = 1; });
   if (out.legs || out.dress) bs.crotch.flat().forEach((i) => { hiddenV[i] = 1; });
   const handSet = new Set(bs.hands.flat(2)), start = bs.arms.map((a) => a.rows[a.rows.length - 1]);
   bs.p.forEach((p, i) => {
     let c = skin; if (bs.nails.has(i)) c = nailC;
     else if (handSet.has(i) && !start.some((r) => r.includes(i))) c = tint(skin, palm, Math.max(0, -bs.n[i][0] * Math.sign(p[0]) * 0.75 - bs.n[i][1] * 0.35));
-    s.v(p, c, bs.w[i]);
+    s.v(bare && p[1] < m.knee ? bare.stand(p) : p, c, bs.w[i]);
   });
   for (const q of bs.quads) if (!q.every((i) => hiddenV[i])) s.quad(q[0], q[1], q[2], q[3]);
   const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def), veil = hat === 'hide';

@@ -184,7 +184,7 @@ export function buildBody(m: Measures, rig: Rig): BodySurf {
     });
     loop.forEach((i) => { w[i] = legW(m, side, p[i], w[i]); soft.push(i); });
     for (let r = 0; r + 1 < rows.length; r++) for (let c = 0; c < LC; c++) q4(rows[r][c], rows[r][c + 1], rows[r + 1][c + 1], rows[r + 1][c], s > 0);
-    legs.push({ rows, at: dist }); feet.push(foot(m, side, s, rows.at(-1)!, v, q4));
+    legs.push({ rows, at: dist }); feet.push(foot(m, side, s, rows.at(-1)!, v, q4, nails));
   }
   for (let r = 1; r < 5; r++) for (let c = 0; c < TC; c++) soft.push(torso[r][c]);
 
@@ -255,28 +255,39 @@ function hand(m: Measures, rig: Rig, side: string, s: number, wrist: number[], v
   }
 }
 
-/** Heel, arch and five toes, sweeping round from the ankle ring. */
-function foot(m: Measures, side: string, s: number, ankle: number[], v: Vertex, q4: Quad): number[][] {
+/** Heel, arch and five toes (the last row lists the toes), sweeping round from the ankle ring. */
+function foot(m: Measures, side: string, s: number, ankle: number[], v: Vertex, q4: Quad, nails: Set<number>): number[][] {
   const { k, g } = m, cx = s * m.hip[0] * 0.96, fb = B[`foot${side}`], tb = B[`toe${side}`], rows = [ankle];
   // Each row is an oval that starts level at the ankle and swings upright towards the toes. Ground is y = 0.
   const keys: [number, number, number, number, number][] = [
     // front y, front z, back y, back z, half width
-    [0.066, 0.036, 0.055, -0.050, 0.033], [0.060, 0.050, 0.030, -0.060, 0.034], [0.054, 0.066, 0.006, -0.054, 0.036], [0.048, 0.085, 0.001, -0.022, 0.037], [0.041, 0.108, 0.002, 0.03, 0.041], [0.033, 0.134, 0.001, 0.085, 0.047], [0.026, 0.160, 0.001, 0.13, 0.047], [0.023, 0.182, 0.002, 0.168, 0.044], [0.019, 0.197, 0.004, 0.192, 0.037],
+    [0.066, 0.036, 0.055, -0.050, 0.033], [0.060, 0.050, 0.030, -0.060, 0.034], [0.054, 0.066, 0.006, -0.054, 0.036], [0.048, 0.085, 0.001, -0.022, 0.037], [0.041, 0.108, 0.002, 0.03, 0.041], [0.033, 0.134, 0.001, 0.085, 0.047], [0.026, 0.160, 0.001, 0.13, 0.047], [0.021, 0.173, 0.003, 0.162, 0.044],
   ];
   keys.forEach(([fy, fz, by, bz, hw], j) => {
     const row: number[] = [];
     for (let i = 0; i < LC; i++) {
       const a = ((i + 2) / LC) * Math.PI * 2, c = -Math.cos(a), f = Math.sin(a), t = (f + 1) / 2, y = num(by, fy, t) * k, z = num(bz, fz, t) * k;
       // The big toe side reaches further forward.
-      const lead = j > 5 ? (c < 0 ? 0.006 : -0.02 * c) * k * (j - 5) / 2 : 0, flat = f < -0.2 && j > 2 ? 1.1 : 1;
+      const lead = j > 5 ? (c < 0 ? 0.006 : -0.016 * c) * k * (j - 5) : 0, flat = f < -0.2 && j > 2 ? 1.1 : 1;
       row.push(v([cx + s * (c * hw * flat * g + (j > 3 ? 0.003 : 0)), Math.max(0.001, y), z + lead], blendW([[fb, 1]], [[tb, 1]], step(0.085 * k, 0.125 * k, z))));
     }
     row.push(row[0]);
     const prev = rows.at(-1)!; for (let c = 0; c < LC; c++) q4(prev[c], prev[c + 1], row[c + 1], row[c], s > 0);
     rows.push(row);
   });
-  const last = rows.at(-1)!, tip = v([cx, 0.011 * k, 0.203 * k], [[tb, 1]]);
+  const last = rows.at(-1)!, tip = v([cx, 0.011 * k, 0.17 * k], [[tb, 1]]), more: number[] = [tip];
   for (let c = 0; c < LC; c += 2) q4(last[c], last[c + 1], last[c + 2], tip, s > 0);
+  // Toes: big one on the inside, each a little shorter than the last.
+  for (const [x, end, r] of [[-0.027, 0.206, 0.0135], [-0.0055, 0.204, 0.0094], [0.0105, 0.197, 0.0088], [0.0255, 0.188, 0.0084], [0.039, 0.176, 0.008]]) {
+    let prev: number[] = []; const z0 = end - 0.045;
+    for (const [q, w, up] of [[0, 0.95, 0.006], [0.6, 1, 0.002], [0.88, 0.86, 0], [1, 0.42, 0]]) {
+      const row = Array.from({ length: 6 }, (_, i) => { const a = ((i + 0.5) / 6) * Math.PI * 2, y = r * (1 + Math.sin(a) * w) + up; return v([cx + s * (x + Math.cos(a) * r * w) * g, Math.max(0.0012, y) * k, num(z0, end, q) * k], [[tb, 1]]); });
+      if (prev.length) for (let i = 0; i < 6; i++) q4(prev[i], prev[(i + 1) % 6], row[(i + 1) % 6], row[i], s < 0);
+      if (q >= 0.88) row.slice(0, 3).forEach((i) => nails.add(i)); more.push(...row); prev = row;
+    }
+    q4(prev[0], prev[1], prev[2], prev[3], s < 0); q4(prev[0], prev[3], prev[4], prev[5], s < 0);
+  }
+  rows.push(more);
   return rows;
 }
 

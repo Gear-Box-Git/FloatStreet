@@ -4,14 +4,16 @@ import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 import { yq } from './tops';
 
-interface LegCut { waist: number; hem: number; ease: number; /** Same, above the legs. */ hips?: number; /** Least radius at thigh, knee and hem. */ width?: [number, number, number]; folds?: number; ink: Ink; band?: Ink }
+export interface LegCut { waist: number; hem: number; ease: number; /** Same, above the legs. */ hips?: number; /** Least radius at thigh, knee and hem. */ width?: [number, number, number]; folds?: number; ink: Ink; band?: Ink }
 /** `hem` is a share of the leg: 0 at the crotch, 1 at the ankle. */
-function trousers(t: Tailor, o: LegCut) {
+export function trousers(t: Tailor, o: LegCut) {
   const g = t.m.g, fat = Math.max(0, t.m.fat) * 0.02, w = o.width, y = num(t.m.crotch, t.m.ankle - 0.022 * t.m.k, o.hem);
   const p = t.trunk({ hem: 0, neck: () => o.waist, ease: o.hips ?? o.ease, taut: w ? 0.5 : 0.15, drape: 0, folds: o.folds ? o.folds * 0.5 : 0, ink: o.ink, rows: 6 });
+  // Tucked into boots: the leg narrows to go in, and what is inside is left out.
+  const tuck = t.tuck, slack = (q: number, r: number) => (tuck ? Math.min(r, tuck.r + 0.006 + Math.max(0, num(t.m.crotch, y, q) - tuck.y) * 0.3) : r), wide = w && ((q: number) => { const d = q * o.hem; return slack(q, (d < 0.5 ? num(w[0], w[1], d / 0.5) : num(w[1], w[2], (d - 0.5) / 0.5)) * g + fat * (1 - d)); });
   const legs = ([0, 1] as const).map((s) => {
-    const a = t.leg(s, p, y, { ease: o.ease, width: w && ((q) => { const d = q * o.hem; return (d < 0.5 ? num(w[0], w[1], d / 0.5) : num(w[1], w[2], (d - 0.5) / 0.5)) * g + fat * (1 - d); }), folds: o.folds, ink: o.ink, rows: o.hem < 0.5 ? 6 : 12 }), e = a.length - 1;
-    t.hem(p.buf, a[e], a[e - 1], { colour: o.ink.colour }, 0.004, 0.025, s === 1); return a;
+    const a = t.leg(s, p, y, { ease: o.ease, width: wide, folds: o.folds, ink: o.ink, rows: o.hem < 0.5 ? 6 : 12 }), e = a.length - 1;
+    if (!t.hidden(s ? 'legR' : 'legL', y, 3)) t.hem(p.buf, a[e], a[e - 1], { colour: o.ink.colour }, 0.004, 0.025, s === 1); return a;
   });
   if (o.band && !t.hidden('torso', t.row(o.waist), 0)) t.band(p.buf, p.rows[p.rows.length - 1], p.rows[p.rows.length - 2], 0.034, 0.0025, o.band, true);
   return { p, legs, y };
@@ -59,7 +61,7 @@ garments.add(
     t.grid(Array.from({ length: 5 }, (_, r) => { const q = r / 4, half = num(0.1, 0.04, q) * g; return Array.from({ length: 6 }, (_, c) => chest(num(half, -half, c / 5), num(yq(t, 0.5), yq(t, 0.63), q), 0.018, true).p); }), near, ink);
   } },
 );
-function backPocket(t: Tailor, p: ReturnType<typeof trousers>['p'], s: number, ink: Ink): void {
+export function backPocket(t: Tailor, p: ReturnType<typeof trousers>['p'], s: number, ink: Ink): void {
   if (t.hidden('torso', t.row(0.17), 18)) return;
   const g = t.m.g, y = yq(t, 0.13), h = 0.075 * t.m.k; t.patch(p, Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => [s * 0.075 * g + num(-0.034, 0.034, c / 3) * g, y + h * (r / 3) - (r === 0 ? 0.012 * bell(c - 1.5, 2.2) : 0)] as [number, number])), 0.003, ink, true);
 }
