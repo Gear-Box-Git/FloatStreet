@@ -8,6 +8,7 @@ import { look } from '@/data/palette';
 import { ANIMS, type Mood } from './contracts';
 import { buildPerson } from './geom/person';
 import { peopleMaterial, type PeopleSurface } from './materials';
+import { dressingScene } from './dressing';
 import { Person } from './view';
 
 /** ?person=mara&b=weight:1&f=nose:1&wear=dress-tiered,shoes-loafers&s=length:1 */
@@ -40,4 +41,19 @@ addLabView('person', (into, q, env) => {
     if (q.has('seated')) { v.setSeated(true); v.root.position.y = 0.45; } v.play(a, 0); v.setMood((q.get('mood') ?? 'neutral') as Mood); v.setTalking(a.startsWith('talk') || q.has('talk')); v.setSpeed(a === 'walk' ? Number(q.get('speed') ?? 1.2) : Number(q.get('speed') ?? 0)); if (q.has('look')) v.lookAt(new Vector3(...q.get('look')!.split(',').map(Number))); if (q.has('simple')) v.setDetail(1); into.add(v.root); return v;
   });
   return (dt) => all.forEach((v) => v.update(dt));
+});
+
+/** ?crew: everyone in a row on a wooden floor against a teal wall. */
+const CREW: [string, string, string][] = [['theo', 'wave', 'happy'], ['noor', 'listen', 'happy'], ['finn', 'idle', 'happy'], ['mara', 'pose', 'happy'], ['oda', 'idle', 'happy'], ['ellis', 'idle', 'neutral'], ['wren', 'pose', 'neutral'], ['pip', 'wave', 'happy']];
+addLabView('crew', (into, q, env) => {
+  daylight(env.renderer); const k = env.art.kit(look('white'));
+  k.box([14, 5, 0.1], [0, 2.5, -1.3], { surface: 'paint', colour: '#86a9a8', round: 0 }).box([14, 0.17, 0.03], [0, 0.085, -1.235], { surface: 'paint', colour: 'white', round: 0.008 }).box([14, 0.06, 6], [0, -0.03, 1.6], { surface: 'plank', colour: '#b98a5e', round: 0 }); into.add(env.art.toObject(k.finish().parts));
+  const all = CREW.map(([id, a, m], i) => { const v = new Person(env.art, labPerson(id, q)); v.root.position.x = (i - 3.5) * 1.02; v.root.rotation.y = (3.5 - i) * 0.05; v.play(a, 0); v.setMood(m as Mood); into.add(v.root); return v; });
+  return (dt) => all.forEach((v) => v.update(dt));
+});
+/** ?dressing=mara: the dressing room from the front. */
+addLabView('dressing', (into, q, env) => {
+  env.renderer.toneMappingExposure = 1.0; env.scene.traverse((o) => { if ('isLight' in o) o.visible = false; }); env.scene.environmentIntensity = 0.42;
+  const room = dressingScene(env.art), v = new Person(env.art, labPerson(q.get('dressing') || 'mara', q)); v.root.rotation.y = Number(q.get('turn') ?? 0.18); v.root.position.y = 0.022; v.setMood('happy'); v.play(q.get('anim') ?? 'pose', 0);
+  const m = v.reflection(); m.matrixAutoUpdate = false; m.matrix.makeScale(1, 1, -1).setPosition(0, 0, -2.9); room.add(v.root, m); into.add(room); return (dt) => v.update(dt);
 });

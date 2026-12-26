@@ -44,9 +44,8 @@ export class Person implements CharacterView {
     this.seed = (hash(r.id) % 1000) / 1000; this.now = this.seed * 20; this.way = this.seed; this.face = new Face(this.seed);
     this.root.name = `person ${r.id}`; this.root.userData.pick = { kind: 'actor', id: r.id }; this.root.add(this.body, this.props, this.proxy); this.setResident(r); this.update(0);
   }
-  private get posture(): Posture { return this.wheels ? (this.anim === 'sleep' && this.asked.startsWith('sleep') && !this.inChair ? 'lie' : 'chair') : this.anim === 'sleep' ? 'lie' : this.anim.startsWith('sit') || this.seated ? 'sit' : 'stand'; }
+  private get posture(): Posture { return this.wheels ? 'chair' : this.anim === 'sleep' ? 'lie' : this.anim.startsWith('sit') || this.seated ? 'sit' : 'stand'; }
   private get wheels(): boolean { return this.resident.aids.some((a) => a.def === 'aid-wheelchair'); }
-  private get inChair(): boolean { return true; }
 
   setResident(r: Resident): void {
     this.resident = r; const key = looksKey(r); if (key === this.key) return;

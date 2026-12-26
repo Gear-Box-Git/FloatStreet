@@ -39,7 +39,7 @@ function base(p: Poser, c: Ctx): void {
     p.turn('hips', age * 0.3, w * 0.05, w * 0.035); p.back(age * 0.9 + 0.01 * drift(c.now, c.seed + 1), -w * 0.03, -w * 0.05); p.head(-age * 0.7, 0, 0.03 * w);
     const free = c.seed > 0.5 ? 'L' : 'R'; for (const s of SIDES) p.foot(s, x * 1.02 + 0.006, 0, s === free ? 0.045 * k : -0.012 * k, 0.16 + (s === free ? 0.12 : 0), 0, 0.02);
   } else if (c.posture === 'sit') {
-    const floor = -c.seat, reach = m.hip[1] - m.knee; p.hips.set(d * 0.006, m.seat, 0.02 * k); p.turn('hips', -0.06, 0, d * 0.012); p.back(0.1 + age * 0.7, d * 0.05, d * 0.03); p.head(-0.05 - age * 0.6);
+    const floor = -c.seat, reach = (m.hip[1] - m.knee) * (c.seat < 0.25 ? 1.45 : 1); p.hips.set(d * 0.006, m.seat, 0.02 * k); p.turn('hips', -0.06, 0, d * 0.012); p.back(0.1 + age * 0.7, d * 0.05, d * 0.03); p.head(-0.05 - age * 0.6);
     for (const s of SIDES) p.foot(s, m.hip[0] * 1.25, Math.max(floor, m.seat - (m.knee - m.ankle) - m.ankle * 1.35), (reach + 0.015) * (s === 'L' ? 1.0 : 1.05), 0.14, 0, 0.12);
   } else if (c.posture === 'chair') {
     p.hips.set(d * 0.005, CHAIR_SEAT + m.seat, CHAIR_Z + 0.045); p.turn('hips', -0.08, 0, d * 0.01); p.back(0.07 + age * 0.6, d * 0.04, d * 0.03); p.head(-0.04 - age * 0.5);

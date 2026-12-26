@@ -1,5 +1,6 @@
 import type { Actor, Game } from '@/core/game';
 import type { Id } from '@/core/types';
+import { PLINTH, STOREY } from '@/build/contracts';
 import { items } from '@/data/defs';
 import type { CharacterService } from './contracts';
 import { looksKey, Person } from './view';
@@ -36,15 +37,21 @@ export class Cast implements CharacterService {
     }
     // Small steps glide; big ones are a change of place, so jump.
     const far = Math.hypot(a.x - l.x, a.z - l.z) > 1.2, k = far ? 1 : 1 - Math.exp(-dt * 16), kh = far ? 1 : 1 - Math.exp(-dt * 9);
-    l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); p.root.position.set(l.x, l.y, l.z); p.root.rotation.y = l.heading;
-    const use = this.seatOf(a); p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
+    l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); 
+    const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
     p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
     const cam = world.rig?.camera, distance = cam ? p.root.getWorldPosition(p.root.userData.at ??= p.root.position.clone()).distanceTo(cam.position) : 0; p.setDetail(near && distance < 45 ? 0 : distance < 22 ? 0 : 1); p.update(dt);
   }
-  /** Eating, reading or typing on a chair looks different from doing it at a counter; the item knows which it is. */
-  private seatOf(a: Actor): { seated: boolean; height: number } {
-    const house = a.house ? this.game.store.state.houses[a.house] : undefined, it = a.using && house?.items[a.using.item], use = it && items.find(it.def)?.uses?.find((u) => u.id === a.using!.use), y = use?.spot.y ?? 0;
-    return { seated: a.speed < 0.05 && y > 0.25 && y < 0.85 && a.anim !== 'sleep', height: y > 0.25 ? y : 0.45 };
+  /**
+   * Eating or typing on a chair looks different from doing it at a counter, and only the item knows which it is.
+   * The sim may give the height of the floor or of the seat, so work it out from the room: root goes to the seat top.
+   */
+  private seatOf(a: Actor): { seated: boolean; height: number; y?: number } {
+    const house = a.house ? this.game.store.state.houses[a.house] : undefined, it = a.using && house?.items[a.using.item], up = it && items.find(it.def)?.uses?.find((u) => u.id === a.using!.use)?.spot.y;
+    const wheels = this.game.store.state.residents[a.id]?.aids.some((x) => x.def === 'aid-wheelchair');
+    if (!wheels && it && up && up > 0.1 && a.speed < 0.05) { const room = it.at.kind === 'room' ? house!.rooms[it.at.id] : undefined, floor = (room?.raised ? PLINTH : 0) + (room?.level ?? 0) * STOREY + it.y; return { seated: a.anim !== 'sleep', height: up, y: floor + up }; }
+    // Sitting with nothing underneath means on the deck itself.
+    return { seated: false, height: a.anim.startsWith('sit') ? 0 : 0.45 };
   }
   dispose(): void { this.stop.forEach((f) => f()); for (const l of this.live.values()) l.person.dispose(); this.live.clear(); }
 }
