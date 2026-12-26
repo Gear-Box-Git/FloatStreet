@@ -1,4 +1,4 @@
-import { cobble, hose, lace, sew, strapOn, buckle } from '@/characters/geom/cobbler';
+import { calf, cobble, hose, lace, sew, strapOn, buckle } from '@/characters/geom/cobbler';
 import { garments, type Ink } from '@/characters/geom/tailor';
 import { bell, num, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -61,7 +61,7 @@ garments.add(
     });
   } },
   { id: 'shoes-wellies', tuck: true, cut(t) {
-    const h = num(0.05, 0.27, t.s('height')), top = t.m.ankle + h * t.m.k; t.tuck = { y: top, r: 0.066 * t.m.g };
+    const h = num(0.05, 0.27, t.s('height')), top = t.m.ankle + h * t.m.k; t.tuck = { y: top + 0.012, r: calf(t, 0, top)(Math.PI / 2) };
     cobble(t, { sole: 0.016, rise: 0.01, toe: 0.196, wide: 1.13, box: 0.05, mouth: { z: 0.042, front: 0.1, back: 0.09, side: 0.094, wide: 0.041 }, shaft: h, slack: [0.016, 0.013], welt: 0.005 }, (b) => {
       sew(t, b, [-Math.PI, Math.PI], [2 - 0.018 / h, 1.985], 0.0032, { colour: 2 }, 24, 1);
       sew(t, b, [-1.5, 1.5], (q) => [0.02, num(0.2, 0.3, Math.sin(q * Math.PI))], 0.0022, { colour: 0, shade: -0.2 }, 12, 1); // mud guard

@@ -197,7 +197,7 @@ export class Tailor {
   }
   rowAtY(y: number): number { const n = this.bs.torso.rows.length - 1; let lo = 0, hi = n; for (let i = 0; i < 14; i++) { const r = (lo + hi) / 2; if ((this.torso(r, 0).p[1] + this.torso(r, TC / 2).p[1]) / 2 < y) lo = r; else hi = r; } return (lo + hi) / 2; }
   skirtW(p: V3): W {
-    const { m } = this, l = step(-0.09, 0.09, p[0] / m.g), t = step(m.hip[1] + 0.05 * m.k, m.hip[1] - 0.12 * m.k, p[1] - (p[2] < 0 ? 0.02 : 0)), knee = step(m.knee + 0.05, m.knee - 0.09, p[1]) * 0.85;
+    const { m } = this, l = step(-0.09, 0.09, p[0] / m.g), t = step(m.hip[1] + 0.05 * m.k, m.hip[1] - 0.12 * m.k, p[1] - 0.02 * step(0.03, -0.03, p[2])), knee = step(m.knee + 0.05, m.knee - 0.09, p[1]) * 0.85;
     return tidy([[B.hips, 1 - t], [B.thighL, t * l * (1 - knee)], [B.thighR, t * (1 - l) * (1 - knee)], [B.shinL, t * l * knee], [B.shinR, t * (1 - l) * knee]]);
   }
 
@@ -329,4 +329,16 @@ export function cloth(b: Buf, rows: number[][], mid: (p: V3) => V3): (r: number,
 /** A small ball: beads, bobbles, berries. */
 export function bead(t: Tailor, o: V3, r: number, w: W, ink: Ink, sides = 7, rows = 5, squash: V3 = [1, 1, 1]): void {
   t.grid(Array.from({ length: rows + 1 }, (_, i) => { const e = (i / rows) * Math.PI; return Array.from({ length: sides + 1 }, (_, j) => { const a = ((j % sides) / sides) * Math.PI * 2; return [o[0] + Math.sin(e) * Math.sin(a) * r * squash[0], o[1] - Math.cos(e) * r * squash[1], o[2] + Math.sin(e) * Math.cos(a) * r * squash[2]] as V3; }); }), () => w, ink);
+}
+/** Outline that clears hips and legs from `y0` down to `y1`: metres out from the middle for a row share and an angle from the front. */
+export function skirtForm(t: Tailor, y0: number, y1: number, rows = 8): (q: number, a: number) => number {
+  const N = 36, { m } = t, hold = new Array<number>(N).fill(0), table: number[][] = [];
+  for (let i = 0; i <= rows; i++) {
+    const y = num(y0, y1, i / rows), pts: V3[] = [];
+    if (y > m.crotch - 0.01) { const r = t.rowAtY(y); for (let c = 0; c < TC; c++) pts.push(t.torso(r, c).p); }
+    if (y < m.crotch + 0.06) for (const s of [0, 1] as const) for (let c = 0; c < LC; c += 2) pts.push(t.limb('leg', s, Math.max(y, m.ankle), c).p);
+    for (let k = 0; k < N; k++) { const a = (k / N) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a); let best = 0; for (const p of pts) best = Math.max(best, p[0] * sn + (p[2] + 0.01) * cs); hold[k] = Math.max(hold[k] * (y < m.crotch ? 1 : 0.985) * (1 - 0.035 * Math.max(0, cs)), best); } // in front it falls in towards the lap
+    table.push(hold.map((_, k) => supportToRadius(hold, k, N)));
+  }
+  return (q, a) => { const f = (((a / (Math.PI * 2)) % 1) + 1) % 1 * N, c = Math.floor(f), g = sat(q) * rows, i = Math.min(rows - 1, Math.floor(g)), at = (r: number) => num(table[r][c % N], table[r][(c + 1) % N], f - c); return num(at(i), at(i + 1), g - i); };
 }
