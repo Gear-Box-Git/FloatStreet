@@ -12,7 +12,7 @@ import '@/content';
 import { createArt } from '@/art';
 import { items } from '@/data/defs';
 import { labViews } from './labViews';
-import.meta.glob('../*/lab.ts', { eager: true });
+import.meta.glob(['../*/lab.ts', '../*/*/lab.ts', '!./lab.ts'], { eager: true });
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
