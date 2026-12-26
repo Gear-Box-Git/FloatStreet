@@ -27,7 +27,7 @@ const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'
 export const inWords = (n: number): string => (n < 20 ? ONES[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '') : 'a hundred or so');
 
 /** Everybody starts part way through, and no two of the first eight share a birthday. */
-const START: Record<Id, number> = { pip: 10, wren: 63, mara: 72, ellis: 79, theo: 92, noor: 95, finn: 181, oda: 190 };
+const START: Record<Id, number> = { pip: 10, wren: 63, mara: 72, ellis: 79, theo: 88, noor: 95, finn: 181, oda: 190 };
 export function startDays(r: Resident): number {
   const known = START[r.id];
   if (known !== undefined && stageAt(known) === r.body.age) return known;
