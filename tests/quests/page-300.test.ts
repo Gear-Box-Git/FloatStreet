@@ -36,5 +36,5 @@ playQuest('page-300-3', {
     onto(p, 'home', find(p, 'home', 'coffee-table', 'deck'), 'book-mug'); add(p, 'home', 'floor-lamp', deck, 3.6, 11.3); add(p, 'home', 'bench', deck, 5.4, 11.2); add(p, 'home', 'bench', deck, 9.8, 11.2);
   }, also: ['Mostly Oda’s', 'I said what I saw', 'dedicated it to a wall'], then: (p) => expect(p.s.recipes['gift.page-300'].look.print).toBe('waves') }],
   cover: [{ say: ['cover'], before: was({ 'page.where': 'coat', 'page.owls': 'disguise' }), make: (p) => paint(p, 'home', find(p, 'home', 'armchair'), look('plum', 'lemon', 'bark', 'dots')), also: ['since page ninety', '“Dots”, in plum', 'on the armchair', 'to a coat'], then: (p) => expect(p.s.recipes['gift.page-300']).toMatchObject({ name: 'Some Other Harbour', maker: 'Ellis', look: { c: ['plum', 'lemon', 'bark'], print: 'dots' } }) }],
-  shelf: [{ say: ['shelf'], before: was({ 'page.where': 'ferry', 'page.owls': 'owls' }), also: ['take out an owl', 'about knots', 'the four-fifteen'], then: (p) => expect(p.s.facts['page.end']).toBe('shelf') }],
+  shelf: [{ say: ['shelf'], before: was({ 'page.where': 'ferry', 'page.owls': 'owls' }), also: ['take out an owl', 'about knots', 'the four o’clock boat'], then: (p) => expect(p.s.facts['page.end']).toBe('shelf') }],
 });
