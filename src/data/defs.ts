@@ -119,6 +119,8 @@ export interface JobDef {
   by?: 'launch' | 'foot';
   /** Quay work: where to stand and which way to look, in world metres. They go round these in order. */
   spots?: { x: number; z: number; face: number; anim?: string; doing?: string }[];
+  /** Quay work behind something: the way in from the open quay. */
+  via?: { x: number; z: number }[];
   /** Home work: any one of these items will do, and what to call them when there is none. */
   items?: string[]; needs?: string;
   /** Another job to be good at first. */
@@ -131,7 +133,7 @@ export interface HobbyDef {
   anims: string[]; items?: string[];
   ranks: string[];
   /** What each new rank brings, in order after the first. */
-  gifts: { item?: string; look?: Look; shells?: number; unlock?: string; /** A finish to use on anything. */ recipe?: { name: string; look: Look }; says: string }[];
+  gifts: { item?: string; look?: Look; shells?: number; unlock?: string; /** A finish to use on anything. */ recipe?: { name: string; look: Look }; /** Goes into their own wardrobe, for cold days. */ wear?: { layer: ClothingLayer; def: string; look: Look }; says: string }[];
   doing: string[]; quirks: string[]; because?: Record<string, string>;
   /** Ways to practise that need no furniture. `water` is over the side. */
   pastimes?: { doing: string; anim: string; minutes: number; where: 'edge' | 'deck' | 'room' | 'plant' | 'water'; gives: Partial<Record<NeedId, number>>; from?: number; to?: number; says?: string[] }[];

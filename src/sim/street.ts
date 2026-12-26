@@ -192,7 +192,7 @@ export class Street {
         if (id === s.player.active && r.act === 'tea') continue;
         const m = c.minds.get(id);
         if (m && (m.kind === 'order' || m.actor.held || m.asleep || m.chat || m.visit)) continue;
-        if (!m && this.out() >= (lasting ? 4 : 2)) continue;
+        if (!m && (c.absent(id) || this.out() >= (lasting ? 4 : 2))) continue;
         this.begun.set(key, day);
         this.send(id, r, r.house(s), r.id);
       }

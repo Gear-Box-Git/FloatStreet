@@ -127,6 +127,7 @@ export class Sim implements SimService, Ctx {
     this.leave(id);
   }
   absent(id: Id): { doing: string; until: number } | null { const a = this.away.get(id); return a ? { doing: a.doing, until: a.until } : null; }
+  release(id: Id): void { this.away.delete(id); }
   private leave(id: Id): void {
     const m = this.minds.get(id);
     if (!m) return;
