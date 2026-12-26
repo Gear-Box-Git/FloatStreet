@@ -4,7 +4,7 @@ import { items as itemDefs, openings as openingDefs, rooms as roomDefs, type Ite
 import { boxOf, DIR, FACE_FROM, inBox, OPPOSITE, overlaps, SIDE_LIST, within, type Box } from './boxes';
 import { WALL_H, WALL_T, type HouseLayout, type RoomSpot } from './contracts';
 import { deckCells, deriveLayout, doorwayBox, houseToRoom, itemBox, leadsOut, roomRect, roomToHouse, stairBox, turnSide, type Rect } from './layout';
-import { accessBoxes, doorOf, groundGroups, raisedDoors, roomName } from './wayUp';
+import { accessBoxes, doorOf, gangwayBox, groundGroups, raisedDoors, roomName } from './wayUp';
 
 /** Clear deck kept along the front, where people come ashore. Rooms may reach the other three edges. */
 export const WALKWAY = 1;
@@ -31,6 +31,7 @@ export function roomProblem(house: House, p: RoomPlace): string | null {
     if (others.length >= house.raft.maxRooms) return `This raft holds ${inWords(house.raft.maxRooms)} rooms.`;
   }
   if (r.x < 0 || r.z < 0 || r.x + r.w > house.raft.w || r.z + r.d > house.raft.d) return 'That would hang over the water.';
+  if (p.level === 0 && overlaps(boxOf(r.x, r.z, r.w, r.d), gangwayBox(house))) return 'That would block the gangway.';
   if (r.z + r.d > house.raft.d - WALKWAY) return 'Leave a metre clear along the front, so people can come ashore.';
   const clash = others.find((o) => o.level === p.level && hits(r, roomRect(o)));
   if (clash) return `The ${roomName(house, clash.id)} is in the way.`;
@@ -176,6 +177,7 @@ export function itemProblem(house: House, it: PlacedItem, doorsBefore?: number):
     const r = ground.find((q) => { const s = roomRect(q); return overlaps(box, boxOf(s.x, s.z, s.w, s.d), 0); });
     if (r) return `The ${roomName(house, r.id)} is in the way.`;
     const a = Object.values(house.access).find((q) => accessBoxes(house, q).some((b) => overlaps(b, box)));
+    if (def.mount !== 'rug' && overlaps(box, gangwayBox(house))) return 'That would block the gangway.';
     if (a && def.mount !== 'rug') return `The ${a.kind} ${a.kind === 'steps' ? 'are' : 'is'} in the way.`;
   }
   const rug = def.mount === 'rug';

@@ -2,13 +2,13 @@ import './support/stubItems';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newGame } from '@/app/newGame';
 import '@/build';
-import { accessPath, pieceBox } from '@/build/access';
+import { accessLegs } from '@/build/access';
 import { overlaps } from '@/build/boxes';
 import { PLINTH, STOREY, type BuildOutcome } from '@/build/contracts';
 import { deriveLayout, itemBox, roomFloorY, roomRect, stairBox } from '@/build/layout';
 import { makeRoom, addRoom } from '@/build/rooms';
 import { doorsBlocked, itemProblem, restingOn, roomPrice } from '@/build/rules';
-import { houseReport, raisedDoors } from '@/build/wayUp';
+import { houseReport, legBox, raisedDoors } from '@/build/wayUp';
 import { Store } from '@/core/store';
 import type { Access, GameState, House, PlacedItem, Turn } from '@/core/types';
 import { items, rooms } from '@/data/defs';
@@ -200,14 +200,14 @@ describe('ways up', () => {
   const ramp = (legs: Access['legs'], more: Partial<Access> = {}): Access => ({ id: 'r', kind: 'ramp', look: look('oak'), x: 5.8, z: 7, dir: 's', width: 1, legs, rail: true, ...more });
   const report = (a: Access) => { value(st.dispatch('access.set', { house: 'oda-house', access: a })); return houseReport(oda()); };
   it('falls evenly and turns on flat squares', () => {
-    const p = accessPath(oda(), ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }]));
-    expect(p.pieces.map((q) => q.kind)).toEqual(['slope', 'landing', 'slope']);
-    expect(p.slopeLength).toBeCloseTo(5.4); expect(p.pieces[1].y0).toBeCloseTo(PLINTH * 4 / 5.4); expect(p.pieces[1].y1).toBeCloseTo(p.pieces[1].y0); expect(p.pieces[2].y1).toBe(0);
-    const [a, b, c] = p.pieces.map(pieceBox); expect(a.z + a.d / 2).toBeCloseTo(b.z - b.d / 2); expect(c.z).toBeCloseTo(b.z); expect(Math.abs(c.x - b.x)).toBeCloseTo(0.5 + 2);
+    const p = accessLegs(oda(), ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }]));
+    expect(p.map((q) => q.kind)).toEqual(['slope', 'landing', 'slope']);
+    expect(p[1].a.y).toBeCloseTo(PLINTH * 4 / 5.4); expect(p[1].b.y).toBeCloseTo(p[1].a.y); expect(p[2].b.y).toBe(0);
+    const [a, b, c] = p.map(legBox); expect(a.z + a.d / 2).toBeCloseTo(b.z - b.d / 2); expect(c.z).toBeCloseTo(b.z); expect(b.x - c.x).toBeCloseTo(0.5 + 2);
   });
   it('starts with steps, which are no good for wheels', () => expect(houseReport(oda())).toMatchObject({ ok: false, text: expect.stringMatching(/Three steps/) }));
   it('says what is wrong', () => {
-    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10 or gentler.', slope: 5 });
+    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10 or gentler.', slope: 0.2 });
     expect(report(ramp([{ length: 5.4, turn: 0 }])).text).toBe('It runs off the raft.');
     expect(report(ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }], { width: 0.8 })).text).toMatch(/Too narrow: 0.8 m/);
     value(st.dispatch('access.remove', { house: 'oda-house', id: 'r' }));

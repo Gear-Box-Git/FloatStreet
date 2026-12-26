@@ -6,7 +6,8 @@ import { cloneLook, floorStyles, items as itemDefs, openings as openingDefs, por
 import { look as makeLook } from '@/data/palette';
 import { boxOf, overlaps } from './boxes';
 import type { BuildOutcome, RoomSpot } from './contracts';
-import { deriveLayout, houseToRoom, itemBox, roomFloorY, roomRect, roomToHouse, stairBox, turnSide } from './layout';
+import { deriveLayout, houseToRoom, itemBox, roomRect, roomToHouse, stairBox, turnSide } from './layout';
+import { moveAlong } from './people';
 import { makeRoom } from './rooms';
 import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingProblem, removeProblem, restingOn, roomPrice, roomProblem, isCurtain } from './rules';
 import { accessBoxes, accessObstacle, doorOf, groundGroups, raisedDoors, roomName } from './wayUp';
@@ -55,16 +56,8 @@ function settle(s: GameState, h: House, before: House, touched: Id[]): BuildOutc
   const out = outcome(), lent = isLent(s, h.id);
   const carry = (was: Room, x: number, z: number) => { const now = plain(h.rooms[was.id]); const l = houseToRoom(was, x, z); return roomToHouse(now, l.x, l.z); };
 
-  for (const id of touched) {
-    const was = before.rooms[id], now = h.rooms[id];
-    if (!was) continue;
-    const r = roomRect(was), y = roomFloorY(was);
-    for (const p of Object.values(s.residents)) {
-      if (p.spot.house !== h.id || Math.abs(p.spot.y - y) > 0.3 || p.spot.x < r.x || p.spot.x > r.x + r.w || p.spot.z < r.z || p.spot.z > r.z + r.d) continue;
-      if (now) { const q = carry(was, p.spot.x, p.spot.z); p.spot.x = q.x; p.spot.z = q.z; p.spot.y = roomFloorY(now); p.spot.heading += ((now.rot - was.rot) * Math.PI) / 2; }
-      else p.spot.y = 0;
-    }
-  }
+  const now = plain(h);
+  for (const p of Object.values(s.residents)) if (p.spot.house === h.id) moveAlong(before, now, p.spot);
 
   const oldDoors = raisedDoors(before);
   for (const a of Object.values(before.access)) {
