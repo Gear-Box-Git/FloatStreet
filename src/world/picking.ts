@@ -34,7 +34,8 @@ export function pickAlong(ray: Ray, roots: Object3D[], slack = 0): { hit: Inters
     if (!t) continue;
     // Someone sitting on a sofa sinks into it a little, so people win near-ties.
     const p = person as { distance: number; tag: PickTag; house?: string; point: Vector3 } | null;
-    if (p && p.distance < i.distance + 0.35) break;
+    // A cat is seen through a railing, and nobody aims for the bars.
+    if (p && (p.distance < i.distance + 0.35 || (p.tag.kind === 'cat' && t.tag.kind === 'exterior' && t.tag.id === 'railing'))) break;
     return { hit: i, ...t };
   }
   const p = person as { distance: number; tag: PickTag; house?: string; point: Vector3 } | null;

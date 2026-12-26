@@ -1,3 +1,4 @@
+import { BoxGeometry, Group, Mesh, Ray, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import '../../../tests/support/furnish';
 import { createGame } from '@/app/createGame';
@@ -12,6 +13,7 @@ import type { Sim } from '@/sim/sim';
 import { CATS } from '@/content/cats/cats';
 import { coats } from '@/data/defs';
 import { WALKWAYS } from '@/world/berths';
+import { pickAlong } from '@/world/picking';
 import { part } from '.';
 import { CHOOSE, FISH, kindDays } from './contracts';
 import type { Herd } from './herd';
@@ -163,4 +165,11 @@ describe('the cats', () => {
   }, 60_000);
 
   it('stay on boards wherever two walkways meet', () => { for (const w of WALKWAYS) { expect(dry((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2)).toBe(true); expect(dry(w.x0 - 0.3, w.z1 + 0.5)).toBe(false); } });
+
+  it('can be tapped by a finger that nearly misses, and win over the sofa they are sinking into', () => {
+    const cat = new Group(); cat.userData.pick = { kind: 'cat', id: 'cat-biscuit' }; cat.userData.pickHeight = 0.46; cat.position.set(0, 0.4, 0); cat.updateMatrixWorld();
+    const sofa = new Mesh(new BoxGeometry(2, 0.5, 1)); sofa.userData.pick = { kind: 'item', id: 'sofa' }; sofa.position.y = 0.25; sofa.updateMatrixWorld();
+    const at = (x: number) => pickAlong(new Ray(new Vector3(x, 0.6, 6), new Vector3(0, 0, -1)), [sofa, cat], 0.02)?.tag;
+    expect(at(0)).toEqual({ kind: 'cat', id: 'cat-biscuit' }); expect(at(0.17)?.kind).toBe('cat'); expect(at(0.6)?.kind).not.toBe('cat');
+  });
 });

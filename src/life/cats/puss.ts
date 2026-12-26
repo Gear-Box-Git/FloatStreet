@@ -144,7 +144,7 @@ export class Puss {
     return !spot || Math.hypot(spot.x - this.x, spot.z - this.z) < 0.42;
   }
   private *makeRoom(m: Mind): Script {
-    const slept = this.asleep; this.asleep = false; this.doing = slept ? 'Getting out of the way, with a look' : 'Getting out of the way';
+    const slept = this.asleep, was = this.doing; this.asleep = false; this.doing = slept ? 'Getting out of the way, with a look' : 'Getting out of the way';
     if (this.place?.from) { yield* this.down(); this.script?.return(false); this.script = null; return true; }
     const a = m.actor, nav = this.nav, sideways = (x: number, z: number) => Math.abs((x - a.x) * Math.cos(a.heading) - (z - a.z) * Math.sin(a.heading)), clear = m.wheels ? 0.8 : 0.6;
     let best: NavPoint | null = null, score = 1e9;
@@ -158,7 +158,7 @@ export class Puss {
     if (best) yield* this.along([this.at, best], CAT_PACE.trot, null);
     this.anim = 'stand'; this.speed = 0;
     // Whatever it was doing, it was doing it there.
-    if (this.script && !this.goal) { this.script.return(false); this.script = null; this.pause = 1.5; }
+    if (this.script && !this.goal) { this.script.return(false); this.script = null; this.pause = 1.5; } else if (this.script) this.doing = was;
     return true;
   }
 

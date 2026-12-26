@@ -359,8 +359,8 @@ export class Herd implements CatService, CatWorld {
     const h = this.house(home); if (!h) return null;
     const m = this.people?.minds.get(who), beds = placesIn(h, navOf(h), this.minute(), this.rand).filter((q) => q.draw === 'bed' && this.free(p, q)), theirs = m?.actor.house === home && m.actor.using ? beds.filter((q) => q.item === m.actor.using!.item) : [], q = pick(this.rand, theirs.length ? theirs : beds) ?? this.spots(p, 0, home)[0];
     if (!q) return null;
-    const t = this.minute(), left = (t > 1200 ? 1440 - t : -t) + 340 + this.rand() * 50, person = this.person(who), herd = this;
-    return (function* (): Script { q.naps = theirs.length ? `Asleep on ${person}’s bed` : 'Asleep, at home'; p.doing = 'Home for the night'; if (!(yield* p.goTo(q, 0.7))) return false; p.doing = q.naps; p.anim = 'sit'; yield* p.wait(3); yield* herd.washes(p, 'loaf'); yield* p.wait(6); p.anim = 'curl'; p.asleep = true; p.doing = q.naps; yield* p.wait(Math.max(20, left)); return yield* herd.wakes(p); })();
+    const t = this.minute(), left = (t > 1200 ? 1440 - t : -t) + 340 + this.rand() * 50, person = this.person(who), herd = this, beside = () => { const a = m?.actor; return a?.house === home && a.using?.item === q.item && q.item ? `Asleep on ${person}’s bed` : 'Asleep, at home'; };
+    return (function* (): Script { p.doing = 'Home for the night'; if (!(yield* p.goTo(q, 0.7))) return false; p.doing = 'Settling down at home'; p.anim = 'sit'; yield* p.wait(3); yield* herd.washes(p, 'loaf'); yield* p.wait(6); p.anim = 'curl'; p.asleep = true; yield* p.wait(Math.max(20, left), () => { p.doing = beside(); }); return yield* herd.wakes(p); })();
   }
   /** Down to the end of the gangway, tail up, to walk them home. */
   private *greets(p: Puss, m: Mind, home: Id): Script {
