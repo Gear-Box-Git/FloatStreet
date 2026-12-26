@@ -161,6 +161,8 @@ export function* travel(c: Ctx, m: Mind, house: Id | null, jetty?: NavPoint, pac
   if (!there) return !house;
   const p = toHouse(there, a, a.heading);
   a.house = there.id; a.x = p.x; a.y = 0; a.z = p.z; a.heading = p.heading;
+  // Somebody may be chatting right where the gangway lands.
+  if (!roomFor(c, m)(a.x, a.z)) { const aside = freeSpot(c, m, { x: a.x, y: 0, z: a.z }); if (aside) yield* walkTo(c, m, aside, pace); }
   return true;
 }
 function landingOf(c: Ctx, m: Mind, house: Id): NavPoint {

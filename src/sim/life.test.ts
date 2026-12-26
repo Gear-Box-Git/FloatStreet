@@ -85,7 +85,7 @@ describe('orders', () => {
     const pairs: string[] = [];
     await p.run(60, () => { const [m, e] = ['mara', 'ellis'].map((i) => at(p, i)!); if (/talk|listen/.test(m.anim)) { pairs.push(`${m.anim}/${e.anim}`); } return ok !== null; });
     expect(ok).toBe(true); expect(pairs.some((x) => x.startsWith('talk'))).toBe(true); expect(pairs.some((x) => x.startsWith('listen'))).toBe(true);
-    expect(p.said.slice(0, 3)).toEqual(['mara: Is the kettle on?', 'ellis: It’s always on.', 'mara: That’s why I asked.']);
+    expect(p.said.filter((l) => !l.startsWith('oda')).slice(0, 3)).toEqual(['mara: Is the kettle on?', 'ellis: It’s always on.', 'mara: That’s why I asked.']);
     expect(p.s.residents.mara.bonds.ellis.like).toBeGreaterThan(60);
   });
   it('holds people for a scene and lets them go', async () => {

@@ -13,7 +13,13 @@ import { toWorld } from './gangway';
 
 export const seated = (use: Use): boolean => use.anim.startsWith('sit') || use.anim === 'sleep' || (use.spot.y ?? 0) > 0.1;
 export const slotKey = (item: Id, use: string): string => `${item}:${use}`;
-export const taken = (c: Ctx, m: Mind, item: Id, use: string): boolean => { const who = c.slots.get(slotKey(item, use)); return !!who && who !== m.id; };
+/** Sitting, reading and napping in one chair are different uses of the same seat, so nearby spots count as taken too. */
+export function taken(c: Ctx, m: Mind, item: Id, def: string, use: Use): boolean {
+  return itemDefs.find(def)?.uses?.some((u) => {
+    const who = c.slots.get(slotKey(item, u.id));
+    return !!who && who !== m.id && Math.hypot(u.spot.x - use.spot.x, u.spot.z - use.spot.z) < 0.4;
+  }) ?? false;
+}
 
 /** Where to stand to use something, and where the use itself happens. */
 export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Use): { stand: NavPoint; at: NavPoint; face: number; sits: boolean } | null {
@@ -34,7 +40,7 @@ export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Us
 export interface UseOptions { minutes?: number; anim?: string; doing?: string; until?: () => boolean; gives?: Use['gives'] }
 export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions = {}): Script {
   const house = houseOf(c, m.actor.house), placed = house?.items[item], use = itemDefs.find(placed?.def ?? '')?.uses?.find((u) => u.id === useId);
-  if (!house || !placed || !use || taken(c, m, item, useId)) return false;
+  if (!house || !placed || !use || taken(c, m, item, placed.def, use)) return false;
   const key = slotKey(item, useId), me = resident(c, m.id)!;
   c.slots.set(key, m.id);
   try {
@@ -76,7 +82,7 @@ export function usesHere(c: Ctx, m: Mind, want: (u: Use, it: PlacedItem) => bool
   const h = houseOf(c, m.actor.house);
   if (!h) return [];
   const out: { it: PlacedItem; use: Use }[] = [];
-  for (const it of Object.values(h.items)) for (const use of itemDefs.find(it.def)?.uses ?? []) if (want(use, it) && !taken(c, m, it.id, use.id)) out.push({ it, use });
+  for (const it of Object.values(h.items)) for (const use of itemDefs.find(it.def)?.uses ?? []) if (want(use, it) && !taken(c, m, it.id, it.def, use)) out.push({ it, use });
   return out;
 }
 const nearestFirst = (m: Mind, nav: HouseNav | null) => (a: { it: PlacedItem }, b: { it: PlacedItem }): number => {
@@ -203,6 +209,9 @@ function* attend(c: Ctx, m: Mind, chat: Chat): Script {
   const o = c.minds.get(chat.a === m.id ? chat.b : chat.a);
   yield* standUp(c, m);
   try {
+    // Asked to stop while squeezing past somebody: step clear of them first.
+    const spot = [...c.minds.values()].some((q) => q !== m && q.actor.house === m.actor.house && Math.hypot(q.actor.x - m.actor.x, q.actor.z - m.actor.z) < 0.4) ? freeSpot(c, m, { x: m.actor.x, y: m.actor.y, z: m.actor.z }) : null;
+    if (spot) yield* walkTo(c, m, spot);
     m.actor.anim = 'idle';
     for (let t = 0; !chat.over && t < 240;) { const dt = yield; t += dt; if (o && o.actor.house === m.actor.house) turnTowards(m, angleTo(m.actor, o.actor), dt, 4); }
     return true;
