@@ -8,6 +8,8 @@ import { SEA_RADIUS, SKY_GLSL, skyUniforms } from './sky';
 /** Most hulls the water shades and mirrors one by one: the nearest ones, when there are more. */
 export const MAX_HULLS = 8;
 const MAX_WALKS = 5;
+/** Above this the water has no mirror. */
+const MAP_HEIGHT = 85;
 
 /**
  * One tile of water: slopes in red and green, height in blue, and thin wandering lines of light in
@@ -114,6 +116,7 @@ void main() {
   vec4 m = texture2D(uMirrorMap, uv + push) * 0.65 + texture2D(uMirrorMap, uv + push * 1.35) * 0.35;
   // Now and then a ripple tips far enough to show the sky instead, breaking pictures into bands.
   m *= 1.0 - 0.75 * smoothstep(0.52, 0.72, 0.5 + slope.y * 0.75 + height * 0.2) * smoothstep(0.75, 0.35, flatFacing);
+  m.a *= step(cameraPosition.y, ${MAP_HEIGHT.toFixed(1)});
   seen = m.a; mirror = mix(sky, m.rgb / max(m.a, 0.02), m.a);
 #elif MIRROR == 1
   // No second drawing of the scene: bounce the ray off a coloured box where each house stands.
@@ -160,7 +163,7 @@ export interface Hull { x0: number; z0: number; x1: number; z1: number; tint: Co
 
 export class Water {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5; private odd = false;
+  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5; private odd = false; private stale = false;
   /** Things that should not be drawn twice: the water itself, glow sprites. */
   readonly unmirrored: { visible: boolean }[] = [];
 
@@ -205,6 +208,9 @@ export class Water {
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number, everyFrame: boolean): void {
     this.pickHulls(camera);
     if (this.mesh.material.defines.MIRROR !== 2) return;
+    // From map height the water shows its own colour, so there is nothing to draw twice.
+    if (camera.position.y > MAP_HEIGHT) { this.stale = true; return; }
+    if (this.stale) { this.stale = false; everyFrame = true; }
     this.odd = !this.odd;
     if (!everyFrame && this.odd && this.target) return;
     const w = Math.max(16, Math.round(width * this.scale)), h = Math.max(16, Math.round(height * this.scale));

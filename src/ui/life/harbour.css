@@ -38,7 +38,7 @@
 .hb-pin.free { height: 34px; padding: 0 11px 0 8px; gap: 5px; background: #e6f3f3e0; color: #17545c; font-size: .88em; box-shadow: 0 1px 4px #0d2c3a30; } .hb-pin.free::before { background: #e6f3f3e0; }
 .hb-pin.locked { height: 34px; width: auto; min-width: 34px; justify-content: center; padding: 0 8px; gap: 6px; background: #2b4a5dd9; color: #e8f1f2; font-size: .88em; box-shadow: none; } .hb-pin.locked::before { background: #2b4a5dd9; }
 .hb-pin.locked:not(.on) span { display: none; }
-.hb-pin.on { z-index: 2; outline: 3.5px solid var(--coral); outline-offset: -1px; } .hb-pin.on::before { background: var(--coral); } .hb-pin.free.on { background: #fff; }
+.hb-pin.on { outline: 3.5px solid var(--coral); outline-offset: -1px; } .hb-pin.on::before { background: var(--coral); } .hb-pin.free.on { background: #fff; }
 .upright .hb-pin, .short .hb-pin { height: 32px; padding: 0 5px; font-size: .85em; border-radius: 10px; } .upright .hb-pin.on, .short .hb-pin.on { padding: 0 10px 0 6px; } .upright .hb-pin:not(.on) span, .short .hb-pin:not(.on) span { display: none; } .upright .hb-pin .flag, .short .hb-pin .flag { width: 27px; height: 18px; } .upright .hb-pin:is(.free, .locked), .short .hb-pin:is(.free, .locked) { min-width: 28px; height: 28px; } .upright .hb-pin::after, .short .hb-pin::after { inset: -9px -8px -11px; }
 .hb-ghost { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; } .hb-ghost path { fill: #ffffff1f; stroke: #ffffffb8; stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; stroke-linecap: round; } .hb-ghost .on { fill: #ffffff40; stroke: #fff; stroke-width: 4; stroke-dasharray: 11 9; }
 

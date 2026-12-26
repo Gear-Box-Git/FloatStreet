@@ -4,6 +4,7 @@ import { cloneLook, items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
+import { settle } from '@/life/homes/settle';
 import { SAVE_VERSION } from '@/save/migrate';
 import '@/content';
 
@@ -61,6 +62,7 @@ export function newGame(seed = 20260101, name = 'Player'): GameState {
   live('oda', 'oda-house', 7.2, 8.8, 0, -0.6);
   s.residents.mara.bonds.ellis = { like: 60, love: 0, met: true }; s.residents.ellis.bonds.mara = { like: 60, love: 0, met: true };
   s.residents.oda.needs = { rest: 38, company: 30, purpose: 52 };
+  settle(s);
   return s;
 }
 export const ODA_FLOOR = PLINTH;

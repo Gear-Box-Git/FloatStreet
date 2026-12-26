@@ -99,10 +99,11 @@ describe('moving house', () => {
 
 describe('who is near', () => {
   it('is measured on foot, nearest first', async () => {
-    const s = newGame(); neighbour(s, 'noor', 'b7'); neighbour(s, 'finn', 'b5');
-    const g = await start(s), near = g.m.at('b1')!.near;
+    const s = newGame(); for (const id of Object.keys(s.houses)) if (!['home', 'oda-house'].includes(id)) { delete s.houses[id]; for (const r of Object.values(s.residents)) if (r.home === id) delete s.residents[r.id]; }
+    neighbour(s, 'noor', 'b7'); neighbour(s, 'finn', 'b5');
+    const g = await start(s), near = g.m.at('b1')!.near.filter((n) => ['oda-house', 'noor-house', 'finn-house'].includes(n.house));
     expect(near.map((n) => n.house)).toEqual(['oda-house', 'noor-house', 'finn-house']); expect(near[0].metres).toBeLessThanOrEqual(NEXT_DOOR);
-    expect(g.m.at('b4')!.near.length).toBe(4); expect(g.m.all().every((m) => m.name && m.about && m.quiet >= 0 && m.quiet <= 1)).toBe(true);
+    expect(g.m.at('b4')!.near.length).toBe(Object.keys(g.s.houses).length); expect(g.m.all().every((m) => m.name && m.about && m.quiet >= 0 && m.quiet <= 1)).toBe(true);
     expect(neighbours(g.s, near)).toMatch(/^Oda next door, Noor (a|two|three) minutes? away\.$/); expect([10, 32, 64, 100].map(away)).toEqual(['next door', 'a minute away', 'two minutes away', 'three minutes away']);
   });
   it('fades smoothly from next door to the far side', async () => {
@@ -126,11 +127,11 @@ describe('the tow', () => {
   it('takes between ten and sixteen seconds and changes the save once, at the end', async () => {
     expect(TOTAL).toBeGreaterThanOrEqual(10); expect(TOTAL).toBeLessThanOrEqual(16);
     const g = await start(newGame(), true); let done: boolean | null = null;
-    void g.m.tow('b5').then((ok) => { done = ok; });
-    expect(g.m.towing()).toMatchObject({ house: 'home', from: 'b1', to: 'b5', swap: null }); expect(g.m.problem('b6')).toBe('One tow at a time.');
+    void g.m.tow('b3').then((ok) => { done = ok; });
+    expect(g.m.towing()).toMatchObject({ house: 'home', from: 'b1', to: 'b3', swap: null }); expect(g.m.problem('b6')).toBe('One tow at a time.');
     await g.run(8); expect(g.s.houses.home.berth).toBe('b1'); expect(g.seen.some((q) => q.id === 'home' && q.at)).toBe(true); expect(g.m.towing()!.part).toBeGreaterThan(0.4);
-    await g.run(12, () => done !== null); expect(done).toBe(true); expect(g.log).toEqual(['start b1>b5', 'moor', 'end b5']);
-    expect(g.s.houses.home.berth).toBe('b5'); expect(g.seen.at(-1)).toMatchObject({ id: 'home', at: null }); expect(g.m.towing()).toBe(null);
+    await g.run(12, () => done !== null); expect(done).toBe(true); expect(g.log).toEqual(['start b1>b3', 'moor', 'end b3']);
+    expect(g.s.houses.home.berth).toBe('b3'); expect(g.seen.at(-1)).toMatchObject({ id: 'home', at: null }); expect(g.m.towing()).toBe(null);
   });
   it('can be skipped, is instant without a view or with less movement, and refuses what the rules refuse', async () => {
     const g = await start(newGame(), true); let done: boolean | null = null;

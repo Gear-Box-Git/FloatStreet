@@ -181,6 +181,8 @@ export function* travel(c: Ctx, m: Mind, house: Id | null, jetty?: NavPoint, pac
     const target = houseOf(c, house), end = target ? jettyEnd(target) : jetty ?? quayEnd(m.id), berth = target?.berth;
     const pts = [{ x: a.x, y: a.y, z: a.z }, ...jettyRoute(start ?? a, end)];
     if (target) pts.push(landingOf(c, m, target.id));
+    // Nobody dawdles all the way round the harbour.
+    if (pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0) > 40) pace = Math.max(pace, PACE.brisk);
     // Once on the gangway they carry on across; a tow waits for them.
     const off = target ? (leg: number) => leg < pts.length - 1 && (loose(c, house) || houseOf(c, house)?.berth !== berth) : undefined;
     let how: End;

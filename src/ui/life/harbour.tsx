@@ -132,16 +132,28 @@ function Pins({ spots, at, view, fit, onPick }: { spots: Mooring[]; at: Id; view
         // On the chart a label sits just above its house, and in the middle of empty water.
         if (p.visible) laid.push({ id: m.id, x: p.x, y: p.y + (sunk ? size.h / 2 : 0), ...size, stem: sunk ? 0 : flat ? 7 : 10, lean: 0 }); else els.current.get(m.id)!.style.transform = 'translate(-999px,0)';
       }
-      // From the front of the picture backwards, and the chosen one last. A long name slides along on its stem to
+      // From the front of the picture backwards, and in small layouts the chosen one, with its name out, last. A long name slides along on its stem to
       // find room, and only when that is not enough does it move up.
-      laid.sort((a, b) => Number(a.id === at) - Number(b.id === at) || b.y - a.y);
+      // First a row of long names makes room by all sliding a little.
+      const slide = laid.map(() => 0), base = laid.map((p) => p.y - p.stem);
+      for (let go = 0; go < 24; go++) laid.forEach((p, i) => {
+        for (let j = 0; j < i; j++) {
+          const o = laid[j];
+          if (Math.abs(base[i] - base[j]) > (p.h + o.h) / 2 + 5) continue;
+          const gap = p.x + slide[i] - o.x - slide[j], side = Math.sign(p.x - o.x) || 1, over = (p.w + o.w) / 2 + 7 - gap * side, to = (v: number, q: { x: number; w: number }) => { const m = q.w / 2 - 12; return Math.max(-m, Math.min(m, Math.max(fit.from + 6 + q.w / 2 - q.x, Math.min(fit.to - 6 - q.w / 2 - q.x, v)))); };
+          if (over > 0) { slide[i] = to(slide[i] + side * over * 0.5, p); slide[j] = to(slide[j] - side * over * 0.5, o); }
+        }
+      });
+      laid.forEach((p, i) => { p.lean = slide[i]; });
+      const small = layout.value !== 'tablet';
+      laid.sort((a, b) => (small ? Number(a.id === at) - Number(b.id === at) : 0) || b.y - a.y);
       laid.forEach((p, i) => {
-        const hits = (j: number, x: number) => { const o = laid[j]; return p.y - p.stem > o.y - o.stem - o.h - 5 && p.y - p.stem - p.h < o.y - o.stem + 5 && Math.abs(x - o.x) < (p.w + o.w) / 2 + 5; };
-        const clear = (x: number) => { for (let j = 0; j < i; j++) if (hits(j, x)) return false; return x - p.w / 2 > 4 && x + p.w / 2 < innerWidth - 4; };
-        const roof = layout.value === 'tablet' ? 0 : 68, from = p.x, most = p.w / 2 - 11;
-        if (from < 0 || from > innerWidth) return;
+        const hits = (j: number, x: number) => { const o = laid[j]; return p.y - p.stem > o.y - o.stem - o.h - 5 && p.y - p.stem - p.h < o.y - o.stem + 5 && Math.abs(x - o.x) < (p.w + o.w) / 2 + 2; };
+        const clear = (x: number) => { for (let j = 0; j < i; j++) if (hits(j, x)) return false; return x - p.w / 2 > fit.from + 4 && x + p.w / 2 < fit.to - 4; };
+        const roof = layout.value === 'tablet' ? 0 : 68, from = p.x, most = p.w / 2 - 11, first = p.lean;
+        if (from < fit.from || from > fit.to) return;
         for (let go = 0; go < 4; go++) {
-          for (let d = 0; d <= most; d += 3) { if (clear(from + d)) { p.x = from + d; break; } if (clear(from - d)) { p.x = from - d; break; } }
+          for (let d = 0; d <= most * 2; d += 3) { const r = Math.min(most, first + d), l = Math.max(-most, first - d); if (clear(from + r)) { p.x = from + r; break; } if (clear(from + l)) { p.x = from + l; break; } }
           p.lean = from - p.x;
           if (clear(p.x)) break;
           const low = p.stem;
@@ -151,10 +163,10 @@ function Pins({ spots, at, view, fit, onPick }: { spots: Mooring[]; at: Id; view
         }
       });
       for (const p of laid) {
-        const to = `translate(${(p.x - p.w / 2).toFixed(1)}px,${(p.y - p.stem - p.h).toFixed(1)}px)`, key = `${to}${p.stem.toFixed(1)}`;
+        const to = `translate(${(p.x - p.w / 2).toFixed(1)}px,${(p.y - p.stem - p.h).toFixed(1)}px)`, key = `${to}${p.stem.toFixed(1)}${p.id === at}`;
         if (last.get(p.id) === key) continue;
         last.set(p.id, key);
-        const el = els.current.get(p.id)!; el.style.transform = to; el.style.setProperty('--stem', `${p.stem}px`); el.style.setProperty('--lean', `${p.lean}px`);
+        const el = els.current.get(p.id)!; el.style.transform = to; el.style.setProperty('--stem', `${p.stem}px`); el.style.zIndex = p.stem > 11 ? '1' : p.id === at ? '3' : '2'; el.style.setProperty('--lean', `${p.lean}px`);
       }
       // Dashes on the water where a house could go: our own size, so you can see how it would lie.
       const lines = ghosts.current?.children, raft = houses[game.store.state.player.house]?.raft ?? { w: 11, d: 11 };
@@ -182,14 +194,14 @@ const mid = (q: { x0: number; z0: number; x1: number; z1: number }) => ({ x: (q.
 
 /** The chart in the part of the screen that nothing covers. */
 function useFit(card: { current: HTMLElement | null }, foot: { current: HTMLElement | null }, key: string): Fit {
-  const [fit, set] = useState<Fit>({ k: 6, x: 0, y: 0 });
+  const [fit, set] = useState<Fit>({ k: 6, x: 0, y: 0, from: 0, to: innerWidth });
   useLayoutEffect(() => {
     const measure = () => {
       const c = card.current, f = foot.current, up = layout.value === 'upright';
       if (!c || !f) return;
       const top = layout.value === 'tablet' ? 116 : 114, x0 = !up && c.offsetLeft < innerWidth / 3 ? c.offsetLeft + c.offsetWidth : 0, x1 = !up && c.offsetLeft >= innerWidth / 3 ? c.offsetLeft : innerWidth, y1 = f.offsetTop - 4;
       const k = Math.min((x1 - x0 - 16) / (CHART.x1 - CHART.x0), (y1 - top) / (CHART.z1 - CHART.z0));
-      set({ k, x: (x0 + x1) / 2 - (k * (CHART.x0 + CHART.x1)) / 2, y: (top + y1) / 2 - (k * (CHART.z0 + CHART.z1)) / 2 });
+      set({ k, x: (x0 + x1) / 2 - (k * (CHART.x0 + CHART.x1)) / 2, y: (top + y1) / 2 - (k * (CHART.z0 + CHART.z1)) / 2, from: x0, to: x1 });
     };
     measure(); addEventListener('resize', measure);
     return () => removeEventListener('resize', measure);

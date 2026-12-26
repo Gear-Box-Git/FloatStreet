@@ -142,7 +142,7 @@ function foamPicture(): CanvasTexture {
 }
 
 /* ---------- Smoke ---------- */
-const PUFFS = 16;
+const PUFFS = 22;
 /** Soft round puffs that turn to face the camera, swell and thin out. */
 class Smoke {
   readonly mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
@@ -155,9 +155,11 @@ class Smoke {
     this.mesh = new InstancedMesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({ map: new CanvasTexture(el), transparent: true, opacity: 0.72, depthWrite: false }), PUFFS);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
+  /** Blown away at a cut, so none of it hangs where the tug used to be. */
+  clear(): void { for (const p of this.puffs) p.age = 9; }
   update(dt: number, x: number, y: number, z: number, busy: number, face: Quaternion, night: number): void {
     this.next -= dt * (0.5 + busy);
-    if (this.next <= 0) { this.next = 0.22; const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
+    if (this.next <= 0) { this.next = 0.26 / (1 + busy * 0.7); const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
     this.puffs.forEach((p, i) => {
       p.age += dt; p.y += dt * Math.max(0.2, 1 - p.age * 0.3); p.x += dt * 0.35; p.z += dt * 0.1;
       const t = p.age / 2.6, s = t >= 1 ? 0 : p.big * (0.3 + 0.75 * Math.sqrt(t)) * Math.min(1, (1 - t) * 2.2);
@@ -260,7 +262,7 @@ export class TowShow {
     b.group.visible = b.smoke.mesh.visible = on;
     if (!t) { b.wake.clear(); b.was = null; return; }
     // A cut to the other half of the trip: old foam and old smoke stay behind.
-    if (b.was && Math.hypot(b.was.x - t.x, b.was.z - t.z) > 4) { b.wake.clear(); b.churn.clear(); }
+    if (b.was && Math.hypot(b.was.x - t.x, b.was.z - t.z) > 4) { b.wake.clear(); b.churn.clear(); b.smoke.clear(); }
     b.was = { x: t.x, z: t.z, rot: t.rot };
     const c = this.clock, dx = Math.sin(t.rot), dz = Math.cos(t.rot), pull = Math.min(1, t.speed / 4);
     b.group.position.set(t.x, 0.03 * Math.sin(c * 2.3) + 0.02, t.z); b.group.rotation.set(-0.045 * pull + 0.014 * Math.sin(c * 1.9), t.rot, 0.03 * Math.sin(c * 1.5));
@@ -288,7 +290,7 @@ export class TowShow {
   }
   /** The tow is over: tugs away, planks and buoys as the harbour wants them. */
   clear(): void {
-    for (const b of this.boats) { b.group.visible = b.smoke.mesh.visible = false; b.wake.clear(); b.churn.clear(); b.was = null; }
+    for (const b of this.boats) { b.group.visible = b.smoke.mesh.visible = false; b.wake.clear(); b.churn.clear(); b.smoke.clear(); b.was = null; }
     for (const g of this.planks.values()) { g.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); }); this.group.remove(g); }
     if (this.planks.size) { this.planks.clear(); this.world.bare?.([]); }
     this.seen = null;

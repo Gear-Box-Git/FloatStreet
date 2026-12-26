@@ -8,8 +8,8 @@ import { state } from '../ctx';
 
 /** What the chart shows, in world metres. */
 export const CHART = { x0: -91, z0: -79, x1: 26, z1: 19 };
-/** Pixels to a metre, and where the world's middle falls on the screen. */
-export interface Fit { k: number; x: number; y: number }
+/** Pixels to a metre, and where the world's middle falls on the screen, between the edges that nothing covers. */
+export interface Fit { k: number; x: number; y: number; from: number; to: number }
 
 const r = rng(41), near = (x: number, z: number) => WALKWAYS.some((w) => x > w.x0 - 21 && x < w.x1 + 21 && z > w.z0 - 19 && z < w.z1 + 12);
 /** Wavelets and soundings, only where nobody will ever moor. */

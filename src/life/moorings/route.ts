@@ -20,6 +20,9 @@ export function berthPose(berth: string, raft: Raft): Pose {
 export const boxAt = (p: Pose, raft: Raft, more = 0): Box => ({ x: p.x, z: p.z, w: raft.w + more * 2, d: raft.d + more * 2, rot: p.rot });
 export const JETTIES: Box[] = WALKWAYS.map((w) => ({ x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2, w: w.x1 - w.x0, d: w.z1 - w.z0, rot: 0 }));
 
+/** Out past here lie the far shore's own moorings and a few sleeping yachts. Nobody tows through somebody's breakfast. */
+const SHORES: Box[] = [{ x: -30, z: -111, w: 420, d: 40, rot: 0 }, { x: -115, z: -10, w: 44, d: 200, rot: 0 }];
+
 export interface Route { points: (Pose & { s: number })[]; length: number }
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const mix = (a: Pose, b: Pose, t: number): Pose => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, rot: a.rot + wrap(b.rot - a.rot) * t });
@@ -150,7 +153,7 @@ export function along(r: Route, s: number): Pose {
  * house is hemmed in, which only the very largest rafts ever are.
  */
 export function route(from: Pose, to: Pose, raft: Raft, solid: Box[]): Route | null {
-  const all = [...JETTIES, ...solid], w = new Waters(raft, all), pad = 24;
+  const all = [...JETTIES, ...solid], w = new Waters(raft, [...all, ...SHORES]), pad = 24;
   const bounds = {
     x0: Math.min(from.x, to.x, ...all.map((o) => o.x - o.w / 2)) - pad, x1: Math.max(from.x, to.x, ...all.map((o) => o.x + o.w / 2)) + pad,
     z0: Math.min(from.z, to.z, ...all.map((o) => o.z - o.d / 2)) - pad, z1: Math.max(from.z, to.z, ...all.map((o) => o.z + o.d / 2)) + pad,
@@ -187,4 +190,4 @@ function sway(r: Route, w: Waters): void {
     return;
   }
 }
-export const free = (p: Pose, raft: Raft, solid: Box[], room = 0): boolean => new Waters(raft, [...JETTIES, ...solid]).clear(p, room);
+export const free = (p: Pose, raft: Raft, solid: Box[], room = 0): boolean => new Waters(raft, [...JETTIES, ...solid, ...SHORES]).clear(p, room);
