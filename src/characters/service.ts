@@ -50,6 +50,8 @@ export class Cast implements CharacterService {
     const house = a.house ? this.game.store.state.houses[a.house] : undefined, it = a.using && house?.items[a.using.item], up = it && items.find(it.def)?.uses?.find((u) => u.id === a.using!.use)?.spot.y;
     const wheels = this.game.store.state.residents[a.id]?.aids.some((x) => x.def === 'aid-wheelchair');
     if (!wheels && it && up && up > 0.1 && a.speed < 0.05) { const room = it.at.kind === 'room' ? house!.rooms[it.at.id] : undefined, floor = (room?.raised ? PLINTH : 0) + (room?.level ?? 0) * STOREY + it.y; return { seated: a.anim !== 'sleep', height: up, y: floor + up }; }
+    // The bench across the stern of the launch, which floats a little lower than any deck.
+    if (!wheels && !a.house && a.y > 0.1 && a.y < 0.25) return { seated: true, height: 0.46, y: a.y + 0.46 };
     // Sitting with nothing underneath means on the deck itself.
     return { seated: false, height: a.anim.startsWith('sit') ? 0 : 0.45 };
   }

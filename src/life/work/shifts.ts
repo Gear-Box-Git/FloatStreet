@@ -102,6 +102,8 @@ export class Shifts {
     const s = this.s(c), now = this.stamp(c);
     if (this.restore) this.putBack(c);
     for (const [k, v] of Object.entries(s.facts)) if (k.startsWith('work.')) { const id = k.slice(5), f = readShift(v); if (!f || !resident(c, id)) { if (f || !resident(c, id)) this.put(c, id, null); } else this.follow(c, id, f, now); }
+    // The shift was undone from under them: stop where they are, on something solid.
+    for (const id of this.mine.keys()) if (!s.facts[key(id)]) { const m = c.minds.get(id); if (m && this.doingMine(m)) c.interrupt(m); this.mine.delete(id); this.boat.forget(id); }
     for (const m of c.minds.values()) if (m.kind === 'order' || m.actor.held) this.ordered.set(m.id, now);
     for (const r of Object.values(s.residents)) {
       const job = jobOf(r);
@@ -150,7 +152,7 @@ export class Shifts {
     if (!launch) {
       if (!(yield* travel(c, m, null, STEPS_ASHORE, PACE.brisk))) return false;
       this.put(c, m.id, { ...f(), phase: 'away' });
-      return yield* this.gone();
+      return yield* this.gone(m);
     }
     this.boat.call(m.id, false);
     let done = false;
@@ -167,11 +169,11 @@ export class Shifts {
       for (let t = 0; off(); t += yield) a.anim = t > 9.5 && t < 13 ? 'wave' : 'sit';
       done = true;
       this.put(c, m.id, { ...f(), phase: 'away' });
-      return yield* this.gone();
+      return yield* this.gone(m);
     } finally { if (!done) { this.ashore(m); this.boat.forget(m.id); } }
   }
   /** Out of sight. Nobody can be taken off the map by their own script, so they wait here for the next minute. */
-  private *gone(): Script { for (;;) yield; }
+  private *gone(m: Mind): Script { try { for (;;) yield; } finally { this.ashore(m); } }
   private *aboard(m: Mind): Script {
     const p = this.boat.seat();
     yield* slide(m, { x: p.x, y: p.y, z: p.z }, p.heading, 0.9);
@@ -179,7 +181,7 @@ export class Shifts {
     return true;
   }
   /** Nobody is ever left standing on the water. */
-  private ashore(m: Mind): void { if (m.actor.house === null && m.actor.z > STEP.z + 0.7) Object.assign(m.actor, { x: STEP.x, y: STEP.y, z: STEP.z, speed: 0 }); }
+  private ashore(m: Mind): void { if (m.actor.house === null && m.actor.y < JETTY_Y - 0.1) Object.assign(m.actor, { x: STEP.x, y: STEP.y, z: STEP.z, speed: 0 }); }
 
   private *toQuay(c: Ctx, m: Mind, job: JobDef, until: number): Script {
     m.actor.doing = `Off to ${job.place}`;
@@ -234,7 +236,7 @@ export class Shifts {
   private comeHome(c: Ctx, id: Id, f: Shift): void {
     const r = resident(c, id)!, job = jobOf(r), home = houseOf(c, r.home);
     if (!home || !job) { c.release(id); this.pay(c, id); return; }
-    const ride = this.rides(r, job, home.berth) && this.boat.free, at = ride ? { x: -66, y: 0.36, z: 12 } : STEPS_ASHORE;
+    const ride = this.rides(r, job, home.berth) && this.boat.free, at = ride ? { x: -66, y: 0.17, z: 12 } : STEPS_ASHORE;
     c.release(id);
     const m = c.appear(id, at);
     if (!m) return;
@@ -246,7 +248,7 @@ export class Shifts {
   /** Where a shift has got to, whatever has happened to it since the last minute. */
   private follow(c: Ctx, id: Id, f: Shift, now: number): void {
     const m = c.minds.get(id), r = resident(c, id)!, job = jobOf(r);
-    if (!job || job.id !== f.job || isForeign(id)) { c.release(id); this.over(c, id, f); return; }
+    if (!job || job.id !== f.job || isForeign(id)) { if (m && this.doingMine(m)) c.interrupt(m); c.release(id); this.over(c, id, f); return; }
     if (f.phase === 'out' && (!m || !this.doingMine(m))) { this.over(c, id, f); return; }
     if (f.phase === 'away') {
       if (m && this.doingMine(m)) { this.mine.delete(id); this.boat.forget(id); c.sendAway(id, f.until + 2, f.doing, STEPS_ASHORE); return; }

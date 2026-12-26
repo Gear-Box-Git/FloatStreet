@@ -27,14 +27,14 @@ function tub(k: Kit, x: number, z: number, n: number): void {
 function hut(k: Kit, x: number, z: number): void {
   const w = 1.95, front = z + 0.72, back = z - 0.72, blue: PartOptions = { surface: 'siding', colour: '#6fa3a4' };
   k.box([w + 0.1, 0.06, 1.56], [x, Y + 0.012, z], OAK);
-  k.box([w, 2.15, 0.07], [x, Y + 1.09, back], blue).box([0.07, 2.15, 1.44], [x - w / 2 + 0.035, Y + 1.09, z], blue).box([w, 0.92, 0.07], [x, Y + 0.48, front], blue);
-  for (const [px, pz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) k.box([0.1, 2.3, 0.1], [x + px * (w / 2 - 0.02), Y + 1.15, z + pz * 0.72], WHITE);
+  k.box([w, 2.6, 0.07], [x, Y + 1.31, back], blue).box([0.07, 2.6, 1.44], [x - w / 2 + 0.035, Y + 1.31, z], blue).box([w, 0.92, 0.07], [x, Y + 0.48, front], blue);
+  for (const [px, pz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) k.box([0.1, 2.66, 0.1], [x + px * (w / 2 - 0.02), Y + 1.33, z + pz * 0.72], WHITE);
   // The shelf people lean on, worn where they lean.
   k.box([w + 0.16, 0.05, 0.46], [x, Y + 0.96, front + 0.1], { ...OAK, colour: '#d49a62', round: 0.015 });
-  // A roof with a fall to the back, and a striped awning.
-  k.box([w + 0.34, 0.07, 1.86], [x, Y + 2.36, z - 0.02], { surface: 'shingle', colour: '#2f4f5e', rot: [0.1, 0, 0] });
+  // A roof with a fall, and a striped awning, both high enough to see who is in.
+  k.box([w + 0.34, 0.07, 1.7], [x, Y + 2.72, z - 0.06], { surface: 'shingle', colour: '#2f4f5e', rot: [0.1, 0, 0] });
   const n = 9, sw = (w + 0.3) / n;
-  for (let i = 0; i < n; i++) { const c = i % 2 ? '#f7f2e6' : '#e2613f', ax = x - (w + 0.3) / 2 + sw * (i + 0.5); k.box([sw, 0.018, 0.74], [ax, Y + 2.17, front + 0.4], { surface: 'fabric', colour: c, rot: [0.36, 0, 0], round: 0 }); k.cylinder(sw / 2, sw / 2, 0.016, [ax, Y + 2.03, front + 0.745], { surface: 'fabric', colour: c, sides: 16, rot: [Math.PI / 2, 0, 0] }); }
+  for (let i = 0; i < n; i++) { const c = i % 2 ? '#f7f2e6' : '#e2613f', ax = x - (w + 0.3) / 2 + sw * (i + 0.5); k.box([sw, 0.018, 0.36], [ax, Y + 2.7, front + 0.2], { surface: 'fabric', colour: c, rot: [0.4, 0, 0], round: 0 }); k.cylinder(sw / 2, sw / 2, 0.016, [ax, Y + 2.63, front + 0.365], { surface: 'fabric', colour: c, sides: 16, rot: [Math.PI / 2, 0, 0] }); }
   // Urn, mugs, a jar of money nobody counts and a plate under a dome.
   const c = Y + 0.985, urn = x - 0.62;
   k.lathe([[0, 0], [0.12, 0], [0.12, 0.03], [0.1, 0.05], [0.135, 0.09], [0.14, 0.3], [0.1, 0.36], [0.03, 0.39], [0.02, 0.43], [0, 0.44]], [urn, c, front - 0.02], { ...BRASS, sides: 24 }).cylinder(0.012, 0.012, 0.07, [urn, c + 0.1, front + 0.15], { ...BRASS, rot: [Math.PI / 2, 0, 0], sides: 10 });
@@ -44,7 +44,7 @@ function hut(k: Kit, x: number, z: number): void {
   // Shelves of tins behind.
   for (const h of [1.25, 1.62]) { k.box([w - 0.4, 0.03, 0.2], [x + 0.05, Y + h, back + 0.14], OAK); for (let i = 0; i < 7; i++) { const t = 0.1 + ((i * 7 + h * 10) % 4) * 0.022; k.cylinder(0.055, 0.055, t, [x - 0.62 + i * 0.215, Y + h + 0.015 + t / 2, back + 0.14], { surface: 'paint', colour: ['#e9b93c', '#e2613f', '#cfdedd', '#2f6d74', '#d98aa6'][(i + (h > 1.5 ? 2 : 0)) % 5], sides: 16 }); } }
   // The sign is a mug. It says everything it needs to.
-  const sx = x - w / 2 - 0.36, sy = Y + 1.78;
+  const sx = x - w / 2 - 0.36, sy = Y + 2.0;
   k.cylinder(0.014, 0.014, 0.62, [sx + 0.1, sy + 0.32, front], { ...IRON, rot: [0, 0, Math.PI / 2], sides: 8 }).cylinder(0.25, 0.25, 0.035, [sx, sy, front], { ...WHITE, sides: 28, rot: [Math.PI / 2, 0, 0] });
   for (const f of [-1, 1]) { k.box([0.2, 0.19, 0.02], [sx - 0.02, sy - 0.02, front + f * 0.024], { surface: 'paint', colour: '#e2613f', round: 0.02 }); k.tube([[sx + 0.075, sy + 0.04, front + f * 0.026], [sx + 0.15, sy + 0.02, front + f * 0.026], [sx + 0.145, sy - 0.06, front + f * 0.026], [sx + 0.075, sy - 0.07, front + f * 0.026]], 0.012, { surface: 'paint', colour: '#e2613f', sides: 8 }); }
   // Two stools out of the way of the awning.
