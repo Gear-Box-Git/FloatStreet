@@ -61,7 +61,11 @@ export interface RoomDef {
 }
 export const rooms = new Registry<RoomDef>('rooms');
 
-export interface OpeningDef extends Customisable { kind: 'window' | 'door'; w: number; h: number; sill: number }
+export interface OpeningDef extends Customisable {
+  kind: 'window' | 'door'; w: number; h: number; sill: number;
+  /** Sits on the wall's faces instead of in a square hole. For round and arched windows. */
+  flush?: boolean;
+}
 export const openings = new Registry<OpeningDef>('openings');
 
 export interface StyleDef extends Customisable { }
@@ -69,6 +73,8 @@ export const roofs = new Registry<StyleDef>('roofs');
 export const porches = new Registry<StyleDef>('porches');
 export const sidings = new Registry<StyleDef>('sidings');
 export const railings = new Registry<StyleDef>('railings');
+/** Raft decking, chosen by `Exterior.deck`. */
+export const decks = new Registry<StyleDef>('decks');
 export const wallStyles = new Registry<StyleDef>('wallStyles');
 export const floorStyles = new Registry<StyleDef>('floorStyles');
 export const accessStyles = new Registry<StyleDef>('accessStyles');

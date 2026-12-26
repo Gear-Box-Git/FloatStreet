@@ -1,0 +1,158 @@
+import { Material, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import type { ArtService, Surface } from '@/art/contracts';
+import { nightUniform } from '@/art/materials';
+import { WALL_H } from '@/build/contracts';
+import { bakeFinish, finishOf, PANE, PLAIN } from './finishes';
+
+/**
+ * Walls sink on the graphics chip. Every wall vertex knows which group of walls it belongs to, and
+ * one small array says how high each group stands, so turning the camera never rebuilds a mesh.
+ *   cut = (group, floor height, vanish height, rides)
+ * A piece vanishes once its wall is lower than the vanish height, and caps ride on top of the wall.
+ */
+export const SLOTS = 10;
+export const FULL = 1000;
+export interface CutUniforms { cuts: { value: number[] }; warm: { value: number } }
+export const newCuts = (): CutUniforms => ({ cuts: { value: Array.from({ length: SLOTS }, () => FULL) }, warm: { value: 0 } });
+
+/** The same sum the shader does, for picking. Null when the point has vanished. */
+export function cutY(y: number, cuts: number[], slot: number, base: number, foot: number, rides: number): number | null {
+  const limit = cuts[slot];
+  if (limit <= foot) return null;
+  if (rides > 0.5) return y - Math.max(0, WALL_H - limit);
+  return Math.min(y, base + limit);
+}
+
+const CUT_PARS = `
+attribute vec4 cut;
+uniform float cuts[${SLOTS}];
+vec3 cutWall(vec3 p) {
+  float limit = cuts[int(cut.x + 0.5)];
+  if (limit <= cut.z) return vec3(0.0, cut.y, 0.0);
+  if (cut.w > 0.5) p.y -= max(0.0, ${WALL_H.toFixed(3)} - limit); else p.y = min(p.y, cut.y + limit);
+  return p;
+}`;
+const CUT_BEGIN = 'vec3 transformed = cutWall(position);';
+type Shader = WebGLProgramParametersWithUniforms;
+const swap = (s: string, chunk: string, by: string) => s.replace(`#include <${chunk}>`, by);
+
+/** Lamplight that fills open rooms after dark, stronger near the ceiling lamps than on the boards. */
+const warmPars = 'uniform float warm; uniform float night;';
+const warmLight = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.64, 0.34) * warm * night;';
+
+function inside(sh: Shader, u: CutUniforms, cut: boolean): void {
+  if (cut) {
+    sh.uniforms.cuts = u.cuts;
+    sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN);
+  }
+  sh.uniforms.warm = u.warm; sh.uniforms.night = nightUniform;
+  sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', `#include <common>\n${warmPars}`), 'emissivemap_fragment', warmLight);
+}
+
+const PANE_COLOUR = `
+  // vInk.x: 1 = seen from outdoors, 0 = from the room. vInk.y: this window's own brightness after dark.
+  vec3 paneView = normalize(vViewPosition);
+  vec3 paneUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vec3 paneRay = reflect(-paneView, normalize(vNormal));
+  float paneRise = dot(paneRay, paneUp);
+  float paneEdge = pow(1.0 - clamp(dot(normalize(vNormal), paneView), 0.0, 1.0), 3.0);
+  vec3 paneSky = paneRise > 0.0 ? mix(vec3(0.62, 0.76, 0.84), vec3(0.24, 0.46, 0.68), min(1.0, paneRise * 1.6)) : mix(vec3(0.42, 0.60, 0.68), vec3(0.03, 0.17, 0.25), min(1.0, -paneRise * 2.5));
+  vec3 paneOut = vColor.rgb * 1.15 + paneSky * (0.10 + 0.75 * paneEdge);
+  vec3 paneIn = mix(vec3(0.60, 0.71, 0.77), vColor.rgb, 0.05);
+  vec3 paneGlow = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), vPane.y) * (0.75 + 0.5 * vInk.y);
+  vec3 paneDark = vec3(0.012, 0.02, 0.05) + paneSky * 0.03;
+  vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 1.5, vInk.x), night);
+  diffuseColor.rgb = mix(vec3(0.05), paneOut * 0.4, vInk.x) * (1.0 - night * 0.8);`;
+
+function finishMaterial(id: string, u: CutUniforms | null, cut: boolean): Material {
+  const f = finishOf(id), m = new MeshStandardMaterial({ vertexColors: true, roughness: f.rough, metalness: f.metal ?? 0 });
+  m.name = `house ${id}`;
+  if (f.fn) { const b = bakeFinish(f); m.map = b.map; m.normalMap = b.normal; m.roughnessMap = b.rough; }
+  if (id === PANE) m.envMapIntensity = 0.7;
+  const kind = id === PANE ? 'pane' : id === PLAIN ? 'plain' : 'map';
+  m.customProgramCacheKey = () => `house ${kind} ${u ? 'in' : 'out'} ${cut}`;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = swap(sh.vertexShader, 'common', '#include <common>\nattribute vec3 ink; varying vec3 vInk; varying vec2 vPane;');
+    sh.fragmentShader = swap(sh.fragmentShader, 'common', '#include <common>\nvarying vec3 vInk; varying vec2 vPane;');
+    if (u) inside(sh, u, cut); else if (kind === 'pane') { sh.uniforms.night = nightUniform; sh.fragmentShader = swap(sh.fragmentShader, 'common', '#include <common>\nuniform float night;'); }
+    sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvInk = ink; vPane = uv;');
+    // Slide the texture with the wall so it is trimmed, not squashed.
+    if (cut && kind === 'map') sh.vertexShader = sh.vertexShader.replace(CUT_BEGIN, `${CUT_BEGIN}
+      if (cut.w < 0.5 && abs(normal.y) < 0.5) { float drop = (position.y - transformed.y) * mapTransform[1][1]; vMapUv.y -= drop; vNormalMapUv.y -= drop; vRoughnessMapUv.y -= drop; }`);
+    if (kind === 'map') sh.fragmentShader = swap(sh.fragmentShader, 'color_fragment', 'diffuseColor.rgb *= mix(vColor.rgb, vInk, diffuseColor.a); diffuseColor.a = 1.0;');
+    if (kind === 'plain') sh.fragmentShader = sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vInk.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vInk.x;');
+    if (kind === 'pane') sh.fragmentShader = swap(sh.fragmentShader, 'color_fragment', PANE_COLOUR).replace(u ? warmLight : '#include <emissivemap_fragment>', 'totalEmissiveRadiance += paneLight;');
+  };
+  return m;
+}
+
+/** An art material with the wall and lamplight tricks added. The shared original is left alone. */
+function artVariant(base: Material, u: CutUniforms, cut: boolean): Material {
+  const m = base.clone();
+  const key = base.customProgramCacheKey();
+  m.customProgramCacheKey = () => `${key} house ${cut}`;
+  m.onBeforeCompile = (sh, r) => { base.onBeforeCompile(sh, r); inside(sh, u, cut); };
+  return m;
+}
+
+/**
+ * Soft shade painted over floors and walls: contact shadows under furniture and the darkening where
+ * surfaces meet. Each quad carries its own rounded box, and the shade fades away from it.
+ */
+function shadeMaterial(u: CutUniforms | null): Material {
+  return new ShaderMaterial({
+    name: 'house shade', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { cuts: u?.cuts ?? { value: [] } },
+    vertexShader: `${u ? CUT_PARS : ''} attribute vec4 box; attribute vec2 soft; varying vec4 vBox; varying vec2 vSoft;
+      void main() { vBox = box; vSoft = soft; vec3 p = ${u ? 'cutWall(position)' : 'position'}; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `varying vec4 vBox; varying vec2 vSoft;
+      void main() {
+        vec2 q = abs(vBox.xy) - vBox.zw; float r = vSoft.x * 0.5;
+        float d = length(max(q + r, 0.0)) + min(max(q.x, q.y) + r, 0.0) - r;
+        float k = clamp(1.0 - (d + r * 0.6) / (vSoft.x + r * 0.6), 0.0, 1.0);
+        gl_FragColor = vec4(0.03, 0.035, 0.06, vSoft.y * k * k * (3.0 - 2.0 * k));
+      }`,
+  });
+}
+
+/** Mesh keys: `h:<finish>`, `a:<surface>|<print>` or `shade`. */
+export const SHADE = 'shade';
+const outdoors = new Map<string, Material>();
+export function outdoorMaterial(key: string, art: ArtService): Material {
+  if (key.startsWith('a:')) return artMaterial(key, art);
+  let m = outdoors.get(key);
+  if (!m) outdoors.set(key, (m = key === SHADE ? shadeMaterial(null) : finishMaterial(key.slice(2), null, false)));
+  return m;
+}
+function artMaterial(key: string, art: ArtService): Material {
+  const [surface, print] = key.slice(2).split('|');
+  return art.material(surface as Surface, print || null);
+}
+
+/** One opened house's own materials: they share textures and programs, and differ only in how far its walls are down. */
+export class IndoorMaterials {
+  readonly uniforms = newCuts();
+  private made = new Map<string, { from: Material | null; m: Material }>();
+  readonly depth: MeshDepthMaterial;
+  constructor(private art: ArtService) {
+    this.depth = new MeshDepthMaterial();
+    this.depth.onBeforeCompile = (sh) => {
+      sh.uniforms.cuts = this.uniforms.cuts;
+      sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN);
+    };
+    this.depth.customProgramCacheKey = () => 'house depth';
+  }
+  get(key: string, cut: boolean): Material {
+    const id = `${key}/${cut}`, from = key.startsWith('a:') ? artMaterial(key, this.art) : null, hit = this.made.get(id);
+    if (hit && hit.from === from) return hit.m;
+    hit?.m.dispose();
+    const m = key === SHADE ? (cut ? shadeMaterial(this.uniforms) : outdoorMaterial(SHADE, this.art)) : from ? artVariant(from, this.uniforms, cut) : finishMaterial(key.slice(2), this.uniforms, cut);
+    this.made.set(id, { from, m });
+    return m;
+  }
+  dispose(): void {
+    for (const [id, { m }] of this.made) if (id !== `${SHADE}/false`) m.dispose();
+    this.depth.dispose(); this.made.clear();
+  }
+}
