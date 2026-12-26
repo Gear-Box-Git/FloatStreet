@@ -1,0 +1,51 @@
+import type { Actor, Game } from '@/core/game';
+import type { Id } from '@/core/types';
+import { items } from '@/data/defs';
+import type { CharacterService } from './contracts';
+import { looksKey, Person } from './view';
+
+interface Live { person: Person; house: Id | null | undefined; x: number; y: number; z: number; heading: number; key: string }
+const turnTo = (a: number, b: number, k: number) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+
+/** Puts everyone who is out and about on screen and keeps them moving with the sim. */
+export class Cast implements CharacterService {
+  private live = new Map<Id, Live>(); private talkUntil = new Map<Id, number>(); private clock = 0; private stop: (() => void)[] = [];
+  constructor(private game: Game) {
+    // People move their lips while a line of theirs is on screen.
+    this.stop.push(game.bus.on('resident.says', (e) => { this.talkUntil.set(e.resident, this.clock + Math.min(6, 0.8 + e.text.length * 0.055)); const v = this.live.get(e.resident)?.person; if (v && e.mood) v.setMood(e.mood as Parameters<Person['setMood']>[0]); }));
+  }
+  create(r: Parameters<CharacterService['create']>[0]): Person { return new Person(this.game.services.get('art'), r); }
+  view(id: string): Person | undefined { return this.live.get(id)?.person; }
+
+  update(dt: number): void {
+    const { game } = this, world = game.services.find('world'), art = game.services.find('art'); this.clock += dt; if (!world || !art) return;
+    const residents = game.store.state.residents; let budget = 1;
+    for (const [id, l] of this.live) if (!game.actors.has(id) || !residents[id]) { l.person.dispose(); this.live.delete(id); }
+    for (const [id, a] of game.actors) {
+      const r = residents[id]; if (!r) continue; let l = this.live.get(id);
+      // Building someone takes a few frames' worth of work, so newcomers arrive one at a time.
+      if (!l) { if (budget-- <= 0) continue; l = { person: this.create(r), house: undefined, x: a.x, y: a.y, z: a.z, heading: a.heading, key: '' }; this.live.set(id, l); }
+      this.follow(l, a, dt); l.person.setResident(r);
+    }
+  }
+  private follow(l: Live, a: Actor, dt: number): void {
+    const { game } = this, world = game.services.get('world'), p = l.person, view = a.house ? world.house(a.house) : undefined, parent = view?.group ?? null;
+    if (l.house !== a.house || (parent ? p.root.parent !== parent : !p.root.parent)) {
+      if (a.house && !parent) { p.root.visible = false; return; } // the house is not on screen yet
+      p.root.removeFromParent(); if (parent) parent.add(p.root); else world.add(p.root); p.root.visible = true; l.house = a.house; l.x = a.x; l.y = a.y; l.z = a.z; l.heading = a.heading;
+    }
+    // Small steps glide; big ones are a change of place, so jump.
+    const far = Math.hypot(a.x - l.x, a.z - l.z) > 1.2, k = far ? 1 : 1 - Math.exp(-dt * 16), kh = far ? 1 : 1 - Math.exp(-dt * 9);
+    l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); p.root.position.set(l.x, l.y, l.z); p.root.rotation.y = l.heading;
+    const use = this.seatOf(a); p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
+    p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
+    const cam = world.rig?.camera, distance = cam ? p.root.getWorldPosition(p.root.userData.at ??= p.root.position.clone()).distanceTo(cam.position) : 0; p.setDetail(near && distance < 45 ? 0 : distance < 22 ? 0 : 1); p.update(dt);
+  }
+  /** Eating, reading or typing on a chair looks different from doing it at a counter; the item knows which it is. */
+  private seatOf(a: Actor): { seated: boolean; height: number } {
+    const house = a.house ? this.game.store.state.houses[a.house] : undefined, it = a.using && house?.items[a.using.item], use = it && items.find(it.def)?.uses?.find((u) => u.id === a.using!.use), y = use?.spot.y ?? 0;
+    return { seated: a.speed < 0.05 && y > 0.25 && y < 0.85 && a.anim !== 'sleep', height: y > 0.25 ? y : 0.45 };
+  }
+  dispose(): void { this.stop.forEach((f) => f()); for (const l of this.live.values()) l.person.dispose(); this.live.clear(); }
+}
+export { looksKey };

@@ -11,10 +11,10 @@ const made = new Map<string, Material>();
 export function peopleMaterial(s: PeopleSurface): Material {
   const hit = made.get(s); if (hit) return hit;
   const m = new MeshStandardMaterial({ vertexColors: true, name: `people-${s}` });
-  if (s === 'skin') { m.roughness = 0.56; m.envMapIntensity = 0.75; glow(m, [0.3, 0.12, 0.07]); }
+  if (s === 'skin') { m.roughness = 0.56; m.envMapIntensity = 0.75; glow(m, [0.22, 0.12, 0.08]); }
   if (s === 'eyes') { m.roughness = 0.22; m.envMapIntensity = 0.35; }
-  if (s === 'hair') { m.roughness = 0.5; m.envMapIntensity = 0.7; m.normalMap = strands(); m.normalScale = new Vector2(0.9, 0.9); m.side = DoubleSide; glow(m, [0.15, 0.12, 0.1]); }
-  if (s === 'curl') { m.roughness = 0.72; m.envMapIntensity = 0.6; m.normalMap = coils(); m.normalScale = new Vector2(1.1, 1.1); glow(m, [0.18, 0.14, 0.12]); }
+  if (s === 'hair') { m.roughness = 0.58; m.envMapIntensity = 0.4; m.normalMap = strands(); m.normalScale = new Vector2(0.55, 0.55); m.side = DoubleSide; glow(m, [0.15, 0.12, 0.1]); }
+  if (s === 'curl') { m.roughness = 0.75; m.envMapIntensity = 0.45; m.normalMap = coils(); m.normalScale = new Vector2(1.1, 1.1); glow(m, [0.18, 0.14, 0.12]); }
   made.set(s, m);
   return m;
 }

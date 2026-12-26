@@ -1,5 +1,5 @@
 import { garments, type Ink } from '@/characters/geom/tailor';
-import { bell, num, step } from '@/characters/geom/vec';
+import { num, step } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 import { yq } from './tops';
@@ -32,11 +32,11 @@ garments.add(
   { id: 'dress-slip', cut(t) {
     const ink: Ink = { colour: 0, print: true }, { k, g } = t.m, fl = t.s('flare'), waist = yq(t, 0.36), end = num(t.m.crotch - 0.12 * k, t.m.ankle + 0.05 * k, t.s('length'));
     // Scooped neck with shoulder straps cut in one with the body.
-    const neck = (c: number) => { const a = Math.abs(c), strap = bell(a - 6.4, 2.6) > 0.3 ? 1.0 : 0; void strap; return a <= 4.4 ? num(0.8, 1.0, step(0.6, 4.4, a) ** 1.4) : a <= 6 ? num(1.0, 0.92, step(4.4, 6, a)) : a < 12.6 ? num(0.92, 0.79, step(6, 7.4, a)) : a < 14 ? 1.0 : num(1.0, 0.84, step(14, 18, a)); };
+    const neck = (c: number) => { const a = Math.abs(c); return a <= 4.4 ? num(0.8, 1.0, step(0.6, 4.4, a) ** 1.4) : a <= 6 ? num(1.0, 0.92, step(4.4, 6, a)) : a < 12.6 ? num(0.92, 0.79, step(6, 7.4, a)) : a < 14 ? 1.0 : num(1.0, 0.84, step(14, 18, a)); };
     const p = t.trunk({ hem: 0.34, neck, ease: 0.006, taut: 0.35, drape: 0.12, folds: 0.0012, ink, rows: 10 });
     t.hem(p.buf, last(p.rows), p.rows[p.rows.length - 4], { colour: 0 }, 0.003, 0.01, true);
     for (const s of [1, -1]) { // over the shoulder
-      const f = t.torso(t.row(0.99), s * 5), m = t.torso(t.row(1.035), s * 8), b = t.torso(t.row(0.99), s * 13), up = (q: typeof f, h: number) => [q.p[0] + q.n[0] * h, q.p[1] + q.n[1] * h, q.p[2] + q.n[2] * h] as [number, number, number];
+      const f = t.torso(t.row(0.93), s * 5), m = t.torso(t.row(1.035), s * 8), b = t.torso(t.row(0.95), s * 13), up = (q: typeof f, h: number) => [q.p[0] + q.n[0] * h, q.p[1] + q.n[1] * h, q.p[2] + q.n[2] * h] as [number, number, number];
       t.cord([up(f, 0.004), up(m, 0.006), up(b, 0.004)], 0.012 * g, (q) => (q[2] > 0.02 ? f.w : q[2] < -0.06 ? b.w : m.w), { colour: 2 }, 8, 12, 0.3);
     }
     const r = t.skirt(waist, end, { ease: 0.008, flare: 0.006 + fl * 0.13, ruffle: 0.002 + fl * 0.018, waves: 7, ink, rows: 13 }); t.hem(p.buf, last(r), r[r.length - 2], { colour: 0 }, 0.004, 0.02);

@@ -78,7 +78,7 @@ export class Tailor {
 
   /* ----- Trunk ----- */
   trunk(cut: TorsoCut): Panel & { hole: Map<number, number> } {
-    const { bs } = this, [h0, h1] = bs.hole, low = this.row(cut.hem), n1 = cut.rows ?? 9, taut = cut.taut ?? 0.6, drape = cut.drape ?? 0.4, ease = cut.ease + this.level;
+    const { bs } = this, [h0, h1] = bs.hole, low = this.row(cut.hem), n1 = cut.rows ?? 7, taut = cut.taut ?? 0.6, drape = cut.drape ?? 0.4, ease = cut.ease + this.level;
     const neck = Array.from({ length: TC + 1 }, (_, c) => this.row(cut.neck(c > TC / 2 ? c - TC : c)));
     const topMax = Math.max(...neck), short = topMax < h0; // stops below the arms, like trousers
     const list = short ? Array.from({ length: n1 + 1 }, (_, i) => num(low, topMax, i / n1)) : [...Array.from({ length: n1 }, (_, i) => num(low, h0, i / n1)), ...Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i)];
@@ -87,7 +87,7 @@ export class Tailor {
     // Above the shoulder every column glides to its own neck height, so collars are even.
     for (let i = list.length - 3; i < list.length && topMax > h1; i++) for (let c = 0; c <= TC; c++) if (neck[c] > h1) at[i][c] = num(h1, neck[c], (i - (list.length - 4)) / 3);
     const isHole = (r: number, c: number) => bs.torso.rows[Math.floor(r)]?.[c] < 0 && Number.isInteger(r);
-    const spots = at.map((row) => row.map((r, c) => this.torso(r, c))), pos = spots.map((row, i) => row.map((s, c) => mad(s.p, s.n, ease + (cut.flare ?? 0) * Math.max(0, 1 - i / n1) ** 1.5 * (isHole(at[i][c], c % TC) ? 0 : 1))));
+    const spots = at.map((row) => row.map((r, c) => this.torso(r, c))), pos = spots.map((row, i) => row.map((s, c) => mad(s.p, s.n, ease * (topMax > h1 ? num(1, 0.35, step(h1, topMax, list[i])) : 1) + (cut.flare ?? 0) * Math.max(0, 1 - i / n1) ** 1.5 * (isHole(at[i][c], c % TC) ? 0 : 1))));
     const bodyR = (p: V3) => Math.hypot(p[0], p[2] + 0.008), scaleTo = (p: V3, r: number) => { const k = r / (bodyR(p) || 1); p[0] *= k; p[2] = (p[2] + 0.008) * k - 0.008; };
     const holeIdx = list.map((r) => Array.from({ length: TC + 1 }, (_, c) => r > h0 && r < h1 && isHole(r, c % TC)));
     // Bridge hollows across each row.
@@ -97,7 +97,7 @@ export class Tailor {
     for (let i = from - 1; i >= 0; i--) pos[i].forEach((p, c) => { const up = pos[i + 1][c], want = bodyR(up) - Math.abs(up[1] - p[1]) * slip, r = bodyR(p); if (want > r) scaleTo(p, num(r, want, 0.35 + 0.65 * drape)); });
     if (cut.folds) pos.forEach((row, i) => { if (list[i] >= h0) return; row.forEach((p, c) => { const a = ((c % TC) / TC) * Math.PI * 2, y = p[1], k = 1 - i / n1; scaleTo(p, bodyR(p) + cut.folds! * (0.55 * lumps(Math.cos(a) * 3.4, y * 22, Math.sin(a) * 3.4) + 0.5 * k * Math.sin(a * 7 + y * 9))); }); });
     relax(pos, 2, 0.4, (r, c) => holeIdx[r][c]);
-    pos.forEach((row, i) => row.forEach((p, c) => { const s = spots[i][c], d = (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1] + (p[2] - s.p[2]) * s.n[2]; if (d < ease * 0.8) { const q = mad(p, s.n, ease * 0.8 - d); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } }));
+    pos.forEach((row, i) => row.forEach((p, c) => { if (list[i] > h1) return; const s = spots[i][c], d = (p[0] - s.p[0]) * s.n[0] + (p[1] - s.p[1]) * s.n[1] + (p[2] - s.p[2]) * s.n[2]; if (d < ease * 0.8) { const q = mad(p, s.n, ease * 0.8 - d); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } }));
     pos.forEach((row) => { row[TC] = row[0]; });
     // Flat pattern: u round the chest, v up each column.
     const b = this.buf(cut.ink), col = this.rgb(cut.ink), ink = this.inkOf(cut.ink), h = short ? list.length - 1 : list.indexOf(h0), us = [0]; for (let c = 1; c <= TC; c++) us.push(us[c - 1] + len(sub(pos[h][c], pos[h][c - 1])));
@@ -105,13 +105,13 @@ export class Tailor {
     const hole = new Map<number, number>(), rows = pos.map((row, i) => row.map((p, c) => { const id = b.v(p, col, spots[i][c].w, [us[c], vs[i][c]], ink), body = Number.isInteger(at[i][c]) ? bs.torso.rows[at[i][c]][c % TC] : -1; if (body >= 0 && c < TC) hole.set(body, id); return id; }));
     const gone = (r: number, c: number) => [[r, c], [r, c + 1], [r + 1, c], [r + 1, c + 1]].every(([i, j]) => this.hidden('torso', at[i][j], j % TC));
     b.sheet(rows, false, (r, c) => { const e = c >= TC / 2 ? TC - 1 - c : c; return !(list[r] >= h0 && list[r] < h1 && e >= 7 && e < 11) && !gone(r, c); });
-    const lo = low + 0.5; this.pending.push((part, r, c) => part === 'torso' && r > lo && r < neck[Math.round(c) % TC] - 0.7);
+    const lo = low + 0.5; this.pending.push((part, r, c) => part === 'torso' && r > lo && r < neck[Math.round(c) % TC] - (topMax > h1 ? 2.1 : 0.7));
     return Object.assign(new Panel(b, rows, true), { hole });
   }
 
   /** Tube of cloth down an arm. `to` is the share of the whole arm, 1 = wrist. */
   sleeve(side: 0 | 1, on: { hole: Map<number, number>; buf: Buf } | null, to: number, o: { ease: number; end?: number; loose?: (t: number) => number; folds?: number; ink: Ink; rows?: number }): number[][] {
-    const { bs, m } = this, L = m.upper + m.fore, last = to * L, ease = o.ease + this.level, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'armR' : 'armL', n = o.rows ?? Math.max(5, Math.round(to * 15));
+    const { bs, m } = this, L = m.upper + m.fore, last = to * L, ease = o.ease + this.level, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'armR' : 'armL', n = o.rows ?? Math.max(4, Math.round(to * 13));
     const ds = Array.from({ length: n + 1 }, (_, i) => (i / n) * last), loop = bs.arms[side].rows[0], out: number[][] = [], us: number[] = [];
     // Crowd rows round the elbow, where cloth has to bend.
     if (last > m.upper * 1.2) for (let i = 1; i < n; i++) ds[i] = num(ds[i], m.upper, 0.45 * Math.max(0, 1 - Math.abs(ds[i] - m.upper) / (m.upper * 0.7)));
@@ -135,7 +135,7 @@ export class Tailor {
 
   /** Trouser or skirt-short leg below a trunk piece. `hem` is a height in metres. */
   leg(side: 0 | 1, on: { hole: Map<number, number>; buf: Buf }, hem: number, o: { ease: number; /** Least radius down the leg, 0 hip to 1 hem. */ width?: (t: number) => number; folds?: number; ink: Ink; rows?: number }): number[][] {
-    const { bs, m } = this, s = side ? -1 : 1, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'legR' : 'legL', ease = o.ease + this.level, loop = bs.legs[side].rows[0], top = m.crotch + 0.012 * m.k, n = o.rows ?? 14;
+    const { bs, m } = this, s = side ? -1 : 1, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'legR' : 'legL', ease = o.ease + this.level, loop = bs.legs[side].rows[0], top = m.crotch + 0.012 * m.k, n = o.rows ?? 11;
     const ys = [NaN, ...Array.from({ length: n }, (_, i) => num(top, hem, i / (n - 1)))], out: number[][] = [];
     ys.forEach((y, i) => {
       const t = i === 0 ? 0 : (i - 1) / (n - 1), cx = s * m.hip[0] * num(1, 0.96, t), cz = -0.012, row: number[] = [], w = o.width?.(t) ?? 0;
@@ -159,7 +159,7 @@ export class Tailor {
 
   /** Skirt from a height down to a hem. Radius follows the hips and thighs, then flares. */
   skirt(y0: number, y1: number, o: { ease: number; flare: number; ruffle?: number; waves?: number; ink: Ink; rows?: number; puff?: number; start?: number }): number[][] {
-    const { m } = this, N = 40, n = o.rows ?? 8, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), out: number[][] = [];
+    const { m } = this, N = 36, n = o.rows ?? 7, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), out: number[][] = [];
     const reach = (y: number, a: number): number => {
       let best = 0; const d: V3 = [Math.sin(a), 0, Math.cos(a)], see = (p: V3) => { best = Math.max(best, p[0] * d[0] + (p[2] + 0.01) * d[2]); };
       if (y > m.crotch - 0.01) { const r = this.rowAtY(y); for (let c = 0; c < TC; c += 1) see(this.torso(r, c).p); }
@@ -201,7 +201,7 @@ export class Tailor {
   }
   /** Round-edged band laid along an edge: collars, cuffs, waistbands. */
   band(buf: Buf, edge: number[], next: number[], width: number, lift: number, ink: Ink, flip = false, over = 0): number[][] {
-    const b = this.buf(ink), c = this.rgb(ink), ik = this.inkOf(ink), nrm = edgeNormals(buf, edge, next), prof: [number, number][] = [[-0.002 - over, -0.003], [-0.0005 - over, lift], [width * 0.5 - over, lift * 1.15], [width - over, lift], [width + 0.002 - over, -0.003]];
+    const b = this.buf(ink), c = this.rgb(ink), ik = this.inkOf(ink), nrm = edgeNormals(buf, edge, next), prof: [number, number][] = [[-0.001 - over, -0.003], [-over, lift], [width - over, lift], [width + 0.002 - over, -0.002]];
     let u = 0; const rows = prof.map(() => [] as number[]);
     edge.forEach((i, k) => {
       const v = buf.verts[i], up = norm(sub(buf.verts[next[k]].p, v.p)); if (k) u += len(sub(v.p, buf.verts[edge[k - 1]].p));
@@ -246,6 +246,7 @@ export class Tailor {
 /** Garments register a cutter under the same id as their def. */
 export interface GarmentCut {
   id: string; cut(t: Tailor): void;
+  /** Worn over the top, like dungarees. */ over?: boolean;
   /** Hats: what happens to hair above the line (head centimetres, front and back). */
   hair?: 'hide' | { front: number; back: number; out: number };
 }

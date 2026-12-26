@@ -2,7 +2,7 @@ import type { BufferGeometry } from 'three';
 import type { ClothingLayer, Outfit, Resident } from '@/core/types';
 import { clothing, hairs, type Customisable } from '@/data/defs';
 import { buildBody, type BodySurf } from './body';
-import { Buf, rgb, tint, type RGB } from './buf';
+import { Buf, rgb, skinRgb, tint, type RGB } from './buf';
 import { Barber, hairStyles } from './barber';
 import { buildEyes, buildHead, EXPRESSIONS, headSurf, type HeadPart } from './head';
 import { makeRig, measure, type Measures, type Rig } from './rig';
@@ -25,16 +25,17 @@ const bare = new Map<string, Bare>();
 /** Bodies are kept for a while: changing a shirt should not sculpt a face again. */
 function bareBody(r: Resident): Bare {
   const key = JSON.stringify([r.body, r.hair.look.c[0]]), hit = bare.get(key); if (hit) return hit;
-  const m = measure(r.body), rig = makeRig(m), bs = buildBody(m, rig), skin = { base: rgb(r.body.skin), hair: rgb(r.hair.look.c[0]), brow: tint(rgb(r.hair.look.c[0], -0.25), rgb(r.body.skin, -0.6), 0.2) };
+  const m = measure(r.body), rig = makeRig(m), bs = buildBody(m, rig), skin = { base: skinRgb(r.body.skin), hair: rgb(r.hair.look.c[0]), brow: tint(rgb(r.hair.look.c[0], -0.25), tint(skinRgb(r.body.skin), [0, 0, 0], 0.6), 0.2) };
   const heads = [{}, ...EXPRESSIONS.map((e) => ({ [e]: 1 }))].map((x) => buildHead(r.body, m, bs, x, skin)), b = { bs, heads, m, rig };
   bare.set(key, b); if (bare.size > 14) bare.delete(bare.keys().next().value!);
   return b;
 }
 
 export function buildPerson(r: Resident): Built {
-  const { bs, heads, m, rig } = bareBody(r), skin = rgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
+  const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
-  for (const layer of ORDER) {
+  const order = out.legs && garments.find(out.legs.def)?.over ? ORDER.map((l) => (l === 'top' ? 'legs' : l === 'legs' ? 'top' : l)) : ORDER;
+  for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
     const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : 0)); garments.get(p.def).cut(t); t.end();
   }

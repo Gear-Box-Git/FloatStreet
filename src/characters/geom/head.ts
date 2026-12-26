@@ -2,6 +2,7 @@ import type { Body } from '@/core/types';
 import { B, EYE, type Measures } from './rig';
 import { blendW, Buf, rgb, tint, type RGB, type W } from './buf';
 import { TC, type BodySurf } from './body';
+import { hairline } from './hairline';
 import { bell, curve, mix, num, pm, sat, step, type V3 } from './vec';
 
 /**
@@ -187,8 +188,8 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     const e = c >= HC / 2 ? HC - 1 - c : c;
     if (r >= ER0 && r < ER1 && e >= EB.c0 && e < EB.c1) continue;
     if (r >= MR0 && r < MR1 && e < MB.c) continue;
-    const back = Math.abs(c + 0.5 - HC / 2) / (HC / 2), y = ROWS[Math.max(0, r)];
-    face([G(r, c), G(r, c + 1), G(r + 1, c + 1), G(r + 1, c)], y > 13.6 || (y > 9 && back < 0.36) || (y > 6 && back < 0.25));
+    const y = onSkull(s, ROWS[Math.max(0, r)], headAngle(c))[1];
+    face([G(r, c), G(r, c + 1), G(r + 1, c + 1), G(r + 1, c)], y > Math.max(hairline(headAngle(c)), hairline(headAngle(c + 1))) + 0.9);
   }
   const crown = v(onSkull(s, 17, 0).map((x, i) => (i === 1 ? 23.95 : i === 2 ? -1.3 : 0)) as V3, HB);
   for (let c = 0; c < HC; c += 2) face([G(ROWS.length - 1, c), G(ROWS.length - 1, c + 1), G(ROWS.length - 1, c + 2), crown], true);
@@ -206,7 +207,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     const ang = loop.map((i) => { const q = out.p[i], x = ((q[0] - m.chin[0]) / k) * sd - ex, y = (q[1] - m.chin[1]) / k - ey; return Math.atan2(y / 1.9, x / 2.1); });
     // Lid line: an almond, fuller towards the nose on top and towards the ear below.
     const edge = (a: number, grow: number): [number, number] => {
-      const c = Math.cos(a), sn = Math.sin(a), w = 1.52 * size * (1 + (grow - 1) * 0.42), upH = (0.8 + wide * 0.22) * size, dnH = (0.6 + wide * 0.1 - squint * 0.3) * size;
+      const c = Math.cos(a), sn = Math.sin(a), w = 1.52 * size * (1 + (grow - 1) * 0.42), upH = (0.73 + wide * 0.22) * size, dnH = (0.6 + wide * 0.1 - squint * 0.3) * size;
       const lean = 1 - c * (sn > 0 ? 0.12 : -0.16), body0 = Math.abs(sn) ** 0.9;
       let y = sn > 0 ? upH * body0 * lean : -dnH * body0 * lean;
       if (sn > 0) y = num(y, -dnH * 0.62 * body0, blink);

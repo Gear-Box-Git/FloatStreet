@@ -15,22 +15,20 @@ const fromFront = (a: number) => Math.abs(((a + Math.PI) % TAU) - Math.PI);
 const up = (q: number, line: number) => num(line, 23.75, Math.sin(q * Math.PI * 0.5) ** 1.1);
 
 style('hair-afro', 'Big curls', 'hairdark', [vol], (b) => {
-  const v = b.s('volume'), r = rng(5), size = 3.1, at = (q: number, a: number, k = 1): V3 => {
+  const v = b.s('volume'), size = 3.1, at = (q: number, a: number, k = 1): V3 => {
     const x = fromFront(a), line = x > 1 ? num(hairline(a), 6.2, 0.75) : hairline(a) - 0.3, full = num(2.4, 6.4, v), body = Math.sin(Math.PI * Math.min(0.5, q * 1.5 + 0.02)) ** 0.75;
     const p = b.skull(a, up(q, line), full * body * (x < 0.9 ? num(0.62, 1, Math.min(1, q * 2.4)) : 1) * (0.9 + 0.1 * Math.sin(q * 3)) * k), c = curls(p, size) - 0.5, o = k === 1 ? c * 1.7 * step(0, 0.1, q) : 0, l = Math.hypot(p[0], p[1] - 13, p[2] + 1);
     return [p[0] * (1 + o / l), p[1] + ((p[1] - 13) * o) / l, p[2] + ((p[2] + 1) * o) / l];
   };
   b.shell(around(58), 19, (q, a) => at(q, a), { curly: true, colour: (q, _a, p) => tint(tint(b.main, [0, 0, 0], 0.66 - 0.66 * curls(p, size)), b.tip, 0.35 * q) });
-  for (let i = 0; i < 30; i++) { const a = r() * TAU, q = 0.04 + r() ** 1.5 * 0.7, p = at(q, a), d: V3 = [p[0], p[1] - 12, p[2] + 1]; b.coil([p[0] * 0.95, p[1] - d[1] * 0.04, p[2] * 0.95], [d[0] + (r() - 0.5) * 9, d[1] + (r() - 0.65) * 10, d[2] + (r() - 0.5) * 9], 1.7 + r() * 0.9, 0.75 + r() * 0.3, 0.32, 1.15); }
 });
 
 style('hair-curls-short', 'Short curls', 'hairgrey', [vol], (b) => {
-  const v = b.s('volume'), r = rng(9), size = 2.2, at = (q: number, a: number): V3 => {
+  const v = b.s('volume'), size = 2.2, at = (q: number, a: number): V3 => {
     const x = fromFront(a), line = x > 1.05 && x < 2 ? num(hairline(a), 9.5, 0.6) : hairline(a) - 0.6 * bell(x, 1), full = num(1.0, 2.9, v), p = b.skull(a, up(q, line), 0.15 + full * Math.sin(Math.PI * Math.min(0.5, q * 2.2 + 0.03)) ** 0.8 * (1 + 0.25 * step(0.5, 1, q)));
     const o = (curls(p, size) - 0.45) * 1.15 * step(0, 0.08, q), l = Math.hypot(p[0], p[1] - 13, p[2] + 1); return [p[0] * (1 + o / l), p[1] + ((p[1] - 13) * o) / l, p[2] + ((p[2] + 1) * o) / l];
   };
   b.shell(around(50), 15, at, { curly: true, colour: (_q, _a, p) => tint(b.main, [0, 0, 0], 0.55 - 0.55 * curls(p, size)) });
-  for (let i = 0; i < 22; i++) { const a = r() * TAU, q = 0.03 + r() * 0.92, p = at(q, a), d: V3 = [p[0], p[1] - 12, p[2] + 1]; b.coil([p[0] * 0.97, p[1], p[2] * 0.97], [d[0] * 0.5 + (r() - 0.5) * 12, d[1] * 0.4 - 3 + (r() - 0.5) * 9, d[2] * 0.5 + (r() - 0.5) * 12], 1.3 + r() * 0.5, 0.6 + r() * 0.2, 0.3, 1.1); }
 });
 
 /** Close shell from the hairline up, thin at the edge. */
@@ -41,14 +39,12 @@ style('hair-crop', 'Crop', 'hairbrown', [vol, { id: 'sweep', name: 'Fringe', def
   const v = b.s('volume'), sw = b.s('sweep'), r = rng(3), top = num(0.7, 2.6, v), side = (a: number) => 0.32 + 0.12 * v + 0.2 * step(2, 3, fromFront(a));
   const thick = (q: number, a: number) => num(side(a), top, step(0.28, 0.72, q + 0.18 * bell(fromFront(a), 1.1)));
   cap(b, thick);
-  // Top: rows of locks combed from a side parting.
-  for (let i = 0; i < 46; i++) {
-    const row = Math.floor(i / 9), u = (i % 9) / 8 + (r() - 0.5) * 0.08, z = num(5.6, -7.5, row / 4.4) + (r() - 0.5) * 0.8, x = num(-5.2, 5.4, u), len = num(4.6, 6.2, r()), fwd = num(0.8, -0.75, sw) * (row < 2 ? 1 : 0.2) - 0.35 * (row > 1 ? 1 : 0);
-    const dome = (px: number, pz: number, o: number): V3 => { const a = Math.atan2(px, pz + 1), h = Math.min(1, Math.hypot(px / 7.3, (pz + 1) / 9.8)), y = num(24, 15, h ** 2.6), p = b.skull(a, y, o); return p; };
-    const pts: V3[] = []; for (let k = 0; k <= 4; k++) { const t = k / 4, px = x - (t - 0.3) * len * 0.62 * (x > 2.6 ? -0.55 : 1), pz = z + (t - 0.3) * len * fwd + (row === 0 ? sw * -0.3 : 0); pts.push(dome(px, pz, top * (0.55 + 0.5 * Math.sin(Math.PI * Math.min(1, t * 0.8 + 0.2))) + (row === 0 ? 0.55 * sw * Math.sin(Math.PI * t) + 0.25 : 0.2) + r() * 0.25)); }
-    b.lock(pts, 2.0 + r() * 0.7, { thick: 0.42, seg: 5 });
-  }
-  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, a = num(1.0, 3.05, (i >> 1) / 12) * s, y = num(17.5, 14, r()), l = Math.min(4.2, y - hairline(a) + 0.4); if (l < 1) continue; b.lock([0, 0.5, 1].map((t) => b.skull(a + s * t * 0.16, y - l * t, side(a) + 0.18 - t * 0.12)), 2.0, { thick: 0.22, seg: 3 }); }
+  // A side parting: one side is combed across the top, the other falls away, and the front lifts.
+  const part = -3.0, dome = (px: number, pz: number, o: number): V3 => { const a = Math.atan2(px, pz + 1), h = Math.min(1, Math.hypot(px / 7.3, (pz + 1) / 9.8)); return b.skull(a, num(24, hairline(a) + 0.35, h ** 2.4), o); };
+  const comb = (z: number, to: number, w: number, lift: number, pull: number) => b.lock([0, 0.25, 0.5, 0.75, 1].map((t) => dome(num(part, to, t), z + pull * t * t, top * (0.45 + 0.65 * Math.sin(Math.PI * (0.12 + t * 0.78))) + lift * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 0.12)), w, { thick: 0.5, seg: 6, blunt: 0.3 });
+  for (let i = 0; i < 15; i++) { const u = i / 14, z = num(7.1, -8.2, u); comb(z, 6.4 - r() * 0.9, 2.7, u < 0.2 ? 0.35 + sw * 0.8 : 0.1 + r() * 0.2, -0.6 - sw * 2.2 * (1 - u) + (1 - sw) * (u < 0.3 ? 0.9 : 0)); if (i < 12) comb(num(6.2, -7.5, i / 11), -6.6 + r() * 0.4, 2.7, 0, -1.2); }
+  for (let i = 0; i < 6; i++) { const x = num(-3.4, 3.6, i / 5), l = 1 + sw * 0.8; b.lock([0, 0.3, 0.65, 1].map((t) => dome(x + 2.6 * t * t, num(8.75 - x * x * 0.03, 8.75 - 4.6 * l, t), 0.25 + top * (0.35 + 0.95 * Math.sin(Math.PI * (0.1 + t * 0.6))) + sw * 0.5 * Math.sin(Math.PI * t))), 2.3, { thick: 0.5, seg: 6, blunt: 0.35 }); }
+  for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, a = num(1.0, 3.05, (i >> 1) / 12) * s, y = num(17.5, 14, r()), l = Math.min(4.2, y - hairline(a) + 0.4); if (l < 1) continue; b.lock([0, 0.5, 1].map((t) => b.skull(a + s * t * 0.16, y - l * t, side(a) + 0.18 - t * 0.12)), 2.0, { thick: 0.22, seg: 3 }); }
 }, 'hair', false);
 
 style('hair-buzz', 'Buzz cut', 'hairblack', [{ id: 'length', name: 'Length', def: 0.3, low: 'Shaved', high: 'Grown out' }], (b) => { const l = b.s('length'); cap(b, (q) => num(0.05, 0.75, l) * (0.7 + 0.5 * q), 0, 48, 12, 0.5); }, 'hair', false);
@@ -96,7 +92,7 @@ style('hair-ponytail', 'Ponytail', 'hairdark', [long], (b) => {
 });
 
 style('beard-full', 'Full beard', 'hairwhite', [long], (b) => {
-  const l = b.s('length'), size = 1.25, r = rng(12), drop = num(0.3, 4.6, l), jaw = b.beardBones;
+  const l = b.s('length'), size = 1.25, drop = num(0.3, 4.6, l), jaw = b.beardBones;
   const top = (a: number) => { const x = Math.abs(a); return x < 0.24 ? 3.55 : x < 0.46 ? num(3.55, 6.4, step(0.24, 0.42, x)) : num(6.4, 10.2, step(0.5, 1.35, x)); };
   const at = (q: number, a: number): V3 => {
     const x = Math.abs(a), t = top(a), low = num(-0.2, 5.0, step(0.5, 1.5, x)), y = num(t, low, Math.min(1, q * 1.35)), under = Math.max(0, q - 0.74) / 0.26, full = num(0.7, 1.7, l) * Math.sin(Math.PI * Math.min(0.5, q * 1.6 + 0.04)) * (1 - 0.45 * step(0.7, 1.45, x));
@@ -105,7 +101,6 @@ style('beard-full', 'Full beard', 'hairwhite', [long], (b) => {
     const o = (curls(g, size) - 0.4) * 0.5 * step(0, 0.12, q); return [g[0] * (1 + o / 9), g[1], g[2] + o * 0.8];
   };
   b.shell(around(38, 1.42, -1.42), 14, at, { curly: true, w: jaw, flip: false, colour: (q, _a, p) => tint(tint(b.skin, b.main, step(-0.05, 0.1, q)), [0, 0, 0], 0.45 - 0.45 * curls(p, size)) });
-  for (let i = 0; i < 24; i++) { const a = num(-1.25, 1.25, r()), p = at(0.12 + r() * 0.72, a); b.coil([p[0], p[1], p[2] - 0.15], [p[0] * 0.5 + (r() - 0.5) * 3, -4, 3 + (r() - 0.5) * 3], 1.1, 0.34, 0.2, 1.1, jaw); }
   // Moustache: two sweeps from under the nose.
   for (const s of [1, -1]) for (let i = 0; i < 4; i++) b.lock([0, 0.3, 0.65, 1].map((t) => { const x = s * num(0.12, 2.9 - i * 0.25, t), y = 6.35 - i * 0.28 - t * t * (1.7 - i * 0.2), f = b.head.face(x, y); return [f[0], f[1], f[2] + 0.42 - t * 0.1 + i * 0.03] as V3; }), 0.95, { thick: 0.4, seg: 5, curly: true, blunt: 0.2, centre: [0, 5, 4], w: jaw });
 }, 'beard', false);

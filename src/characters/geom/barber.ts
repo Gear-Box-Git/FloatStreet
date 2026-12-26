@@ -44,8 +44,7 @@ export class Barber {
   /** Sheet of hair. `at(q, a)` places it: q runs 0 at the edge to 1 at the crown. */
   shell(cols: number[], rows: number, at: (q: number, a: number) => V3, o: { curly?: boolean; colour?: (q: number, a: number, p: V3) => RGB; w?: (p: V3) => W; flip?: boolean; keep?: (q: number, a: number) => boolean } = {}): number[][] {
     const out: number[][] = [];
-    const far = cols.map(() => 0), last: (V3 | null)[] = cols.map(() => null);
-    for (let r = 0; r <= rows; r++) { const q = r / rows; out.push(cols.map((a, k) => { const p = at(q, a); if (last[k]) far[k] += Math.hypot(...sub(p, last[k]!)) * 0.01; last[k] = p; const len0 = far[k]; return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? [a * 0.105, 0.3 + len0] : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
+    for (let r = 0; r <= rows; r++) { const q = r / rows; out.push(cols.map((a) => { const p = at(q, a); return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? this.crownUv(p) : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
     (o.curly ? this.curly : this.straight).sheet(out, o.flip, o.keep && ((r, c) => o.keep!(r / rows, cols[c]))); return out;
   }
   /** One lock along a path. Wide in the middle, folded down its length, sharp at the tip. */
@@ -58,24 +57,12 @@ export class Barber {
       const c = tint(tint(this.root, this.main, step(0, 0.3, t)), this.tip, step(0.5, 1, t)), col = tone > 0 ? tint(c, [1, 0.95, 0.9], tone * 0.22) : tint(c, [0, 0, 0], -tone * 1.4), edge = tint(col, [0, 0, 0], 0.3);
       rows.push([[-1, -0.7], [-0.3, 0.45], [0.35, 0.4], [1, -0.7]].map(([x, y]) => this.vert(add(mad(p, side, x * w), mul(out, y * th)), Math.abs(x) === 1 ? edge : col, [0.02 + x * w * 0.01 + h, t * 0.2], o.curly, o.w)));
     }
-    b.sheet(rows, true);
-  }
-  /** Spiral curl standing off the head. */
-  coil(o: V3, dir: V3, length: number, r: number, thick: number, turns = 1.6, w?: (p: V3) => W): void {
-    const d = norm(dir), u = norm(cross(d, Math.abs(d[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u), n = Math.round(turns * 6), rows: number[][] = [], b = this.curly, h = Math.abs(Math.sin(o[0] * 9.1 + o[1] * 5.3)) * 6.28;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, a = t * turns * Math.PI * 2 + h, rr = r * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, t + 0.25))), c = add(mad(o, d, t * length), add(mul(u, Math.cos(a) * rr), mul(v, Math.sin(a) * rr))), tan = norm(add(mul(d, length / (turns * 6.28 * r)), add(mul(u, -Math.sin(a)), mul(v, Math.cos(a))))), s = norm(cross(tan, d)), q = cross(tan, s), k = thick * (t > 0.75 ? num(1, 0.35, (t - 0.75) / 0.25) : 1);
-      rows.push([0, 1, 2, 3, 4].map((j) => { const e = (j / 4) * Math.PI * 2; return this.vert(add(c, add(mul(s, Math.cos(e) * k), mul(q, Math.sin(e) * k))), tint(tint(this.root, this.main, 0.4 + 0.6 * t), this.tip, t * 0.4), [j * 0.006, t * 0.04], true, w); }));
-    }
     b.sheet(rows);
   }
+  /** Coils have no grain, so they are mapped outwards from the crown: no seam, little stretch. */
+  private crownUv(p: V3): [number, number] { const x = p[0], y = p[1] - 13, z = p[2] + 1, h = Math.hypot(x, z) || 1, t = Math.acos(y / Math.hypot(h, y)) * 0.115; return [(x / h) * t, (z / h) * t]; }
 }
-/** Natural hairline: height where hair starts, by angle from the front. */
-export function hairline(a: number): number {
-  const x = Math.abs(((a + Math.PI) % (Math.PI * 2)) - Math.PI), keys = [[0, 18.6], [0.45, 18.3], [0.8, 16.4], [1.02, 13.4], [1.22, 10.2], [1.36, 9.4], [1.48, 13.4], [1.72, 14.2], [1.95, 11.2], [2.2, 7], [2.7, 4.6], [Math.PI, 4.2]];
-  let i = 0; while (i < keys.length - 2 && x > keys[i + 1][0]) i++;
-  const t = sat((x - keys[i][0]) / (keys[i + 1][0] - keys[i][0])); return num(keys[i][1], keys[i + 1][1], t * t * (3 - 2 * t));
-}
+export { hairline } from './hairline';
 /** Lumps the size of curls: 0 in the creases, 1 on top. */
 export function curls(p: V3, size: number): number {
   const q = p.map((x) => x / size), c = q.map(Math.floor); let best = 9;

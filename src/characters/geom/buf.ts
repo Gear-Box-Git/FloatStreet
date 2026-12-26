@@ -14,6 +14,9 @@ export function rgb(id: string, shade = 0): RGB {
 }
 export const tint = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+/** Skin colour. Pale tones are deepened a touch, or bright light washes the warmth out of them. */
+export function skinRgb(id: string): RGB { const c = rgb(id), k = 1 + 0.42 * (c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1); return [c[0] ** k, c[1] ** (k * 1.08), c[2] ** (k * 1.14)]; }
+
 /** Keep the four strongest bones and make them add up to one. */
 export function tidy(w: W): W {
   const m = new Map<number, number>();

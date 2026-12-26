@@ -45,14 +45,14 @@ garments.add(
     const d = t.s('drape'), ink: Ink = { colour: 0, print: true }, C: V3 = [0, 11.2, -1], M = 34, R = 11;
     // Rings run from the edge around the face back to a point behind the crown.
     const ring = (q: number, inner = 0): V3[] => Array.from({ length: M + 1 }, (_, i) => {
-      const a = (i / M) * Math.PI * 2, sx = Math.sin(a), cy = Math.cos(a), open = cy > 0 ? 6.3 : 10.9, fx = sx * 6.15, fy = C[1] + cy * open, th = num(0, Math.PI * 0.5, q);
+      const a = (i / M) * Math.PI * 2, sx = Math.sin(a), cy = Math.cos(a), open = cy > 0 ? 6.1 : 11.7;
       // Quarter-turn from the face edge to the widest line, then round to the back.
-      const w = q < 0.4 ? Math.sin((q / 0.4) * Math.PI * 0.5) : 1, b = q < 0.4 ? 0 : (q - 0.4) / 0.6, rx = num(6.15, 8.75, w) * Math.cos(b * Math.PI * 0.5), up = num(open, cy > 0 ? 13.7 : 11.4, w) * Math.cos(b * Math.PI * 0.5) ** (cy > 0 ? 0.8 : 0.55); void th; void fx; void fy;
-      const face = Math.abs(sx) * -2.6 + (cy > 0 ? 8.7 - cy * 0.25 : 7.6 + cy * 1.6), z = q < 0.4 ? num(face, -0.6, 1 - Math.cos((q / 0.4) * Math.PI * 0.5)) : num(-0.6, -11.6 - d * 0.7, Math.sin(b * Math.PI * 0.5));
+      const w = q < 0.4 ? Math.sin((q / 0.4) * Math.PI * 0.5) : 1, b = q < 0.4 ? 0 : (q - 0.4) / 0.6, rx = num(6.15, 8.75, w) * Math.cos(b * Math.PI * 0.5), up = num(open, cy > 0 ? 13.9 : 12.2, w) * Math.cos(b * Math.PI * 0.5) ** (cy > 0 ? 0.8 : 0.55);
+      const face = 9.25 - Math.abs(sx) ** 1.5 * 3.1 + (cy > 0 ? 0 : cy * 1.5), z = q < 0.4 ? num(face, -0.6, 1 - Math.cos((q / 0.4) * Math.PI * 0.5)) : num(-0.6, -11.6 - d * 0.7, Math.sin(b * Math.PI * 0.5));
       const fold = (0.1 + d * 0.16) * Math.sin(q * 26 + cy * 2.4 + sx * 1.2) * step(0.02, 0.2, q) * step(1, 0.8, q);
       return t.head.place([sx * (rx + fold - inner), C[1] + cy * (up + fold - inner), z + (inner ? -0.6 : 0)]);
     });
-    t.grid(Array.from({ length: R + 1 }, (_, r) => ring(r / R)), headW, ink, true); t.grid([ring(0.08, 0.35), ring(0, 0.3), ring(0)], headW, { colour: 2, shade: -0.04 }, true);
+    t.grid(Array.from({ length: R + 1 }, (_, r) => ring(r / R)), headW, ink); t.grid([ring(0.08, 0.35), ring(0, 0.3), ring(0)], headW, { colour: 2, shade: -0.04 });
     cowl(t, 0.036 + d * 0.012, 3, ink, 0.012);
   } },
   { id: 'scarf-knit', cut(t) {
@@ -66,7 +66,7 @@ garments.add(
     }
   } },
   { id: 'glasses-round', cut(t) {
-    const r = num(1.75, 2.6, t.s('size')), gap = pm(t.body.face.eyeGap) * 0.28, ex = EYE.x * 24 + gap * 0.7, y = EYE.y * 24 - 0.12, z = (EYE.z + EYE.r) * 24 + 0.62, pl = 'plastic' as const, th = 0.16 * t.head.scale, P = t.head.place;
+    const r = num(1.75, 2.6, t.s('size')), gap = pm(t.body.face.eyeGap) * 0.28, ex = EYE.x * 24 + gap * 0.7, y = EYE.y * 24 - 0.12, z = (EYE.z + EYE.r) * 24 + 1.0, pl = 'plastic' as const, th = 0.16 * t.head.scale, P = t.head.place;
     for (const s of [1, -1]) {
       t.cord(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2, x = Math.cos(a) * r; return P([s * (ex + x), y + Math.sin(a) * r * 0.96, z - 0.045 * (x + ex) ** 1.3]); }), th, headW, { colour: 0, surface: pl }, 6, 28);
       const h = [s * (ex + r), y + 0.5, z - 0.045 * (ex + r) ** 1.3] as V3; t.cord([P(h), P([s * (ex + r + 0.55), y + 0.6, h[2] - 0.5]), P([s * 7.35, y + 0.75, 3]), P([s * 7.75, y + 0.7, 0.2]), P([s * 7.75, y - 0.6, -1.6])], th * 0.85, headW, { colour: 1, surface: pl }, 6, 12);

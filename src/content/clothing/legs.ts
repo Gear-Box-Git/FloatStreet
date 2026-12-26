@@ -4,16 +4,16 @@ import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 import { yq } from './tops';
 
-interface LegCut { waist: number; hem: number; ease: number; /** Least radius at thigh, knee and hem. */ width?: [number, number, number]; folds?: number; ink: Ink; band?: Ink }
+interface LegCut { waist: number; hem: number; ease: number; /** Same, above the legs. */ hips?: number; /** Least radius at thigh, knee and hem. */ width?: [number, number, number]; folds?: number; ink: Ink; band?: Ink }
 /** `hem` is a share of the leg: 0 at the crotch, 1 at the ankle. */
 function trousers(t: Tailor, o: LegCut) {
   const g = t.m.g, fat = Math.max(0, t.m.fat) * 0.02, w = o.width, y = num(t.m.crotch, t.m.ankle - 0.022 * t.m.k, o.hem);
-  const p = t.trunk({ hem: 0, neck: () => o.waist, ease: o.ease, taut: w ? 0.5 : 0.15, drape: 0, folds: o.folds ? o.folds * 0.5 : 0, ink: o.ink, rows: 7 });
+  const p = t.trunk({ hem: 0, neck: () => o.waist, ease: o.hips ?? o.ease, taut: w ? 0.5 : 0.15, drape: 0, folds: o.folds ? o.folds * 0.5 : 0, ink: o.ink, rows: 6 });
   const legs = ([0, 1] as const).map((s) => {
-    const a = t.leg(s, p, y, { ease: o.ease, width: w && ((q) => { const d = q * o.hem; return (d < 0.5 ? num(w[0], w[1], d / 0.5) : num(w[1], w[2], (d - 0.5) / 0.5)) * g + fat * (1 - d); }), folds: o.folds, ink: o.ink, rows: o.hem < 0.5 ? 7 : 15 }), e = a.length - 1;
+    const a = t.leg(s, p, y, { ease: o.ease, width: w && ((q) => { const d = q * o.hem; return (d < 0.5 ? num(w[0], w[1], d / 0.5) : num(w[1], w[2], (d - 0.5) / 0.5)) * g + fat * (1 - d); }), folds: o.folds, ink: o.ink, rows: o.hem < 0.5 ? 6 : 12 }), e = a.length - 1;
     t.hem(p.buf, a[e], a[e - 1], { colour: o.ink.colour }, 0.004, 0.025, s === 1); return a;
   });
-  if (o.band) t.band(p.buf, p.rows[p.rows.length - 1], p.rows[p.rows.length - 2], 0.034, 0.0025, o.band, true);
+  if (o.band && !t.hidden('torso', t.row(o.waist), 0)) t.band(p.buf, p.rows[p.rows.length - 1], p.rows[p.rows.length - 2], 0.034, 0.0025, o.band, true);
   return { p, legs, y };
 }
 const slim = [{ id: 'length', name: 'Length', def: 1, low: 'Cropped', high: 'Full' }], both = [...slim, { id: 'width', name: 'Width', def: 0.4, low: 'Slim', high: 'Wide' }];
@@ -37,8 +37,8 @@ garments.add(
   } },
   { id: 'legs-leggings', cut(t) { trousers(t, { waist: 0.42, hem: num(0.6, 1, t.s('length')), ease: 0.0035, ink: { colour: 0, print: true }, band: { colour: 2 } }); } },
   { id: 'legs-shorts', cut(t) { const w = t.s('width'); trousers(t, { waist: 0.4, hem: num(0.12, 0.56, t.s('length')), ease: 0.007, width: [0.088 + w * 0.02, 0.084 + w * 0.05, 0.08], folds: 0.0015, ink: { colour: 0, print: true }, band: { colour: 2, shade: -0.08 } }); } },
-  { id: 'legs-dungarees', cut(t) {
-    const w = t.s('width'), ink: Ink = { colour: 0, print: true }, g = t.m.g, { p } = trousers(t, { waist: 0.52, hem: num(0.7, 1.01, t.s('length')), ease: 0.016, width: [0.082 + w * 0.024, 0.068 + w * 0.05, 0.062 + w * 0.06], folds: 0.003, ink, band: { colour: 0, shade: -0.08 } });
+  { id: 'legs-dungarees', over: true, cut(t) {
+    const w = t.s('width'), ink: Ink = { colour: 0, print: true }, g = t.m.g, { p } = trousers(t, { waist: 0.52, hem: num(0.7, 1.01, t.s('length')), ease: 0.012, hips: 0.022, width: [0.082 + w * 0.024, 0.068 + w * 0.05, 0.062 + w * 0.06], folds: 0.003, ink, band: { colour: 0, shade: -0.08 } });
     // The bib and straps lie on whatever is worn beneath, so read the chest itself and stand well off it.
     const chest = (x: number, y: number, lift: number, back = false) => { const c = (back ? 18 : 0) + 0, spots = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map((d) => t.torso(t.rowAtY(y), c + d)); const s = back ? -1 : 1; let i = 0; while (i < 11 && spots[i + 1].p[0] * s < x * s) i++; const a = spots[i], b = spots[i + 1], q = Math.max(0, Math.min(1, (x - a.p[0]) / (b.p[0] - a.p[0]))), n: V3 = [num(a.n[0], b.n[0], q), 0, num(a.n[2], b.n[2], q)]; return { p: [x, num(a.p[1], b.p[1], q) * 0 + y, num(a.p[2], b.p[2], q) + (back ? -lift : lift)] as V3, w: q < 0.5 ? a.w : b.w, n }; };
     const near = (v: V3) => chest(v[0], v[1], 0, v[2] < -0.02).w, y0 = yq(t, 0.5), y1 = yq(t, 0.83), lift = 0.02 + t.m.bust * 0.004, R = 7;
@@ -59,6 +59,7 @@ garments.add(
   } },
 );
 function backPocket(t: Tailor, p: ReturnType<typeof trousers>['p'], s: number, ink: Ink): void {
+  if (t.hidden('torso', t.row(0.17), 18)) return;
   const g = t.m.g, y = yq(t, 0.13), h = 0.075 * t.m.k; t.patch(p, Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => [s * 0.075 * g + num(-0.034, 0.034, c / 3) * g, y + h * (r / 3) - (r === 0 ? 0.012 * bell(c - 1.5, 2.2) : 0)] as [number, number])), 0.003, ink, true);
 }
 /** Flat webbing along a path. */

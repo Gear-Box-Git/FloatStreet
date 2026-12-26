@@ -37,7 +37,7 @@ garments.add(
   } },
   { id: 'top-shirt', cut(t) {
     const fit = t.s('fit'), sl = num(0.62, 0.99, t.s('sleeve')), ink: Ink = { colour: 0, print: true }, hem = num(0.2, -0.02, t.s('length'));
-    const p = t.trunk({ hem, neck: crew(1.075, 1.115), ease: 0.009 + fit * 0.008, flare: 0.004 + fit * 0.012, taut: 0.75 + fit * 0.2, drape: 0.5 + fit * 0.35, folds: 0.003 + fit * 0.002, ink });
+    const p = t.trunk({ hem, neck: (c) => num(1.085, 1.12, step(1, 7, Math.abs(c))), ease: 0.009 + fit * 0.008, flare: 0.004 + fit * 0.012, taut: 0.75 + fit * 0.2, drape: 0.5 + fit * 0.35, folds: 0.003 + fit * 0.002, ink });
     t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); collar(t, p, 0.022, 0.04, ink);
     const y0 = p.buf.verts[p.rows[0][0]].p[1] + 0.002, y1 = p.buf.verts[last(p.rows)[0]].p[1] - 0.004, k = 12;
     t.patch(p, Array.from({ length: k + 1 }, (_, i) => [-0.014, 0, 0.014].map((x) => [x, num(y0, y1, i / k)] as [number, number])), 0.0022, ink);
