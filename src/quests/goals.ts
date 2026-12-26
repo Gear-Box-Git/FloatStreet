@@ -121,6 +121,8 @@ export const isLoud = (colour: string): boolean => {
   const c = channels(colour), hi = Math.max(...c), lo = Math.min(...c), mid = (hi + lo) / 2;
   return hi > lo && (hi - lo) / (1 - Math.abs(2 * mid - 1)) >= 0.5 && mid > 0.3 && mid < 0.73;
 };
+/** The same for one colour, when it is the main one that has to shout and not the trim. */
+export const isLoud = (colour: string): boolean => BRIGHT.has(colour) || colour.startsWith('#');
 /** What someone has laid out for an occasion, or nothing if they would go in everyday clothes. */
 export const outfitFor = (s: Readonly<GameState>, who: Id, when: Occasion): Outfit | undefined => s.residents[who]?.outfits[when];
 /** Put clothes on somebody as part of the story. Any piece of that layer will do if the named one has gone. */
