@@ -2,8 +2,8 @@ import type { Actor, Game } from '@/core/game';
 import type { FlagId, House, Id } from '@/core/types';
 import { hash, rng } from '@/core/util';
 import { approach, chat, useItem, wave, worldOf } from './acts';
-import { bedtime, chores, decide, isBedtime } from './brain';
-import { DAY, within } from './clock';
+import { bedtime, chores, decide } from './brain';
+import { DAY } from './clock';
 import type { NavPoint, NavProfile, SimService } from './contracts';
 import { readFlag } from './flags';
 import { jettyEnd } from './gangway';
@@ -143,7 +143,7 @@ export class Sim implements SimService, Ctx {
     const { script, aside, settle } = m;
     m.script = null; m.aside = null; m.settle = null; m.kind = 'auto';
     aside?.return(false); script?.return(false);
-    Object.assign(m, { gain: {}, light: true, asleep: false, gait: 'walk', v: 0, pause: 0 });
+    Object.assign(m, { gain: {}, light: true, asleep: false, gait: 'walk', v: 0, moving: false, pause: 0 });
     m.actor.speed = 0; m.actor.anim = 'idle'; m.actor.using = null;
     settle?.(false);
   }
@@ -225,7 +225,7 @@ export class Sim implements SimService, Ctx {
   /** Wave to people going by, each to each, now and then. */
   private waves(): void {
     for (const m of this.minds.values()) {
-      if (!m.actor.house || m.aside || m.chat || m.asleep || m.actor.held || !m.light || m.v > 0.05 || m.perch || m.kind === 'order' || (m.actor.using && m.actor.anim !== 'idle')) continue;
+      if (!m.actor.house || m.aside || m.chat || m.asleep || m.actor.held || !m.light || m.moving || m.perch || m.kind === 'order' || (m.actor.using && m.actor.anim !== 'idle')) continue;
       const at = worldOf(this, m);
       for (const o of this.minds.values()) {
         if (o === m || o.actor.house === m.actor.house || o.asleep || this.now() - (m.greeted.get(o.id) ?? -999) < 240) continue;
@@ -351,6 +351,4 @@ export class Sim implements SimService, Ctx {
   }
   flagOf(house: Id): FlagId { return this.flags.get(house)?.flag ?? readFlag(this.game.store.state, house).flag; }
   flagReason(house: Id): string { return this.flags.get(house)?.why ?? readFlag(this.game.store.state, house).why; }
-  /** For tests: is this a time they should be in bed? */
-  bedtime(id: Id): boolean { const m = this.minds.get(id); return !!m && isBedtime(this, m) && within(this.minute(), 0, DAY); }
 }

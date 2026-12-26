@@ -38,7 +38,8 @@ export interface Mind {
   visit: { house: Id; until: number; act?: string } | null;
   /** When they last waved to each person. */
   greeted: Map<Id, number>;
-  v: number;
+  /** Speed, and whether they are on their way somewhere even if stopped to let someone by. */
+  v: number; moving: boolean;
   /** Walking animation, 'carry' when their hands are full. */
   gait: string;
   /** Has gone off the edge of the map and should be taken away. */
@@ -50,7 +51,7 @@ export const isWheels = (r: Resident): boolean => r.aids.some((a) => a.def.inclu
 export function newMind(r: Resident, actor: Actor): Mind {
   return {
     id: r.id, actor, wheels: isWheels(r), fx: effectsOf(r.quirks), script: null, aside: null, kind: 'auto', settle: null, gain: {}, chatGain: 0, perch: null, claim: null, chat: null,
-    light: true, asleep: false, pause: 0.5, done: {}, recent: new Map(), visit: null, greeted: new Map(), v: 0, gait: 'walk', gone: false, nav: null, stuck: 0,
+    light: true, asleep: false, pause: 0.5, done: {}, recent: new Map(), visit: null, greeted: new Map(), v: 0, moving: false, gait: 'walk', gone: false, nav: null, stuck: 0,
   };
 }
 

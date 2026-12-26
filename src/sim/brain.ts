@@ -10,7 +10,7 @@ import { NEEDS, want } from './needs';
 import { EVERYDAY, factor, sleepOf, type Pastime } from './quirks';
 
 export const bedtime = (c: Ctx, m: Mind): [number, number] => sleepOf(m.fx, resident(c, m.id)?.body.age === 'child');
-export const isBedtime = (c: Ctx, m: Mind): boolean => within(c.minute(), ...bedtime(c, m));
+const isBedtime = (c: Ctx, m: Mind): boolean => within(c.minute(), ...bedtime(c, m));
 const day = (c: Ctx) => c.game.store.state.clock.day;
 
 /** Off home, wherever that is. Neighbours from further along simply walk out of sight. */
@@ -74,15 +74,18 @@ const value = (r: { needs: Record<NeedId, number> }, gives: Partial<Record<NeedI
 
 function leisure(c: Ctx, m: Mind): Script | null {
   const r = resident(c, m.id)!, nav = navFor(c, m), t = c.now(), since = (k: string) => t - (m.recent.get(k) ?? -1e6);
+  const here = nav?.nearest(m.perch ?? m.actor, m.wheels, 1.2), area = here && nav ? nav.areaOf(here, m.wheels) : 0;
   const options: { score: number; go: () => Script | null }[] = [];
   for (const { it, use } of usesHere(c, m, (u, i) => u.anim !== 'sleep' && u.anim !== 'eat' && !(u.anim === 'wash' && itemDefs.find(i.def)?.category === 'bathroom'))) {
     const box = nav?.boxes.get(it.id);
-    if (!box) continue;
+    if (!box || (it.at.kind === 'room' && !nav!.roomReachable(it.at.id, area, m.wheels))) continue;
     const like = m.fx.reduce((n, f) => n + (f.likes?.[use.anim] ?? 0), 0), far = Math.hypot(box.x - m.actor.x, box.z - m.actor.z);
     const stale = (since(slotKey(it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
+    // The spot somebody made for them is where they would rather be.
+    const mine = m.id === 'ellis' && c.game.store.state.facts['nook.item'] === it.id;
     options.push({
-      score: value(r, use.gives, use.minutes) + like + c.rand() * 7 - far * 0.3 - stale - (m.wheels && seated(use) ? 2 : 0),
-      go: () => (nav && stationFor(c, m, nav, box, use) ? useItem(c, m, it.id, use.id, { minutes: use.minutes * (0.6 + c.rand() * 0.6) }) : null),
+      score: (mine ? (c.minute() > 1020 ? 12 : 4) : 0) + value(r, use.gives, use.minutes) + like + c.rand() * 7 - far * 0.3 - stale - (m.wheels && seated(use) ? 2 : 0),
+      go: () => (nav && stationFor(c, m, nav, box, use) ? useItem(c, m, it.id, use.id, { minutes: use.minutes * (0.6 + c.rand() * 0.6), ...(mine ? { doing: 'Reading in a corner of his own', gives: { ...use.gives, purpose: 14 } } : {}) }) : null),
     });
   }
   const minute = c.minute(), add = (p: Pastime, own: boolean) => {
@@ -97,6 +100,6 @@ function leisure(c: Ctx, m: Mind): Script | null {
     options.push({ score: (want(r.needs.company) * 9 + 4 + guest) * chatty + c.rand() * 7 - (since('chat') < 45 ? 14 : 0) - (since(`with:${o.id}`) < 90 ? 6 : 0), go: () => chat(c, m, o.id) });
   }
   // Try the best few: one may turn out to be out of reach.
-  for (const o of options.sort((a, b) => b.score - a.score).slice(0, 6)) { const s = o.go(); if (s) return s; }
+  for (const o of options.sort((a, b) => b.score - a.score).slice(0, 10)) { const s = o.go(); if (s) return s; }
   return null;
 }

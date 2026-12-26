@@ -28,7 +28,7 @@ export function* wait(seconds: number, each?: (dt: number) => void): Script {
   for (let t = 0; t < seconds;) { const dt = yield; t += dt; each?.(dt); }
   return true;
 }
-const halt = (m: Mind): void => { m.v = 0; m.actor.speed = 0; if (m.actor.anim === m.gait) m.actor.anim = 'idle'; };
+const halt = (m: Mind): void => { m.v = 0; m.moving = false; m.actor.speed = 0; if (m.actor.anim === m.gait) m.actor.anim = 'idle'; };
 
 type End = 'there' | 'changed' | 'blocked';
 /** Follow a line of points at an even pace, slowing for sharp turns and at the end. */
@@ -38,6 +38,7 @@ function* follow(c: Ctx, m: Mind, path: NavPoint[], nav: HouseNav | null, pace: 
   const left: number[] = Array(path.length).fill(0);
   for (let k = path.length - 2; k >= 0; k--) left[k] = left[k + 1] + Math.hypot(path[k + 1].x - path[k].x, path[k + 1].z - path[k].z);
   while (i < path.length) {
+    m.moving = true;
     const dt = yield;
     if (nav && navFor(c, m) !== nav) return 'changed';
     const p = path[i], prev = path[i - 1], flat = Math.hypot(p.x - prev.x, p.z - prev.z);
@@ -59,12 +60,11 @@ function* follow(c: Ctx, m: Mind, path: NavPoint[], nav: HouseNav | null, pace: 
       if (d > (m.wheels || o.wheels ? 1 : 0.75) || Math.abs(turnGap(heading, angleTo(a, o.actor))) > 0.9) return false;
       return o.v < 0.05 || o.id < m.id;
     });
-    if (inWay && left[i - 1] > 0.6) {
-      held += dt;
-      if (held > 0.7 && patient) return 'blocked';
-    }
-    const remaining = left[i] + Math.hypot(p.x - a.x, p.z - a.z);
-    const want = inWay && held < 1.6 ? 0 : Math.min(pace, 0.18 + Math.sqrt(2 * 2.2 * remaining)) * (off > 1.2 ? 0.12 : off > 0.5 ? 0.55 : 1);
+    // Two people setting off together fall into step, one behind the other.
+    const abreast = [...c.minds.values()].some((o) => o.id < m.id && o.v > 0.05 && o.actor.house === a.house && Math.hypot(o.actor.x - a.x, o.actor.z - a.z) < 0.55);
+    const remaining = left[i] + Math.hypot(p.x - a.x, p.z - a.z), wait = inWay && remaining > 0.4 && held < 1.6;
+    if (wait) { held += dt; if (held > 0.7 && patient) return 'blocked'; }
+    const want = wait ? 0 : Math.min(pace, 0.18 + Math.sqrt(2 * 2.2 * remaining)) * (off > 1.2 ? 0.12 : off > 0.5 ? 0.55 : 1) * (abreast ? 0.45 : 1);
     m.v += Math.max(-4 * dt, Math.min(2.6 * dt, want - m.v));
     turnTowards(m, heading, dt, 6.5);
     let go = m.v * dt;
@@ -104,11 +104,14 @@ export function* standUp(c: Ctx, m: Mind): Script {
   const p = m.perch;
   m.asleep = false;
   if (!p) return true;
-  m.perch = null; m.actor.using = null; m.actor.anim = 'idle';
+  m.actor.using = null; m.actor.anim = 'idle';
   const nav = navFor(c, m);
   // The way they sat down may have a cupboard on it now.
   const to = nav && nav.clearance(p, m.wheels) < -0.02 ? nav.nearest(p, m.wheels, 2.5) ?? p : p;
-  return yield* shift(m, to, angleTo(m.actor, to), 0.45);
+  yield* shift(m, to, angleTo(m.actor, to), 0.45);
+  // Only now: someone interrupted half way still needs to finish getting up.
+  m.perch = null;
+  return true;
 }
 
 /** Walk to a point in the house they are in. */

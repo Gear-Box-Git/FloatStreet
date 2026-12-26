@@ -102,8 +102,9 @@ export function deriveLayout(house: House): HouseLayout {
   const free = deckCells(house, all);
   placeChosenOpenings(house, walls, free);
   const stairs = planStairs(all, walls);
-  joinRooms(all, walls, thingsInTheWay(house, stairs));
-  addFrontDoors(all, walls, free);
+  const things = thingsInTheWay(house, stairs);
+  joinRooms(all, walls, things);
+  addFrontDoors(all, walls, free, things);
   return { walls, floors, stairs };
 }
 
@@ -130,8 +131,8 @@ type InTheWay = { level: 0 | 1; box: Box }[];
 function thingsInTheWay(house: House, stairs: Stair[]): InTheWay {
   const out: InTheWay = stairs.flatMap((s) => [{ level: 0 as const, box: stairBox(s) }, { level: 1 as const, box: stairBox(s) }]);
   for (const it of Object.values(house.items)) {
-    if (it.at.kind !== 'room' || it.on || it.wall || itemDefs.find(it.def)?.mount !== 'floor' || !house.rooms[it.at.id]) continue;
-    out.push({ level: house.rooms[it.at.id].level, box: itemBox(house, it) });
+    if (it.at.kind !== 'room' || it.on || !['floor', 'wall'].includes(itemDefs.find(it.def)?.mount ?? '') || !house.rooms[it.at.id]) continue;
+    out.push({ level: house.rooms[it.at.id].level, box: it.wall ? { ...itemBox(house, it), d: 0.3 } : itemBox(house, it) });
   }
   return out;
 }
@@ -245,7 +246,7 @@ function joinRooms(all: Room[], walls: WallSegment[], things: InTheWay): void {
 }
 
 /** Every separate ground-floor group needs a way in from the deck. */
-function addFrontDoors(all: Room[], walls: WallSegment[], free: Set<string>): void {
+function addFrontDoors(all: Room[], walls: WallSegment[], free: Set<string>, things: InTheWay): void {
   const adjacency = new Map<Id, Set<Id>>(all.map((r) => [r.id, new Set()]));
   for (const s of walls) if (s.other && (s.kind === 'open' || s.openings.some((o) => o.kind === 'door'))) { adjacency.get(s.room)!.add(s.other); adjacency.get(s.other)!.add(s.room); }
   const seen = new Set<Id>();
@@ -257,11 +258,16 @@ function addFrontDoors(all: Room[], walls: WallSegment[], free: Set<string>): vo
     const outside = walls.filter((s) => !s.other && ids.includes(s.room));
     if (outside.some((s) => s.openings.some((o) => o.kind === 'door' && leadsOut(s, o.t, free)))) continue;
     const rank = (s: WallSegment) => (s.side === 's' ? 4 : s.side === 'e' || s.side === 'w' ? 2 : 0) + (HUBS.includes(roomDefs.get(all.find((r) => r.id === s.room)!.def).kind) ? 3 : 0);
+    let best: { s: WallSegment; t: number; score: number } | null = null;
     for (const s of outside.filter((q) => q.length >= 1.2).sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))) {
-      const t = [s.length / 2, 0.8, s.length - 0.8].find((c) => leadsOut(s, c, free) && c > 0.55 && c < s.length - 0.55 && !s.openings.some((o) => Math.abs(o.t - c) < (o.w + 0.95) / 2 + 0.05));
-      if (t === undefined) continue;
-      s.openings.push({ id: `${s.id}.front`, kind: 'door', def: 'door-panel', look: look('orange', 'white', 'sun'), t, w: 0.95, h: 2.1, sill: 0, auto: true, room: s.room });
-      break;
+      const spots = [s.length / 2, 0.8, s.length - 0.8, ...Array.from({ length: Math.ceil(s.length / 0.2) }, (_, i) => 0.6 + i * 0.2)];
+      for (const t of spots) {
+        if (!leadsOut(s, t, free) || t <= 0.55 || t >= s.length - 0.55 || s.openings.some((o) => Math.abs(o.t - t) < (o.w + 0.95) / 2 + 0.05)) continue;
+        // Better a side door than one behind the sofa.
+        const inside = doorwayBox(s, { t, w: 0.95 }, -1), score = rank(s) - 20 * things.filter((q) => q.level === s.level && overlaps(q.box, inside)).length;
+        if (!best || score > best.score) best = { s, t, score };
+      }
     }
+    if (best) best.s.openings.push({ id: `${best.s.id}.front`, kind: 'door', def: 'door-panel', look: look('orange', 'white', 'sun'), t: best.t, w: 0.95, h: 2.1, sill: 0, auto: true, room: best.s.room });
   }
 }

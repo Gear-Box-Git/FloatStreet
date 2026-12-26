@@ -27,8 +27,15 @@ export const ROUTINES: Routine[] = [
   { id: 'story', who: ['oda'], act: 'tale', from: 1000, to: 1080, house: odas, when: is('oda.fix', 'move'), minutes: 75 },
   // Favours.
   { id: 'lemon', who: ['theo'], act: 'lemon', from: 600, to: 720, house: home, when: (s) => s.facts['lemon.end'] === 'window' || s.facts['lemon.end'] === 'deck', minutes: 45 },
+  { id: 'lemon-lesson', who: ['theo'], act: 'tea', from: 660, to: 760, house: odas, when: is('lemon.end', 'oda'), minutes: 45, days: (d) => d % 2 === 1 },
   { id: 'museum', who: ['pip'], act: 'museum', from: 840, to: 900, house: home, when: (s) => s.facts['museum.end'] === 'shelf', minutes: 50, days: (d) => d % 2 === 0 },
+  { id: 'bread', who: ['noor'], act: 'tea', from: 500, to: 580, house: home, when: (s) => typeof s.facts['crumbs.end'] === 'string', minutes: 40, days: (d) => d % 3 === 0 },
   { id: 'party', who: ['wren', 'finn'], act: 'party', from: 1140, to: 1230, house: home, when: (s) => typeof s.facts['party.end'] === 'string', minutes: 110, days: (d) => d % 7 === 4 },
+  // Company for Oda, now that people can find her in. She returns the calls.
+  { id: 'finn-oda', who: ['finn'], act: 'tea', from: 680, to: 760, house: odas, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 !== 1 },
+  { id: 'mara-oda', who: ['mara'], act: 'tea', from: 640, to: 700, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 3 },
+  { id: 'ellis-oda', who: ['ellis'], act: 'tea', from: 860, to: 920, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 1 },
+  { id: 'oda-calls', who: ['oda'], act: 'tea', from: 680, to: 740, house: home, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 === 1 },
   // Everyday life on the jetty.
   { id: 'finn-tea', who: ['finn'], act: 'tea', from: 930, to: 1000, house: home, minutes: 60, days: (d) => d % 3 === 1 },
   { id: 'finn-stroll', who: ['finn'], act: 'stroll', from: 550, to: 660, house: home, minutes: 0 },
@@ -55,6 +62,12 @@ export function meet(c: Ctx, id: Id): boolean {
 const host = (c: Ctx, m: Mind): Mind | undefined => [...c.minds.values()].filter((o) => o !== m && o.actor.house === m.actor.house && !o.asleep && resident(c, o.id)?.home === m.actor.house)
   .sort((a, b) => Math.hypot(a.actor.x - m.actor.x, a.actor.z - m.actor.z) - Math.hypot(b.actor.x - m.actor.x, b.actor.z - m.actor.z))[0];
 function* greet(c: Ctx, m: Mind, topic?: string): Script {
+  // Come right aboard first, clear of the gangway, in case there is somebody behind.
+  const nav = navFor(c, m), h = houseOf(c, m.actor.house), g = nav?.gangway;
+  if (nav && h && g && Math.hypot(m.actor.x - g.x, m.actor.z - g.z) < 1.2) {
+    const p = freeSpot(c, m, { x: g.x + (h.raft.w / 2 - g.x) * 0.4, z: g.z + (g.z > h.raft.d / 2 ? -0.3 : 0.3), y: 0 }, 3, (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && Math.hypot(x - g.x, z - g.z) > 1.2);
+    if (p) yield* walkTo(c, m, p);
+  }
   for (let i = 0; i < 20; i++) { const h = host(c, m); if (h && !h.chat && (yield* chat(c, m, h.id, topic))) return true; yield* wait(4); if (i > 2 && !h) break; }
   return false;
 }
@@ -161,11 +174,12 @@ export class Street {
     for (const [key, house] of Object.entries(s.facts)) {
       if (!key.startsWith('visit.')) continue;
       const id = key.slice(6), m = c.minds.get(id);
-      if (typeof house !== 'string' || !s.houses[house]) { if (m?.visit?.act === 'visit' && m.visit.until > day * 1440 + minute + 25) m.visit.until = day * 1440 + minute + 25; continue; }
-      if (minute < 450 || minute > 1230) continue;
+      if (typeof house !== 'string' || !s.houses[house] || minute < 450 || minute > 1230) continue;
       if (m?.visit?.act === 'visit' || m?.kind === 'order' || m?.actor.held) continue;
       this.send(id, { id: key, who: [id], act: 'stay', from: 0, to: 1440, house: () => house, minutes: 1260 - minute }, house, 'visit');
     }
+    // Once they have had their answer they stay for a chat, then make a move.
+    for (const m of c.minds.values()) if (m.visit?.act === 'visit' && !s.facts[`visit.${m.id}`]) m.visit = { ...m.visit, act: 'leaving', until: day * 1440 + minute + 25 };
     if (c.game.mode.id !== 'live') return;
     for (const r of ROUTINES) {
       if (minute < r.from || minute >= r.to || (r.days && !r.days(day)) || (r.when && !r.when(s))) continue;
@@ -174,6 +188,8 @@ export class Street {
         const key = `${r.id}:${id}`;
         // Guests come a little apart, not as a parade.
         if (this.begun.get(key) === day || minute < r.from + 3 + i * 6 || s.facts[`visit.${id}`]) continue;
+        // The one the player is steering goes calling only when told to.
+        if (id === s.player.active && r.act === 'tea') continue;
         const m = c.minds.get(id);
         if (m && (m.kind === 'order' || m.actor.held || m.asleep || m.chat || m.visit)) continue;
         if (!m && this.out() >= (lasting ? 4 : 2)) continue;

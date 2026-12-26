@@ -60,6 +60,9 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
       if (m.actor.anim !== anim && !m.chat) m.actor.anim = anim;
     }
     m.recent.set(key, c.now()); m.recent.set(anim, c.now());
+    m.gain = {};
+    // Get up properly, so nobody is ever left standing on a sofa.
+    if (st.sits) { m.actor.doing = 'Getting up'; yield* standUp(c, m); }
     return true;
   } finally {
     if (c.slots.get(key) === m.id) c.slots.delete(key);
@@ -216,7 +219,8 @@ export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = fals
   // Someone sitting comfortably can talk from where they are.
   const stays = () => !!o.perch || (!!o.actor.using && o.wheels);
   try {
-    const joined = () => { if (!stays() && !talk.over && o.chat === talk && o.kind === 'auto') { c.start(o, attend(c, o, talk)); o.chat = talk; o.actor.doing = `Waiting for ${resident(c, m.id)!.name}`; } };
+    let asked = false;
+    const joined = () => { if (!asked && !stays() && !talk.over && o.chat === talk && o.kind === 'auto') { asked = true; c.start(o, attend(c, o, talk)); o.chat = talk; o.actor.doing = `Waiting for ${resident(c, m.id)!.name}`; } };
     if (!(yield* approach(c, m, o, PACE.easy, joined)) || talk.over) return false;
     const t = pickTopic(c, m, o, topic), fx = [m.fx, o.fx];
     m.recent.set(`topic:${t.id}`, c.now()); o.recent.set(`topic:${t.id}`, c.now());
@@ -241,10 +245,11 @@ export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = fals
         if (said.tiff) { bond(c, m.id, o.id, -6, true); return true; }
       }
       const like = resident(c, m.id)!.bonds[o.id]?.like ?? 0, keen = Math.max(...[m, o].map((q) => Math.max(0, ...q.fx.map((f) => f.hugs ?? 0))));
-      const close = !stays() && !m.wheels && !o.wheels && like > 35 && c.rand() < keen;
+      const back = { x: m.actor.x, z: m.actor.z, y: m.actor.y }, d = angleTo(o.actor, m.actor);
+      const near = { x: o.actor.x + Math.sin(d) * 0.4, z: o.actor.z + Math.cos(d) * 0.4, y: m.actor.y }, nav = navFor(c, m);
+      const close = !stays() && !m.wheels && !o.wheels && like > 35 && (!nav || nav.clearance(near, false) > 0) && c.rand() < keen;
       if (close) {
-        const back = { x: m.actor.x, z: m.actor.z, y: m.actor.y }, d = angleTo(o.actor, m.actor);
-        yield* shift(m, { x: o.actor.x + Math.sin(d) * 0.4, z: o.actor.z + Math.cos(d) * 0.4, y: m.actor.y }, angleTo(m.actor, o.actor), 0.5);
+        yield* shift(m, near, angleTo(m.actor, o.actor), 0.5);
         m.actor.anim = o.actor.anim = 'hug'; m.actor.doing = `Hugging ${name}`;
         yield* wait(2.4);
         m.actor.anim = o.actor.anim = 'idle';
@@ -290,6 +295,8 @@ export function* wave(c: Ctx, m: Mind, o: Mind, speak: boolean): Script {
   m.actor.anim = 'wave'; m.actor.doing = `Waving to ${resident(c, o.id)?.name ?? 'someone'}`;
   if (speak) c.says(m.id, greetingFor(c, m.id), 'happy');
   yield* wait(2.4);
+  // Being waved at counts for something.
+  c.game.store.dispatch('sim.write', { apply: (s) => { for (const id of [m.id, o.id]) { const n = s.residents[id]?.needs; if (n) n.company = Math.min(100, n.company + 2); } } });
   m.actor.anim = before === 'wave' ? 'idle' : before;
   return true;
 }

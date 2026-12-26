@@ -30,7 +30,7 @@ function describe(h: House): Record<string, string | number | boolean> {
   const way = wayUp(h), a = goingUp(h), nav = navOf(h), w = nav.ways.find((q) => q.id === a?.id);
   const colour = way === 'move' ? colourWord(Object.values(h.rooms)[0].wall.c[0]) : a ? colourWord(a.look.c[0]) : '';
   const landings = w?.pieces.filter((p) => p.kind === 'landing').length ?? 0;
-  return { way, colour, painted: !WOOD.has(colour) || !!a?.look.print, gentle: way === 'ramp' && (w?.slope ?? 1) <= 1 / 12, turns: landings, rail: !!a?.rail, wide: (a?.width ?? 0) >= 1.25 };
+  return { way, colour, painted: !WOOD.has(colour) || !!a?.look.print, gentle: way === 'ramp' && (w?.slope ?? 1) <= 1 / 11, turns: landings, rail: !!a?.rail, wide: (a?.width ?? 0) >= 1.25 };
 }
 /** Settle on the answer that was built, and note the design for later. */
 const takeStock: Effect = {

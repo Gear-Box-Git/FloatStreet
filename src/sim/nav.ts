@@ -5,11 +5,11 @@
  */
 import type { House, Id, PlacedItem, Side } from '@/core/types';
 import { PLINTH, STOREY, type HouseLayout, type Stair, type WallSegment } from '@/build/contracts';
-import { accessPath, type AccessPiece } from '@/build/access';
+import { accessLegs, accessSlope, type AccessLeg } from '@/build/access';
 import { DIR, OPPOSITE } from '@/build/boxes';
 import { deriveLayout, roomFloorY, roomToHouse } from '@/build/layout';
 import { items as itemDefs, rooms as roomDefs } from '@/data/defs';
-import type { NavPoint, NavProfile } from './contracts';
+import type { NavPoint } from './contracts';
 import { gangwayOf } from './gangway';
 
 export const CELL = 0.2;
@@ -22,7 +22,7 @@ const FAR = 1.2;
 export interface ItemBox { id: Id; def: string; x: number; z: number; rot: number; w: number; d: number; room: Id | null; level: 0 | 1; y: number }
 interface Seg { x0: number; z0: number; x1: number; z1: number; r: number; tag: 'wall' | 'raft' | 'drop' | 'way' }
 interface Box { x: number; z: number; cos: number; sin: number; hw: number; hd: number; item?: Id }
-export interface Way { id: Id; kind: 'steps' | 'ramp' | 'hoist'; pieces: AccessPiece[]; slope: number; width: number; foot: { x: number; z: number; dir: Side }; room: Id | null }
+export interface Way { id: Id; kind: 'steps' | 'ramp' | 'hoist'; pieces: AccessLeg[]; slope: number; width: number; foot: { x: number; z: number; dir: Side }; room: Id | null }
 
 interface Layer {
   /** Distance to structure, to furniture, and to things only a wheelchair minds. */
@@ -59,9 +59,10 @@ const boxDist = (b: Box, x: number, z: number): number => {
   const px = x - b.x, pz = z - b.z, lx = Math.abs(px * b.cos - pz * b.sin) - b.hw, lz = Math.abs(px * b.sin + pz * b.cos) - b.hd;
   return lx > 0 || lz > 0 ? Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) : Math.max(lx, lz);
 };
-const pieceBox = (p: AccessPiece): Box => {
-  const along = p.dir === 'n' || p.dir === 's';
-  return { x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2, cos: 1, sin: 0, hw: (along ? p.width : p.length) / 2, hd: (along ? p.length : p.width) / 2 };
+const legLength = (p: AccessLeg): number => Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z);
+const pieceBox = (p: AccessLeg): Box => {
+  const w = p.a.w / 2, half = legLength(p) / 2, along = p.dir === 'n' || p.dir === 's';
+  return { x: (p.a.x + p.b.x) / 2, z: (p.a.z + p.b.z) / 2, cos: 1, sin: 0, hw: along ? w : half, hd: along ? half : w };
 };
 const SIDES: Side[] = ['n', 'e', 's', 'w'];
 const boxEdge = (b: Box, s: Side): Seg => {
@@ -88,6 +89,7 @@ export class HouseNav {
   readonly ways: Way[] = [];
   readonly gangway: NavPoint;
   private stairs: Stair[];
+  private reached = new Map<string, boolean>();
   private links: Map<number, number> | null = null;
 
   constructor(readonly house: House) {
@@ -103,8 +105,8 @@ export class HouseNav {
 
   private collectWays(): void {
     for (const a of Object.values(this.house.access)) {
-      const p = accessPath(this.house, a), door = this.doorAt(a);
-      this.ways.push({ id: a.id, kind: a.kind, pieces: p.pieces, slope: a.kind === 'hoist' ? 0 : PLINTH / Math.max(p.slopeLength, 0.01), width: a.width, foot: p.end, room: door?.room ?? null });
+      const pieces = accessLegs(this.house, a), end = pieces.at(-1)!, door = this.doorAt(a);
+      this.ways.push({ id: a.id, kind: a.kind, pieces, slope: accessSlope(a), width: a.width, foot: { x: end.b.x, z: end.b.z, dir: end.dir }, room: door?.room ?? null });
     }
   }
   /** The raised outside door that a way up starts from. */
@@ -175,7 +177,7 @@ export class HouseNav {
   roomAt(x: number, z: number, level: 0 | 1 = 0): Id | null {
     return this.layout.floors.find((f) => f.level === level && x > f.x && x < f.x + f.w && z > f.z && z < f.z + f.d)?.room ?? null;
   }
-  wayAt(x: number, z: number): { way: Way; piece: AccessPiece } | null {
+  wayAt(x: number, z: number): { way: Way; piece: AccessLeg } | null {
     for (const way of this.ways) for (const piece of way.pieces) {
       const b = pieceBox(piece);
       if (Math.abs(x - b.x) <= b.hw + 1e-6 && Math.abs(z - b.z) <= b.hd + 1e-6) return { way, piece };
@@ -189,9 +191,9 @@ export class HouseNav {
     if (f) return f.y;
     const on = this.wayAt(x, z);
     if (!on) return 0;
-    const { piece: p } = on, [ux, uz] = DIR[p.dir], t = Math.max(0, Math.min(1, ((x - p.x0) * ux + (z - p.z0) * uz) / Math.max(p.length, 0.01)));
+    const { piece: p } = on, [ux, uz] = DIR[p.dir], t = Math.max(0, Math.min(1, ((x - p.a.x) * ux + (z - p.a.z) * uz) / Math.max(legLength(p), 0.01)));
     // A hoist platform waits at the bottom; the lift itself is a ride, not a slope.
-    return on.way.kind === 'hoist' ? 0 : p.y0 + (p.y1 - p.y0) * t;
+    return on.way.kind === 'hoist' ? 0 : p.a.y + (p.b.y - p.a.y) * t;
   }
   levelOf(y: number): 0 | 1 { return this.layers.length > 1 && y > STOREY - 0.6 ? 1 : 0; }
 
@@ -401,11 +403,13 @@ export class HouseNav {
 
   /** Free places to stand in a room, at least one of them connected to `area`. */
   roomReachable(room: Id, area: number, wheels: boolean): boolean {
+    const key = `${room}:${area}:${wheels}`, known = this.reached.get(key);
+    if (known !== undefined) return known;
     const f = this.layout.floors.find((q) => q.room === room);
-    if (!f || !area) return false;
     let n = 0;
-    for (let z = f.z + CELL / 2; z < f.z + f.d; z += CELL) for (let x = f.x + CELL / 2; x < f.x + f.w; x += CELL) if (this.areaOf({ x, z, y: f.level * STOREY }, wheels) === area && ++n >= 6) return true;
-    return false;
+    if (f && area) for (let z = f.z + CELL / 2; z < f.z + f.d && n < 6; z += CELL) for (let x = f.x + CELL / 2; x < f.x + f.w; x += CELL) if (this.areaOf({ x, z, y: f.level * STOREY }, wheels) === area) n++;
+    this.reached.set(key, n >= 6);
+    return n >= 6;
   }
   /** Where a visitor from the jetty starts. */
   landing(wheels: boolean): NavPoint | null { return this.nearest(this.gangway, wheels, 2.5); }
@@ -467,7 +471,7 @@ export class HouseNav {
     for (const p of w.pieces) { const b = pieceBox(p); if (b.x - b.hw < -0.01 || b.z - b.hd < -0.01 || b.x + b.hw > raft.w + 0.01 || b.z + b.hd > raft.d + 0.01) return `The ${w.kind} runs off the edge of the raft. Try a turn.`; }
     const [ux, uz] = DIR[w.foot.dir];
     for (const p of w.pieces) for (let t = 0; t <= 1; t += 0.05) {
-      const id = this.blocker({ x: p.x0 + (p.x1 - p.x0) * t, z: p.z0 + (p.z1 - p.z0) * t, y: 0 }, wheels);
+      const id = this.blocker({ x: p.a.x + (p.b.x - p.a.x) * t, z: p.a.z + (p.b.z - p.a.z) * t, y: 0 }, wheels);
       if (id) return `The ${(itemDefs.find(this.house.items[id]?.def)?.name ?? 'furniture').toLowerCase()} is standing in the way of the ${w.kind}.`;
     }
     for (const t of [0.3, 0.6, 0.9]) {
@@ -539,4 +543,3 @@ export function navOf(house: House): HouseNav {
   byHouse.set(house, nav);
   return nav;
 }
-export const walkable = (house: House, from: NavPoint, to: NavPoint, profile: NavProfile) => navOf(house).path(from, to, profile.wheels);
