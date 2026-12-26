@@ -87,7 +87,7 @@ describe('mooring', () => {
       expect(p.friends.state).toBe('moored');
       expect(p.friends.friends().map((f) => f.name).sort()).toEqual(['Ann', 'Bo', 'Cy', 'Dee']);
       expect(p.friends.friends()[0].me).toBe(true);
-      expect(Object.values(p.s.houses).filter((h) => h.id !== 'oda-house').map((h) => h.berth).sort()).toEqual(['f1', 'f2', 'f3', 'f4']);
+      expect(Object.values(p.s.houses).filter((h) => h.owner !== 'neighbour').map((h) => h.berth).sort()).toEqual(['f1', 'f2', 'f3', 'f4']);
       for (const q of all) if (q !== p) { agrees(p.s, q); expect(p.s.residents[q.full('mara')].home).toBe(q.full('home')); }
       expect(p.s.residents[all.find((q) => q !== p)!.full('oda')]).toBeUndefined();
     }
@@ -162,14 +162,14 @@ describe('mooring', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo');
     const left = structuredClone(bo.s) as GameState; left.residents.mara.spot.house = ann.full('home');
     const again = await w.player('Bo', left);
-    expect(Object.keys(again.s.houses)).toEqual(['home', 'oda-house']);
+    expect(Object.keys(again.s.houses)).toEqual(Object.keys(newGame().houses));
     expect(again.s.houses.home.berth).toBe('b1'); expect(again.s.residents.mara.spot.house).toBe('home');
   });
   it('unties when another save is opened', async () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo');
     bo.game.store.replace(newGame(3)); await w.run(0.5);
     expect(bo.friends.state).toBe('alone'); expect(ann.friends.friends()).toHaveLength(1);
-    expect(Object.keys(bo.s.houses)).toEqual(['home', 'oda-house']); expect(bo.s.seed).toBe(3);
+    expect(Object.keys(bo.s.houses)).toEqual(Object.keys(newGame().houses)); expect(bo.s.seed).toBe(3);
   });
 });
 

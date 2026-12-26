@@ -156,6 +156,8 @@ export function* travel(c: Ctx, m: Mind, house: Id | null, jetty?: NavPoint, pac
   const target = houseOf(c, house), end = target ? jettyEnd(target) : jetty ?? quayEnd(m.id);
   const start = from ? jettyEnd(from) : null, pts = [{ x: a.x, y: a.y, z: a.z }, ...jettyRoute(start ?? a, end)];
   if (target) pts.push(landingOf(c, m, target.id));
+  // Nobody dawdles all the way round the harbour.
+  if (pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0) > 40) pace = Math.max(pace, PACE.brisk);
   try { yield* follow(c, m, pts, null, pace, false); } finally { halt(m); }
   const there = houseOf(c, house);
   if (!there) return !house;
