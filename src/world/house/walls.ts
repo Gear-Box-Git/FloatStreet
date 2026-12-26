@@ -153,7 +153,7 @@ export function buildInside(m: Mesher, art: ArtService, house: House, layout: Ho
         const drop = seg.y - level * STOREY;
         if (drop > 0.01) { m.cut[2] = -1; panel(m, new Face(seg, 0, sign, T2), `h:${siding.finish}`, u0 - 2 * T2, u1 + 2 * T2, 0, drop, [], outer, tone(house.exterior.sidingLook.c[0], -0.3)); }
         panel(m, f, `h:${siding.finish}`, u0, u1, 0, WALL_H, holesOf(seg.openings), outer, tone(house.exterior.sidingLook.c[0], -0.3));
-        for (const [p, q] of between(-a.ext, L + b.ext, doors)) f.strip(m, p, q, 0, NEAR_H - 0.03, 0.022, white);
+        for (const [p, q] of between(-a.ext, L + b.ext, doors)) f.strip(m, p, q, 0, NEAR_H + 0.05, 0.022, white);
         if (level === 0) for (const [p, q] of between(0, L, doors)) f.shadeFloor(m, p, q, 0.01, 0.55, 0.42);
         continue;
       }

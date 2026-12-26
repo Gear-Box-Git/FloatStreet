@@ -57,9 +57,12 @@ const PANE_COLOUR = `
   float paneRise = dot(paneRay, paneUp);
   float paneEdge = pow(1.0 - clamp(dot(normalize(vNormal), paneView), 0.0, 1.0), 3.0);
   vec3 paneSky = paneRise > 0.0 ? mix(vec3(0.62, 0.76, 0.84), vec3(0.24, 0.46, 0.68), min(1.0, paneRise * 1.6)) : mix(vec3(0.42, 0.60, 0.68), vec3(0.03, 0.17, 0.25), min(1.0, -paneRise * 2.5));
-  vec3 paneOut = vColor.rgb * 1.15 + paneSky * (0.10 + 0.75 * paneEdge);
-  vec3 paneIn = mix(vec3(0.60, 0.71, 0.77), vColor.rgb, 0.05);
-  vec3 paneGlow = mix(vec3(1.0, 0.70, 0.36), vec3(1.0, 0.86, 0.62), vPane.y) * (0.75 + 0.5 * vInk.y);
+  // Two soft diagonal streaks say "glass" even when there is nothing much to reflect.
+  float paneStreak = fract((vPane.x + vPane.y * 0.55) * 0.9 + vInk.y);
+  float paneSheen = smoothstep(0.30, 0.34, paneStreak) - smoothstep(0.50, 0.54, paneStreak) + smoothstep(0.58, 0.61, paneStreak) - smoothstep(0.65, 0.68, paneStreak);
+  vec3 paneOut = vColor.rgb * 0.8 + paneSky * (0.05 + 0.045 * paneSheen + 0.8 * paneEdge);
+  vec3 paneIn = mix(vec3(0.66, 0.79, 0.87), vColor.rgb, 0.04);
+  vec3 paneGlow = mix(vec3(1.0, 0.50, 0.15), vec3(1.0, 0.68, 0.32), clamp(vPane.y, 0.0, 1.0)) * (0.7 + 0.5 * vInk.y);
   vec3 paneDark = vec3(0.012, 0.02, 0.05) + paneSky * 0.03;
   vec3 paneLight = mix(mix(paneIn * 0.92, paneOut * 0.55, vInk.x), mix(paneDark, paneGlow * 1.5, vInk.x), night);
   diffuseColor.rgb = mix(vec3(0.05), paneOut * 0.4, vInk.x) * (1.0 - night * 0.8);`;
