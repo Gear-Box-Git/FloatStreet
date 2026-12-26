@@ -1,4 +1,4 @@
-import { AdditiveBlending, Box3, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
+import { AdditiveBlending, Box3, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
 import type { ArtService, Kit, PartOptions } from '@/art/contracts';
 import type { House, Id } from '@/core/types';
 import { rng } from '@/core/util';
@@ -43,7 +43,7 @@ export class Harbour {
     }
     this.lamps.push(...posts);
     this.group.add(signs(boards), this.picker());
-    this.bulbs = new InstancedMesh(new SphereGeometry(0.052, 6, 4), this.bulbInk, at.length);
+    this.bulbs = new InstancedMesh(new IcosahedronGeometry(0.056, 0), this.bulbInk, at.length);
     const m = new Matrix4(); at.forEach((p, i) => this.bulbs.setMatrixAt(i, m.makeTranslation(p)));
     const dots = new BufferGeometry(); dots.setAttribute('position', new Float32BufferAttribute([...at, ...posts].flatMap((p) => [p.x, p.y, p.z]), 3));
     this.halos = new Points(dots, new PointsMaterial({ size: 0.95, map: softDot(), color: '#ffb766', transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }));
@@ -55,7 +55,7 @@ export class Harbour {
   }
   /** Everything drawn here becomes one mesh. */
   private build(draw: (k: Kit) => void): Group {
-    const k = this.art.kit(look('oak', 'white', 'navy')), m = new Mesher(this.art, null, false, true), still = new Matrix4();
+    const k = this.art.kit(look('oak', 'white', 'navy')), m = new Mesher(this.art, null, false, true, 34), still = new Matrix4();
     draw(k);
     for (const p of k.finish().parts) m.part(p, still);
     const g = m.finish();
@@ -212,9 +212,9 @@ function plankway(k: Kit, b: Berth): void {
   for (const s of [-1, 1]) k.box(along ? [0.09, 0.14, GAP] : [GAP, 0.14, 0.09], [cx + (along ? s * (GANGWAY_W / 2 - 0.1) : 0), JETTY_Y - 0.11, cz + (along ? 0 : s * (GANGWAY_W / 2 - 0.1))], { surface: 'wood', colour: '#5e4a3c', round: 0 });
 }
 function buoy(k: Kit, x: number, z: number, colour = '#e2623c', top = '#e9b93c'): void {
-  k.lathe([[0.2, -0.2], [0.3, 0.02], [0.3, 0.09]], [x, 0.08, z], { surface: 'plastic', colour, sides: 12 });
-  k.lathe([[0.305, 0.09], [0.29, 0.2]], [x, 0.08, z], { surface: 'plastic', colour: '#f6f4ee', sides: 12 });
-  k.lathe([[0.29, 0.2], [0.18, 0.3], [0, 0.33]], [x, 0.08, z], { surface: 'plastic', colour, sides: 12 });
+  k.lathe([[0.2, -0.2], [0.3, 0.02], [0.3, 0.09]], [x, 0.08, z], { surface: 'plastic', colour, sides: 9 });
+  k.lathe([[0.305, 0.09], [0.29, 0.2]], [x, 0.08, z], { surface: 'plastic', colour: '#f6f4ee', sides: 9 });
+  k.lathe([[0.29, 0.2], [0.18, 0.3], [0, 0.33]], [x, 0.08, z], { surface: 'plastic', colour, sides: 9 });
   k.cylinder(0.03, 0.03, 0.45, [x, 0.6, z], { surface: 'metal', colour: '#dfe3e2', sides: 6 }); k.sphere(0.06, [x, 0.84, z], { surface: 'plastic', colour: top });
 }
 const keptWater = (b: Berth) => berthRect(b, { w: MAX_RAFT.w - 4, d: MAX_RAFT.d - 3 });
@@ -231,13 +231,13 @@ function board(k: Kit, b: Berth, id: Sign['id'], boards: Sign[]): void {
 }
 /** Rope across the way on, with a flag on it, and the water penned off by a line of floats. */
 function closed(k: Kit, b: Berth, boards: Sign[]): void {
-  const s = b.edge === 'e' ? -1 : 1, x = b.jetty.x + s * 0.06, half = GANGWAY_W / 2 + 0.17, q = keptWater(b), float = (px: number, pz: number, i: number) => k.lathe([[0.05, -0.1], [0.115, -0.03], [0.115, 0.06], [0.04, 0.12], [0, 0.12]], [px, 0.04, pz], { surface: 'plastic', colour: i % 4 ? '#f1ece0' : '#50677f', sides: 8 });
+  const s = b.edge === 'e' ? -1 : 1, x = b.jetty.x + s * 0.06, half = GANGWAY_W / 2 + 0.17, q = keptWater(b), float = (px: number, pz: number, i: number) => k.lathe([[0.115, -0.05], [0.115, 0.05], [0, 0.12]], [px, 0.04, pz], { surface: 'plastic', colour: i % 4 ? '#f1ece0' : '#50677f', sides: 7 });
   for (const h of [0.36, 0.14]) swag(k, [x, JETTY_Y + h + 0.06, b.z - half], [x, JETTY_Y + h + 0.06, b.z + half], 0.1, 0.028);
   k.box([0.02, 0.24, 0.34], [x, JETTY_Y + 0.2, b.z], { surface: 'fabric', colour: '#e2613f', round: 0 });
   board(k, b, 'shut', boards);
   const near = s > 0 ? q.x0 : q.x1, far = s > 0 ? q.x1 : q.x0, line: [number, number][] = [[near, q.z0], [far, q.z0], [far, q.z1], [near, q.z1], [near, q.z0]];
   line.slice(1).forEach(([bx, bz], j) => {
-    const [ax, az] = line[j], len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 1.1);
+    const [ax, az] = line[j], len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 1.6);
     for (let i = 1; i < n; i++) float(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, i);
     wire(k, [ax, 0.05, az], [bx, 0.05, bz], 0.02, '#d8c49a'); buoy(k, ax, az, '#50677f', '#f6f4ee');
   });

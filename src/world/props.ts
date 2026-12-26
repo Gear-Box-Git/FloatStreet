@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import type { Kit, PartOptions } from '@/art/contracts';
 import { rng } from '@/core/util';
 import { JETTY_Y } from './berths';
@@ -77,7 +77,7 @@ export function planter(k: Kit, x: number, z: number, len = 1.5, bloom = '#e6785
   const r = rng(Math.round(x * 31 + z * 7));
   k.box([len, 0.36, 0.42], [x, Y + 0.18, z], paint(trough)); k.box([len - 0.08, 0.02, 0.34], [x, Y + 0.355, z], { surface: 'paint', colour: '#3e2c22', round: 0 });
   const n = Math.round(len * 5);
-  for (let i = 0; i < n; i++) k.sphere(0.13 + r() * 0.05, [x - len / 2 + 0.14 + ((len - 0.28) * i) / (n - 1), Y + 0.44 + r() * 0.06, z + (r() - 0.5) * 0.16], { surface: 'leaf', colour: ['#3f8a4a', '#4f9a48', '#377a45'][i % 3], squash: [1, 0.85, 1] });
+  for (let i = 0; i < n; i++) { const size = 0.13 + r() * 0.05, at: Vec = [x - len / 2 + 0.14 + ((len - 0.28) * i) / (n - 1), Y + 0.44 + r() * 0.06, z + (r() - 0.5) * 0.16]; k.geometry(new SphereGeometry(size, 9, 6).scale(1, 0.85, 1), { surface: 'leaf', colour: ['#3f8a4a', '#4f9a48', '#377a45'][i % 3], matrix: new Matrix4().setPosition(...at) }); }
   for (let i = 0; i < n * 2; i++) k.box([0.075, 0.05, 0.075], [x - len / 2 + 0.1 + r() * (len - 0.2), Y + 0.55 + r() * 0.09, z + (r() - 0.35) * 0.3], { surface: 'leaf', colour: i % 3 ? bloom : '#fbeedd', rot: [r(), r() * 3, r()], round: 0 });
 }
 /** Barrel for water, herring or sitting on. */

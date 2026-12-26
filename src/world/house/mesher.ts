@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, Vector3, type Ray } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, Sphere, Vector3, type Ray } from 'three';
 import type { ArtService, Drawn, Surface } from '@/art/contracts';
 import { hexOf } from '@/data/palette';
 import { PANE, PLAIN } from './finishes';
@@ -53,11 +53,13 @@ interface Range { pick: Pick; from: number; to: number; min: V3; max: V3; small:
 class Buf {
   pos = new Grow(); nor = new Grow(); uv = new Grow(); col = new Grow(); ink = new Grow(); cut = new Grow(); box = new Grow(); soft = new Grow(); layer = new Grow();
   index: number[] = []; ranges: Range[] = [];
+  /** Only when merged: a rank per triangle, and the corners it has when drawn from afar. */
+  rank: number[] = []; coarse: number[] = []; bulk: number[] = [];
   get count(): number { return this.pos.n / 3; }
 }
 
 /** Corner lists shared between the triangles of a drawn part, worked out once per part. Cuts memory to about a third. */
-interface Lean { pos: Float32Array; nor: Float32Array; uv: Float32Array; col: Float32Array; ink: Float32Array | null; index: Uint32Array; /** For the loose piece each corner belongs to: its bottom, and how far it reaches from the middle. */ foot: Float32Array; wide: Float32Array }
+interface Lean { pos: Float32Array; nor: Float32Array; uv: Float32Array; col: Float32Array; ink: Float32Array | null; index: Uint32Array; /** For the loose piece each corner belongs to: its bottom, and how far it reaches from the middle. */ foot: Float32Array; wide: Float32Array; /** For merged things: what to draw from how far off. */ ranks: Ranks | null }
 const leans = new WeakMap<BufferGeometry, Lean>();
 function lean(g: BufferGeometry): Lean {
   let hit = leans.get(g);
@@ -78,7 +80,7 @@ function lean(g: BufferGeometry): Lean {
   }
   const take = (a?: BufferAttribute) => { if (!a) return null; const k = a.itemSize, out = new Float32Array(first.length * k); first.forEach((f, i) => { for (let j = 0; j < k; j++) out[i * k + j] = a.array[f * k + j]; }); return out; };
   const pos = take(src[0])!;
-  hit = { pos, nor: take(g.attributes.normal as BufferAttribute)!, uv: take(g.attributes.uv as BufferAttribute)!, col: take(g.attributes.color as BufferAttribute)!, ink: take(g.attributes.ink as BufferAttribute | undefined), index, ...feet(pos, index) };
+  hit = { pos, nor: take(g.attributes.normal as BufferAttribute)!, uv: take(g.attributes.uv as BufferAttribute)!, col: take(g.attributes.color as BufferAttribute)!, ink: take(g.attributes.ink as BufferAttribute | undefined), index, ...feet(pos, index), ranks: null };
   leans.set(g, hit);
   return hit;
 }
@@ -124,7 +126,7 @@ export class Mesher {
   cut: [number, number, number, number] = [0, 0, -1, 0];
   private layer = 0;
   /** `merged` draws everything as one mesh, for things seen from outside. */
-  constructor(private art: ArtService, private indoor: IndoorMaterials | null, private cuttable = false, private merged = false) {}
+  constructor(private art: ArtService, private indoor: IndoorMaterials | null, private cuttable = false, private merged = false, /** Long merged things are cut into lengths of this many metres, so those out of sight cost nothing. */ private cell = 0) {}
 
   private buf(key: string): Buf {
     // Prints have a texture each, so they stay apart.
@@ -147,6 +149,9 @@ export class Mesher {
     this.open = p ? { pick: p, small, from: new Map([...this.bufs].map(([k, b]) => [k, b.index.length])) } : null;
     return this;
   }
+
+  /** Gives ranks to the triangles laid by hand since the last drawn part. */
+  private plain(b: Buf): void { for (let i = b.rank.length * 3; i < b.index.length; i += 3) b.bulk.push(1), b.rank.push(isThin(b.pos.data, b.index[i] * 3, b.index[i + 1] * 3, b.index[i + 2] * 3) ? 2 : 0), b.coarse.push(b.index[i], b.index[i + 1], b.index[i + 2]); }
 
   private corner(b: Buf, p: V3, n: V3, uv: V2, col: RGB, ink: RGB): number {
     const i = b.count;
@@ -249,6 +254,7 @@ export class Mesher {
       else if (o.trim || flat) b.ink.data.set(feel, ink + i * 3);
       if (this.cuttable) { b.cut.data[cut + i * 4] = this.cut[0]; b.cut.data[cut + i * 4 + 1] = this.cut[1]; b.cut.data[cut + i * 4 + 2] = o.foot ?? (o.leaf && g.wide[i] < o.leaf ? 1.15 : g.foot[i] + e[13] - this.cut[1]); }
     }
+    if (this.merged) { this.plain(b); const far = (g.ranks ??= ranks(g.pos, g.index, p.surface === 'leaf' && !this.cell)); for (const k of far.rank) b.rank.push(k); for (const k of far.bulk) b.bulk.push(k); for (const i of far.coarse) b.coarse.push(base + i); }
     for (const i of g.index) b.index.push(base + i);
     return this;
   }
@@ -284,8 +290,10 @@ export class Mesher {
         if (key.startsWith('h:') || key === MERGED || !key.endsWith('|')) set('ink', b.ink, 3);
         if (this.merged) set('layer', b.layer, 1);
       }
-      g.setIndex(new BufferAttribute(b.count > 65535 ? new Uint32Array(b.index) : new Uint16Array(b.index), 1));
+      const list = key === MERGED ? room(b, b.index.length) : b.count > 65535 ? new Uint32Array(b.index) : new Uint16Array(b.index);
+      g.setIndex(new BufferAttribute(list, 1));
       g.computeBoundingSphere();
+      if (key === MERGED && this.cell) { this.plain(b); for (const m of lengths(g, b, this.cell)) this.group.add(m); continue; }
       const mesh = new Mesh(g, key === MERGED ? mergedMaterial() : this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
       const clear = key === SHADE || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
       mesh.castShadow = !clear; mesh.receiveShadow = key !== SHADE; mesh.name = key;
@@ -293,7 +301,7 @@ export class Mesher {
       if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
       // Fingers go through HouseView's own picker, which knows how far the walls are down.
       mesh.raycast = () => {};
-      if (key === MERGED) thinOut(mesh, b);
+      if (key === MERGED) { this.plain(b); thinOut(mesh, b); }
       this.meshes.set(key, mesh); this.group.add(mesh);
     }
     return this.group;
@@ -311,7 +319,7 @@ export class Mesher {
         if (hidden) { r.saved = Uint32Array.from(index.array.slice(r.from, r.to)); index.array.fill(0, r.from, r.to); } else { index.array.set(r.saved!, r.from); r.saved = undefined; }
         index.needsUpdate = true;
       }
-      if (key === MERGED) sortFine(mesh.geometry, b);
+      if (key === MERGED) order(mesh.geometry, b);
     }
   }
 
@@ -342,37 +350,106 @@ export class Mesher {
   dispose(): void { for (const m of this.meshes.values()) m.geometry.dispose(); this.group.removeFromParent(); }
 }
 
-/** Cables, knobs, mouldings: too thin or too small to see across the water. */
-function isFine(b: Buf, i: number): boolean {
-  const p = b.pos.data, [u, v, w] = [b.index[i] * 3, b.index[i + 1] * 3, b.index[i + 2] * 3];
+/** Bevels and slivers, which end up less than a pixel wide across the water. */
+function isThin(p: ArrayLike<number>, u: number, v: number, w: number): boolean {
   const ax = p[v] - p[u], ay = p[v + 1] - p[u + 1], az = p[v + 2] - p[u + 2], bx = p[w] - p[u], by = p[w + 1] - p[u + 1], bz = p[w + 2] - p[u + 2];
   const long = Math.sqrt(Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2));
   return long < 0.12 || Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / long < 0.02;
 }
-/** Put the fine triangles last, so a shorter draw leaves them out. Hidden things are left out altogether. */
-function sortFine(g: BufferGeometry, b: Buf): void {
-  const out = g.index!.array, gone = b.ranges.filter((r) => r.saved), fine: number[] = [];
-  let n = 0;
-  for (let i = 0; i < b.index.length; i += 3) {
-    if (gone.some((r) => i >= r.from && i < r.to)) continue;
-    if (isFine(b, i)) fine.push(i); else { out[n++] = b.index[i]; out[n++] = b.index[i + 1]; out[n++] = b.index[i + 2]; }
+/**
+ * Sorts the triangles of a drawn part by how far off they matter: 0 always, 1 across the harbour,
+ * 2 only close by. It goes by loose piece, so a round frame made of slivers stays whole while a
+ * knob goes, and a plant keeps enough leaves to stay a plant. Round things also get a coarser set
+ * of corners for the farthest view, borrowed from the ones they have, and `bulk` marks the big
+ * pieces that are enough for a shadow or a reflection in moving water.
+ */
+interface Ranks { rank: Uint8Array; coarse: Uint32Array; bulk: Uint8Array }
+function ranks(pos: Float32Array, index: Uint32Array, leafy: boolean): Ranks {
+  const n = pos.length / 3, up = new Int32Array(n).map((_, i) => i), seen = new Map<string, number>(), out = new Uint8Array(index.length / 3), coarse = Uint32Array.from(index), bulk = new Uint8Array(index.length / 3);
+  const root = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos[i * 3] * 500)},${Math.round(pos[i * 3 + 1] * 500)},${Math.round(pos[i * 3 + 2] * 500)}`, j = seen.get(k);
+    if (j === undefined) seen.set(k, i); else up[root(i)] = root(j);
   }
-  g.userData.bulk = n;
-  for (const i of fine) { out[n++] = b.index[i]; out[n++] = b.index[i + 1]; out[n++] = b.index[i + 2]; }
-  g.userData.all = n;
-  g.setDrawRange(0, n); g.index!.needsUpdate = true;
+  for (let i = 0; i < index.length; i += 3) { up[root(index[i])] = root(index[i + 1]); up[root(index[i + 1])] = root(index[i + 2]); }
+  const pieces = new Map<number, { min: V3; max: V3; area: number; thin: number; tris: number[] }>();
+  for (let i = 0; i < index.length; i += 3) {
+    const r = root(index[i]), [u, v, w] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3];
+    let p = pieces.get(r); if (!p) pieces.set(r, (p = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], area: 0, thin: 0, tris: [] }));
+    for (const c of [u, v, w]) for (let k = 0; k < 3; k++) { p.min[k] = Math.min(p.min[k], pos[c + k]); p.max[k] = Math.max(p.max[k], pos[c + k]); }
+    const ax = pos[v] - pos[u], ay = pos[v + 1] - pos[u + 1], az = pos[v + 2] - pos[u + 2], bx = pos[w] - pos[u], by = pos[w + 1] - pos[u + 1], bz = pos[w + 2] - pos[u + 2];
+    const area = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+    p.area += area; p.tris.push(i / 3);
+    if (isThin(pos, u, v, w)) { p.thin += area; out[i / 3] = 2; }
+  }
+  // The middle one of the three extents is how thick a thing looks from most sides.
+  let all = 0, lost = 0;
+  const sized = [...pieces.values()].map((p) => { const e = [0, 1, 2].map((k) => p.max[k] - p.min[k]).sort((a, b) => b - a), s = e[1], thick = Math.min(e[2], p.area / Math.hypot(...e) / 3), rank = s < 0.05 ? 2 : s < 0.15 ? 1 : 0; all += p.area; if (rank) lost += p.area; return { p, rank, thick, s }; });
+  // A bush keeps about fifty leaves for the far view, evenly picked.
+  const keep = leafy ? Math.max(1, Math.round(sized.length / 55)) : 1;
+  let turn = 0, bushy = 0;
+  for (const { p, rank, thick, s } of sized) {
+    const at = keep > 1 ? (turn++ % keep ? Math.max(1, rank) : 0) : rank && lost > all * 0.5 && turn++ % 2 === 0 ? 0 : rank, whole = at === 0 && (rank > 0 || p.thin > p.area * 0.3);
+    for (const t of p.tris) out[t] = whole ? 0 : Math.max(out[t], at);
+    if (at === 0 && s > (leafy ? 0.12 : 0.3) && thick > 0.05 && (!leafy || bushy++ % 2 === 0)) for (const t of p.tris) bulk[t] = 1;
+    if (!whole || p.tris.length < 16) continue;
+    // Corners that lie close together become one. Triangles left without a middle are dropped later.
+    const size = leafy ? Math.min(0.15, s * 0.5) : Math.min(0.15, thick * 0.75), first = new Map<number, number>();
+    if (size < 0.012) continue;
+    const near = (c: number) => { let k = 0; for (let i = 0; i < 3; i++) k = k * 4096 + Math.floor((pos[c * 3 + i] - p.min[i]) / size + 0.25); const hit = first.get(k); if (hit === undefined) first.set(k, c); return hit ?? c; };
+    for (const t of p.tris) for (let i = 0; i < 3; i++) coarse[t * 3 + i] = near(index[t * 3 + i]);
+  }
+  return { rank: out, coarse, bulk };
 }
-/** Past this many metres the fine parts are not drawn. The water's mirror and shadows never have them. */
-const FINE_TO = 52;
+/** Space for the triangles as they are and for the coarse ones. */
+const room = (b: Buf, n: number) => (b.count > 65535 ? new Uint32Array(n * 2) : new Uint16Array(n * 2));
+/** Past this many metres the smallest things go, and past the second only the coarse shape is left. The water's mirror and shadows only have the big pieces. */
+const SMALL_TO = 27, SHAPE_FROM = 50;
 const middle = new Vector3(), eyeAt = new Vector3();
-function thinOut(mesh: Mesh, b: Buf): void {
-  const g = mesh.geometry;
-  sortFine(g, b);
-  mesh.onBeforeRender = (_r, _s, camera) => {
-    const mirrored = (eyeAt.setFromMatrixPosition(camera.matrixWorld), eyeAt.y < 0), near = middle.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eyeAt) - g.boundingSphere!.radius * 0.6 < FINE_TO;
-    g.drawRange.count = mirrored || !near ? g.userData.bulk : g.userData.all;
+/** Lays the triangles out as coarse ones first, big pieces leading, then all of them with the small ones last, so each view is one stretch of the list. Hidden things are left out. */
+function order(g: BufferGeometry, b: Buf, only?: number[]): void {
+  const out = g.index!.array, gone = b.ranges.filter((r) => r.saved), total = only?.length ?? b.rank.length;
+  let n = 0;
+  const add = (from: number[], rank: number, bulk?: number) => {
+    for (let k = 0; k < total; k++) {
+      const t = only ? only[k] : k, i = t * 3, [u, v, w] = [from[i], from[i + 1], from[i + 2]];
+      if (b.rank[t] !== rank || bulk !== undefined && b.bulk[t] !== bulk || u === v || v === w || u === w || gone.some((r) => i >= r.from && i < r.to)) continue;
+      out[n++] = u; out[n++] = v; out[n++] = w;
+    }
+    return n;
   };
-  mesh.onBeforeShadow = () => { g.drawRange.count = g.userData.bulk; };
+  const bulk = add(b.coarse, 0, 1), shape = add(b.coarse, 0, 0); add(b.index, 0);
+  const most = add(b.index, 1), all = add(b.index, 2);
+  g.userData.views = [[0, bulk], [0, shape], [shape, most - shape], [shape, all - shape]];
+  g.setDrawRange(shape, all - shape); g.index!.needsUpdate = true;
+}
+function thinOut(mesh: Mesh, b: Buf, only?: number[]): void {
+  const g = mesh.geometry, show = (view: 0 | 1 | 2 | 3) => { [g.drawRange.start, g.drawRange.count] = g.userData.views[view]; };
+  order(g, b, only);
+  mesh.onBeforeRender = (_r, _s, camera) => {
+    const mirrored = (eyeAt.setFromMatrixPosition(camera.matrixWorld), eyeAt.y < 0), d = middle.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eyeAt) - g.boundingSphere!.radius * 0.6;
+    show(mirrored ? 0 : d > SHAPE_FROM ? 1 : d > SMALL_TO ? 2 : 3);
+  };
+  mesh.onBeforeShadow = () => show(0);
+}
+/** The same corners shared by several meshes, each drawing what lies in its own stretch. */
+function lengths(g: BufferGeometry, b: Buf, cell: number): Mesh[] {
+  const cells = new Map<string, number[]>(), p = b.pos.data;
+  for (let t = 0; t < b.rank.length; t++) {
+    const mid = (k: number) => Math.floor((p[b.index[t * 3] * 3 + k] + p[b.index[t * 3 + 1] * 3 + k] + p[b.index[t * 3 + 2] * 3 + k]) / 3 / cell), key = `${mid(0)},${mid(2)}`;
+    let c = cells.get(key); if (!c) cells.set(key, (c = [])); c.push(t);
+  }
+  return [...cells.values()].map((tris) => {
+    const part = new BufferGeometry(), box = new Box3(), at = new Vector3();
+    for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
+    for (const t of tris) for (let i = 0; i < 3; i++) box.expandByPoint(at.fromArray(p, b.index[t * 3 + i] * 3));
+    part.setIndex(new BufferAttribute(room(b, tris.length * 3), 1));
+    part.boundingSphere = box.getBoundingSphere(new Sphere());
+    const mesh = new Mesh(part, mergedMaterial());
+    mesh.castShadow = mesh.receiveShadow = true; mesh.name = MERGED; mesh.raycast = () => {};
+    thinOut(mesh, b, tris);
+    return mesh;
+  });
 }
 
 function normalOf(p: V3[]): V3 | null {
