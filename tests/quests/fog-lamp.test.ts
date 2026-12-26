@@ -13,5 +13,5 @@ playQuest('fog-lamp', {
     { say: ['front'], make: (p) => outside(p, { sidingLook: plain('orange') }), also: 'turned orange' },
     { say: ['front'], make: (p) => outside(p, { sidingLook: plain('red', 'dots') }), also: 'navigation' },
   ],
-  pots: [{ say: ['pots'], also: ['Norway', 'called in for its tea'] }],
+  pots: [{ say: ['pots'], also: ['Iceland', 'called in for its tea'] }],
 }, lostLuggage);

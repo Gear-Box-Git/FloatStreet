@@ -38,7 +38,7 @@ quests.add({
     },
     {
       id: 'deck', phase: 1, task: 'Set up a better address, down on the deck', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate' }),
-      goal: (game) => { const p = perches(game.store.state)[0]; return checklist([[!!p, 'Something flat to land on, out on the deck. Any new table will do, or an old one moved.'], [!!p?.water, 'Closer to the water. A gull likes to see what it owns.'], [(p?.on ?? 0) > 0, 'Stand something on it. It’s a collector.']]); },
+      goal: (game) => { const p = perches(game.store.state)[0]; return checklist([[!!p, 'Something flat to land on: a table on the deck, new or moved.'], [!!p?.water, 'Closer to the water. A gull likes to see what it owns.'], [(p?.on ?? 0) > 0, 'Stand something on it. It’s a collector.']]); },
       then: [{ do: 'run', fn: (g) => { const p = perches(g.store.state)[0]; if (p) setVars(g, ID, { colour: colourWord(p.it.look.c[0]), thing: shortName(p.it.def), lamp: p.lamp }); } }, { do: 'step', step: 'end' }],
     },
     { id: 'witness', phase: 1, task: 'Get Mara to witness a gull', talk: { with: 'mara', start: 'witness' }, marker: () => ({ resident: 'mara' }) },

@@ -14,5 +14,5 @@ playQuest('finn-drip', {
     { say: ['dress'], make: (p) => { wears(p, 'finn', 'hat', 'hat-sunhat', 'sand', null, 'sleep'); wears(p, 'finn', 'coat', null, '', null, 'sleep'); wears(p, 'finn', 'top', 'top-tee', 'lilac', 'dots', 'sleep'); }, also: ['I’m a house', 'expected somewhere'], then: awake },
     { say: ['dress'], make: (p) => { wears(p, 'finn', 'hat', 'hat-beanie', 'red', null, 'sleep'); wears(p, 'finn', 'coat', null, '', null, 'sleep'); wears(p, 'finn', 'top', 'top-jumper', 'rose', null, 'sleep'); }, also: ['gives up', 'the pink'] },
   ],
-  stories: [{ say: ['stories'], also: 'eleven fish' }],
+  stories: [{ say: ['stories'], also: 'seventeen fish' }],
 });

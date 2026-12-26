@@ -28,7 +28,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Oda about her chairs', talk: { with: 'oda', start: 'hello' }, marker: () => ({ house: HOUSE, resident: 'oda' }) },
     {
-      id: 'inside', phase: 1, task: 'Seat nine at Oda’s, all within reach of a table', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
+      id: 'inside', phase: 1, task: 'Seat nine at Oda’s, all near a table', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
       goal: (game) => {
         const s = game.store.state, h = odas(s), n = seatCount(places(h)), any = seatCount(all(h).filter((i) => isA(i, 'seating') && i.at.kind === 'room'));
         return checklist([[freshItems(s, ID, h).some((i) => isA(i, 'seating')), 'Add or move some seats indoors. At Oda’s it’s all free, and a bench seats two.'], [any >= GUESTS, `Seats for ${any} so far. She has asked nine.`], [n >= GUESTS, `Only ${n} of them can reach a table. Move the others closer, or add a small table.`]]);
@@ -89,7 +89,7 @@ quests.add({
     { id: 'picnic-porch', to: 'bye', lines: [{ who: 'oda', text: 'And a porch over us, in case of rain. It didn’t dare.' }] },
     { id: 'end-sittings', to: 'bye', lines: [{ who: 'oda', text: 'The first sitting wouldn’t leave, so the second sitting sat on them. I blew all three. The heron’s gone to live behind the ferry.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ID, { [END]: answerOf(g.store.state, ID) ?? 'inside' }) }, thank(ID, 'oda', 12)], lines: [
-      { who: 'oda', text: 'Eleven came, in the end. You can’t rely on people. It’s what I like about them.' },
+      { who: 'oda', text: 'Twelve came, in the end. You can’t rely on people. It’s what I like about them.' },
       { who: 'oda', text: 'This was the paper on my old landing. I kept a roll by, in case I ever met somebody who needed it.' },
     ] },
   ],

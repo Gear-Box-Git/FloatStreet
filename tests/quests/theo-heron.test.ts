@@ -10,7 +10,7 @@ playQuest('theo-heron', {
   ],
   dress: [
     { say: ['dress'], make: (p) => { wears(p, 'theo', 'hat', 'hat-sunhat', 'red'); wears(p, 'theo', 'scarf', 'scarf-knit', 'orange', 'zigzag'); }, also: 'deckchair' },
-    { say: ['dress'], make: (p) => { wears(p, 'theo', 'legs', 'legs-shorts', 'coral', 'floral'); wears(p, 'theo', 'shoes', 'shoes-trainers', 'orange'); }, also: 'a flower' },
+    { say: ['dress'], make: (p) => { wears(p, 'theo', 'legs', 'legs-shorts', 'coral', 'floral'); wears(p, 'theo', 'shoes', 'shoes-trainers', 'orange'); }, also: 'a hedge' },
   ],
   oda: [{ say: ['oda'], also: ['Clement', '“please”'] }],
 });

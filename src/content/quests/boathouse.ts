@@ -57,12 +57,12 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Mara where she got a boathouse', talk: { with: 'mara', start: 'hello' }, marker: () => ({ resident: 'mara' }) },
     {
-      id: 'was', phase: 1, task: 'Put the old boathouse back as Finn remembers it', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('mara'),
+      id: 'was', phase: 1, task: 'Paint it red again, with a new roof', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('mara'),
       goal: (g) => { const s = g.store.state; return checklist([[changedOutside(s, ONE, site(s), 'siding') && REDS.includes(wallWord(s)), 'Paint the outside walls red. Buoy red, brick, wine and coral all count.'], roofGoal(s)]); },
       then: [look1, { do: 'step', step: 'end' }, cutTo(SITE, CREW1)],
     },
     {
-      id: 'never', phase: 1, task: 'Make the boathouse something it has never been', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('mara'),
+      id: 'never', phase: 1, task: 'Make it new: walls, roof and one extra', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('mara'),
       goal: (g) => { const s = g.store.state; return checklist([[changedOutside(s, ONE, site(s), 'siding') && ![...REDS, 'grey'].includes(wallWord(s)), 'Paint the outside walls. Any colour but red, which it was, or grey, which it is.'], roofGoal(s), [!!novelty(s), 'Give it one thing it never had: a porch, a railing, a window or another room.']]); },
       then: [look1, { do: 'step', step: 'end' }, cutTo(SITE, CREW1)],
     },
@@ -93,7 +93,7 @@ quests.add({
     { id: 'left', effects: [...toSite(SITE, CREW1, 'end', ...notes1, leftovers), cutTo(SITE, CREW1)], lines: [
       { who: 'theo', text: 'I’ve half a tin of yellow. I should warn you, it’s very yellow.' },
       { who: 'finn', text: 'I’ve navy. I’ve only ever had navy.' },
-      { who: 'mara', text: 'I’ve got eleven lids and a green with no name. Everybody grab a brush.', mood: 'happy' },
+      { who: 'mara', text: 'I’ve got fourteen lids and a green with no name. Everybody grab a brush.', mood: 'happy' },
     ] },
     { id: 'again', lines: [{ who: 'mara', text: 'It’s floated all morning with nobody holding it. I kept a hand on it anyway. How’s it looking?' }], choices: [
       { id: 'on', text: 'More like a building', icon: 'hammer', tone: 'primary', effects: [openTool] },
@@ -154,7 +154,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Settle what the boathouse is for', talk: { with: 'mara', start: 'hello' }, marker: () => ({ resident: 'mara' }) },
     {
-      id: 'school', phase: 1, task: 'Fit out the boathouse as a boat school', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: SITE } }), marker: at('mara'),
+      id: 'school', phase: 1, task: 'Fit out the boathouse as a school', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: SITE } }), marker: at('mara'),
       goal: (g) => { const q = school(g.store.state); return checklist([[q.bench, 'It needs a bench to work at.'], [q.light, 'A light, in the same room as the bench.'], [q.sat && q.seats >= 2, `Seats for two pupils, near the bench. ${q.seats} so far.`]]); },
       then: [{ do: 'run', fn: (g) => setVars(g, TWO, { seats: school(g.store.state).seats }) }, { do: 'step', step: 'end' }, cutTo(SITE, CREW2)],
     },
@@ -207,7 +207,7 @@ quests.add({
     { id: 'school-big', to: 'bye', lines: [{ who: 'finn', text: 'I didn’t expect {seats} seats. I’ll have to be interesting for longer.' }] },
     { id: 'school-small', to: 'bye', lines: [{ who: 'wren', text: 'I came top. There were two of us, and the other one was Finn’s coat.' }] },
     { id: 'end-dance', to: 'bye', lines: [
-      { who: 'wren', text: 'I crossed it in eleven spins without hitting anybody. Then I hit Finn on purpose.', mood: 'happy' },
+      { who: 'wren', text: 'I crossed it in twelve spins without hitting anybody. Then I hit Finn on purpose.', mood: 'happy' },
       { who: 'finn', text: 'I don’t dance. My foot went a bit, on that {colour} rug. I’ve spoken to it.' },
     ] },
     { id: 'shed-same', to: 'bye', lines: [{ who: 'mara', text: 'All of it {colour}, so nobody can tell whose is whose. I’ve come out of it with some lovely saucepans.', mood: 'happy' }] },
@@ -269,7 +269,7 @@ quests.add({
     { id: 'deck', effects: [...toSite(SITE, CREW3, 'deck', ...notes3), openTool], lines: [{ who: 'mara', text: 'Seats for four, a light, and something the same colour as the walls, so it looks as if we meant it.', mood: 'happy' }] },
     { id: 'crew', effects: [...toSite(SITE, CREW3, 'crew', ...notes3), openTool], lines: [
       { who: 'mara', text: 'One for me and one for Finn. People will ask a hat anything.', mood: 'happy' },
-      { who: 'finn', text: 'I had a hat. It’s in the sea. We’re on good terms.' },
+      { who: 'finn', text: 'I’ve given four hats to the sea. We’re on good terms.' },
     ] },
     { id: 'door', effects: [...toSite(SITE, CREW3, 'end', ...notes3), cutTo(SITE, CREW3)], lines: [
       { who: 'mara', text: 'It swings shut. What’s the heaviest thing we’ve got?' },

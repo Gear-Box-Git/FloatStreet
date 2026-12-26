@@ -34,10 +34,10 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Wren about the forecast', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
-      id: 'seats', phase: 1, task: 'Set two seats face to face, with a table between', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'seats', phase: 1, task: 'Set two facing seats, with a table between', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const t = settings(game.store.state)[0];
-        return checklist([[!!t, 'A table, somewhere new. Buy one, or move one you have. The old spot has heard too much.'], [!!t?.pair, 'Two seats, close in, on opposite sides of it, so that they face each other. New or moved.'], [!!t?.between, 'Something on the table, so Wren has somewhere to look.']]);
+        return checklist([[!!t, 'A table: a new one, or one you have moved.'], [!!t?.pair, 'Two seats, new or moved, close in and facing across it.'], [!!t?.between, 'Something on the table, so Wren has somewhere to look.']]);
       },
       then: [{ do: 'run', fn: (g) => { const t = settings(g.store.state)[0]; if (t) setVars(g, ID, { thing: (items.find(t.between?.def ?? '')?.name ?? 'teapot').toLowerCase(), deck: t.table.at.kind === 'deck' }); } }, { do: 'step', step: 'end' }],
     },

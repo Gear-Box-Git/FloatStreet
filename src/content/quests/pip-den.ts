@@ -27,7 +27,7 @@ const posts = (s: Readonly<GameState>) => {
 const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.facts[`${ID}.end`]));
 
 quests.add({
-  id: ID, title: 'Headquarters', kind: 'favour', giver: 'pip', order: 11, visitors: ['pip'],
+  id: ID, title: 'Headquarters', kind: 'favour', giver: 'pip', order: 13, visitors: ['pip'],
   summary: 'Pip is on your deck, looking underneath things',
   when: (s) => s.facts['oda.home'] === true,
   answers: [
@@ -39,10 +39,10 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Pip what she is looking for', talk: { with: 'pip', start: 'hello' }, marker: () => ({ resident: 'pip' }) },
     {
-      id: 'den', phase: 1, task: 'Make Pip a den: a rug, a light and two small seats', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'den', phase: 1, task: 'Make Pip a den on a rug, indoors', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const d = dens(game.store.state)[0], n = d?.seats ?? 0;
-        return checklist([[!!d, 'Start with a rug, indoors.'], [n >= 2, `Put two small seats on a rug, close enough to whisper. Stools or armchairs, not dining chairs. ${n} so far.`], [!!d?.lit, 'A light right beside the rug, for reading secret things.']]);
+        return checklist([[!!d, 'Start with a rug, indoors.'], [n >= 2, `Two stools or armchairs on the rug, close enough to whisper. ${n} so far.`], [!!d?.lit, 'A light right beside the rug, for reading secret things.']]);
       },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, d = dens(s)[0], r = d && homeOf(s).rooms[placeOf(d.rug)]; if (r) setVars(g, ID, { colour: colourWord(d.rug.look.c[0]), room: rooms.get(r.def).kind }); } }, { do: 'step', step: 'end' }],
     },

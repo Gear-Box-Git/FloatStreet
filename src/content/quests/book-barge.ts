@@ -84,7 +84,7 @@ quests.add({
     { id: 'art', effects: [...toSite(SITE, CREW1, 'end', ...notes1), cutTo(SITE, CREW1)], lines: [
       { who: 'wren', text: 'This one’s swollen to the size of a dog. I’d pay money for that.', mood: 'surprised' },
       { who: 'ellis', text: 'It’s an atlas.' },
-      { who: 'wren', text: 'It’s called ‘Atlas’. It’s twelve shells. Stand back.' },
+      { who: 'wren', text: 'It’s called “Atlas”. It’s twelve shells. Stand back.' },
       { who: 'ellis', text: '…Could it go to somebody who’ll read it?' },
     ] },
     { id: 'again', lines: [{ who: 'ellis', text: 'I found chapter one of something under the pump. I’m quite invested now. How’s it going?' }], choices: [
@@ -101,11 +101,11 @@ quests.add({
       { who: 'oda', text: 'I’d have gone wavy a good deal later, if I’d had {colour} walls.' },
     ] },
     { id: 'end-art', to: 'bye', lines: [
-      { who: 'wren', text: 'Sold out. Theo took ‘Atlas’. He’s growing something in it.', mood: 'happy' },
+      { who: 'wren', text: 'Sold out. Theo took “Atlas”. He’s growing something in it.', mood: 'happy' },
       { who: 'ellis', text: 'I went to see it. It’s open at Peru. There’s a bean. I think it’s happier than it was.' },
     ] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ONE, { 'barge.books': answerOf(g.store.state, ONE) ?? 'art' }) }, thank(ONE, 'ellis', 12), thank(ONE, 'oda', 6), thank(ONE, 'wren', 4)], lines: [
-      { who: 'ellis', text: 'I’ve counted what’s left. Two thousand and six. I’ve only read eleven hundred of them, so it’s quite exciting.', mood: 'happy' },
+      { who: 'ellis', text: 'I’ve counted what’s left. Two thousand and six. I’ve only read eight hundred of them, so it’s quite exciting.', mood: 'happy' },
     ] },
   ],
   rewards: [{ do: 'shells', amount: 150 }],
@@ -149,7 +149,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Find out what the sign says', talk: { with: 'ellis', start: 'hello' }, marker: () => ({ resident: 'ellis' }) },
     {
-      id: 'read', phase: 1, task: 'Make a corner where nobody will talk to Ellis', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: SITE } }), marker: at('ellis'),
+      id: 'read', phase: 1, task: 'Make Ellis one quiet corner, by a window', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: SITE } }), marker: at('ellis'),
       goal: (g) => { const q = nook(g.store.state); return checklist([[!!q, 'A seat, indoors.'], [!!q?.window, 'Move the seat close to a window.'], [!!q?.lamp, 'A lamp beside the seat, for after dark.'], [!!q && q.seats <= 2, 'No more than two seats in that room, or people will hold meetings.']]); },
       then: [{ do: 'run', fn: (g) => setVars(g, TWO, { two: nook(g.store.state).seats > 1 }) }, { do: 'step', step: 'end' }, cutTo(SITE, CREW2)],
     },
@@ -159,7 +159,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const q = circle(g); setVars(g, TWO, { seats: q.seats, deck: q.deck }); } }, { do: 'step', step: 'end' }, cutTo(SITE, CREW2)],
     },
     {
-      id: 'loft', phase: 1, task: 'Build something on top of the barge, for Pip', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('ellis'),
+      id: 'loft', phase: 1, task: 'Build a room on top of the barge, for Pip', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('ellis'),
       goal: (g) => { const s = g.store.state, l = lofts(g, site(s)), fresh = new Set(freshRooms(s, TWO, site(s)).map((r) => r.id)); return checklist([[l.some((r) => fresh.has(r.id)), 'Set a room down on top of the ones that are there. An empty one will do.'], [l.some((r) => r.open), l[0]?.why ?? 'The stairs need some space.']]); },
       then: [{ do: 'step', step: 'den' }],
     },
@@ -201,7 +201,7 @@ quests.add({
     ] },
     { id: 'end', lines: [], go: (s) => { const v = varsOf(s, TWO), a = answerOf(s, TWO) ?? 'read'; return a === 'read' ? (v.two ? 'read-two' : 'read-one') : a === 'told' ? (v.deck ? 'told-deck' : 'told-in') : 'end-pip'; } },
     { id: 'read-one', to: 'bye', lines: [{ who: 'ellis', text: 'One seat. I sat in it at ten o’clock on Tuesday. What’s today?', mood: 'happy' }] },
-    { id: 'read-two', to: 'bye', lines: [{ who: 'ellis', text: 'Two seats. In case somebody else would like to not talk to me. Finn came. It was wonderful. Neither of us said so.', mood: 'happy' }] },
+    { id: 'read-two', to: 'bye', lines: [{ who: 'ellis', text: 'Two seats. In case somebody else would like to not talk to me. Finn came. He stayed till four and never said a word. It was wonderful.', mood: 'happy' }] },
     { id: 'told-in', to: 'bye', lines: [
       { who: 'oda', text: 'All {seats} seats full, and Ellis on the end, asking what happens.', mood: 'happy' },
       { who: 'ellis', text: 'You’d stopped in the middle!' },
@@ -275,28 +275,28 @@ quests.add({
     { id: 'drop', effects: [...toSite(SITE, CREW3, 'drop', noteOutside(THREE, site), noteItems(THREE, site)), openTool], lines: [{ who: 'oda', text: 'A little table, and something tall to do it behind. He’s a large man with a small secret. Allow for the man.', mood: 'happy' }] },
     { id: 'pardon', effects: [...toSite(SITE, CREW3, 'end', noteOutside(THREE, site), noteItems(THREE, site)), cutTo(SITE, CREW3)], lines: [
       { who: 'ellis', text: 'Um. Attention. All books are forgiven.' },
-      { who: 'oda', text: 'Louder, dear. Some of us have had ours since the war.' },
+      { who: 'oda', text: 'Louder, dear. Some of us have had ours since we could reach the shelf.' },
       { who: 'ellis', text: 'ALL BOOKS ARE FORGIVEN.', mood: 'surprised' },
       { who: 'oda', text: 'Good. I’ve got four.' },
     ] },
-    { id: 'again', lines: [{ who: 'ellis', text: 'Eleven times now. He’s started bringing a sandwich. How’s it coming along?' }], choices: [
+    { id: 'again', lines: [{ who: 'ellis', text: 'Twelve times now. He’s started bringing a sandwich. How’s it coming along?' }], choices: [
       { id: 'on', text: 'Keep him walking', icon: 'walk', tone: 'primary', effects: [openTool] },
       { id: 'front', text: 'Let’s make it look friendlier', icon: 'brush', tone: 'warm', when: (s) => answerOf(s, THREE) !== 'front', answer: 'front', to: 'front' },
       { id: 'drop', text: 'Let’s give him something to hide behind', icon: 'plant', tone: 'warm', when: (s) => answerOf(s, THREE) !== 'drop', answer: 'drop', to: 'drop' },
       { id: 'pardon', text: 'Let’s just forgive everybody', icon: 'heart', tone: 'plain', answer: 'pardon', to: 'pardon' },
     ] },
     { id: 'end', lines: [], go: (s) => { const a = answerOf(s, THREE) ?? 'pardon'; return a === 'drop' ? (varsOf(s, THREE).green ? 'drop-green' : 'drop-shelf') : `end-${a}`; } },
-    { id: 'end-front', to: 'book', lines: [{ who: 'finn', text: 'I came round the tenth time and it was {colour}. I thought, well, that’s never going to shout at me. So I went in.', mood: 'happy' }] },
+    { id: 'end-front', to: 'book', lines: [{ who: 'finn', text: 'I came round again and it was {colour}. I thought, well, that’s never going to shout at me. So I went in.', mood: 'happy' }] },
     { id: 'drop-green', to: 'book', lines: [{ who: 'finn', text: 'I did it at four in the morning, tucked in behind the leaves. Ellis was tucked in behind them already. We said good morning.' }] },
     { id: 'drop-shelf', to: 'book', lines: [{ who: 'finn', text: 'I did it at four in the morning, ducked down where nobody could see. Oda said “mind your back” from her bedroom window.' }] },
-    { id: 'end-pardon', to: 'book', lines: [{ who: 'oda', text: 'Thirty-one books came back by lunch. One of them was a tray. Finn waited until last, and put his down as if it were asleep.', mood: 'happy' }] },
+    { id: 'end-pardon', to: 'book', lines: [{ who: 'oda', text: 'Twenty-seven books came back by lunch. One of them was a tray. Finn waited until last, and put his down as if it were asleep.', mood: 'happy' }] },
     { id: 'book', go: (s) => { const u = s.facts['barge.use']; return u === 'told' || u === 'pip' ? `use-${u}` : 'use-read'; }, lines: [
-      { who: 'ellis', text: 'It’s called ‘How to Make Up Your Mind’.' },
+      { who: 'ellis', text: 'It’s called “How to Make Up Your Mind”.' },
       { who: 'finn', text: 'I couldn’t decide if I’d finished with it.' },
       { who: 'ellis', text: 'The fine comes to four thousand shells.' },
       { who: 'finn', text: 'Could I renew it?' },
     ] },
-    { id: 'use-read', to: 'bye', lines: [{ who: 'ellis', text: 'He’s had it in my quiet corner all afternoon. He’s on page four. He says there’s a lot in it.', mood: 'happy' }] },
+    { id: 'use-read', to: 'bye', lines: [{ who: 'ellis', text: 'He’s had it in my quiet corner all afternoon. He’s on the contents page. He says there’s a lot in it.', mood: 'happy' }] },
     { id: 'use-told', to: 'bye', lines: [{ who: 'oda', text: 'I read it out at four, to everybody. The ending’s left up to you, which I thought was cheek.', mood: 'happy' }] },
     { id: 'use-pip', to: 'bye', lines: [{ who: 'ellis', text: 'Pip’s got it next, upstairs. She’s already made up her mind. She wants to see how other people do it.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, THREE, { 'barge.open': answerOf(g.store.state, THREE) ?? 'pardon' }) }, thank(THREE, 'ellis', 16), thank(THREE, 'finn', 8), thank(THREE, 'oda', 6)], lines: [
@@ -318,7 +318,7 @@ smallTalk(
   { id: 'barge-read', who: 'ellis', lines: ['I had a lovely time today.', 'Who with?', 'Nobody. That was the lovely part.'], when: is('barge.use', 'read') },
   { id: 'barge-told', who: 'oda', lines: ['I left them on a cliff yesterday.', 'In the story?', 'I should hope so.'], when: is('barge.use', 'told') },
   { id: 'barge-pip', who: 'pip', lines: ['Did you know drains can sing?', 'Where did you read that?', 'Upstairs. You’re not allowed.'], when: is('barge.use', 'pip') },
-  { id: 'barge-finn', who: 'finn', lines: ['I’ve started page five.', 'What’s it say?', 'It says to take my time. Finally, some sense.'], when: open },
+  { id: 'barge-finn', who: 'finn', lines: ['I’ve got as far as page one.', 'What’s it say?', 'It says to take my time. Finally, some sense.'], when: open },
   { id: 'barge-stamp', lines: ['Ellis has stamped my hand.', 'What does it say?', 'I’m due back on the ninth.'], when: open },
 );
 habits(

@@ -34,7 +34,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Go and see Oda about the owls', talk: { with: 'oda', start: 'hello' }, marker: () => ({ house: HOUSE, resident: 'oda' }) },
     {
-      id: 'window', phase: 1, task: 'Give the owls a shelf by one of Oda’s windows', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
+      id: 'window', phase: 1, task: 'Put a shelf by a window at Oda’s', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
       goal: (game) => {
         const s = game.store.state, h = oda(s), p = perches(s)[0];
         return checklist([[!!p, 'A shelf, a cabinet or a table, right beside a window at Oda’s. New, or moved.'], [!!p && roomy(h, p), 'Something longer. That holds four owls, and the other seven would notice.'], [!!p && leafy(h, p), 'A plant beside it, or on it. They’re owls. They’d like a tree.']]);
@@ -46,7 +46,7 @@ quests.add({
       id: 'dark', phase: 1, task: 'Paint one of Oda’s rooms for owls', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
       goal: (game) => {
         const s = game.store.state, d = dens(s);
-        return checklist([[d.length > 0, 'Paint the walls of a room at Oda’s dark. Navy, bottle, wine: the colours of two in the morning.'], [d.some((r) => moonlit(s, r)), 'Owls need a moon. Add a lamp in there, or give the one it has a new colour.']]);
+        return checklist([[d.length > 0, 'Paint one room’s walls dark: navy, bottle or wine. Two in the morning, roughly.'], [d.some((r) => moonlit(s, r)), 'Owls need a moon. Add a lamp in there, or give the one it has a new colour.']]);
       },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, r = dens(s).find((q) => moonlit(s, q)); if (r) setVars(g, ID, { colour: colourWord(r.wall.c[0]), pattern: !!r.wall.print || /stripe|sprig|scallop/.test(r.wallStyle) }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ house: HOUSE }),

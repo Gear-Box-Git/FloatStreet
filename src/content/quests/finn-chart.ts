@@ -26,12 +26,12 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Finn what he’s got there', talk: { with: 'finn', start: 'hello' }, marker: () => ({ resident: 'finn' }) },
     {
-      id: 'wall', phase: 1, task: 'Paint a wall like Finn’s sea, and hang something on it', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'decorate' }),
-      goal: (game) => { const s = game.store.state, r = seaRooms(s); return checklist([[r.length > 0, 'Repaint a room’s walls in a colour the sea might be: blue, green, grey or anything between.'], [r.some((q) => !!hung(s, q)), 'Now hang something in there: a picture, a mirror or a shelf.']]); },
+      id: 'wall', phase: 1, task: 'Paint a room the colour of Finn’s sea', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      goal: (game) => { const s = game.store.state, r = seaRooms(s); return checklist([[r.length > 0, 'Repaint a room’s walls like the sea: blue, green or grey.'], [r.some((q) => !!hung(s, q)), 'Now hang something in there: a picture, a mirror or a shelf.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, r = seaRooms(s).find((q) => !!hung(s, q)); if (r) setVars(g, ID, { colour: colourWord(r.wall.c[0]), deep: DEEP.has(colourWord(r.wall.c[0])) }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'table', phase: 1, task: 'Set up a table and lamp, for looking into it', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'table', phase: 1, task: 'Set up a table, a lamp and two seats', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const t = tables(game.store.state)[0]; return checklist([[!!t, 'Start with a table: a new one, or one you have moved or painted.'], [!!t?.light, 'Put a lamp on it, or right beside it.'], [(t?.seats ?? 0) >= 2, `Seats for two, close to the table. ${t?.seats ?? 0} so far.`]]); },
       then: [{ do: 'run', fn: (g) => setVars(g, ID, { crowd: (tables(g.store.state)[0]?.seats ?? 2) >= 3 }) }, { do: 'step', step: 'ellis' }],
     },

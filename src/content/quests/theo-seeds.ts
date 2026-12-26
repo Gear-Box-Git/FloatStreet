@@ -32,13 +32,13 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Theo about the wheelbarrow', talk: { with: 'theo', start: 'hello' }, marker: () => ({ resident: 'theo' }) },
     {
-      id: 'indoors', phase: 1, task: 'Give six of Theo’s seedlings a home indoors', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
-      goal: (game) => { const p = young(game.store.state, false); return checklist([[p.length >= 6, `Six plants indoors, on tables, shelves or the floor. ${p.length} so far. Theo’s are in your chest.`], [roomsUsed(p) >= 2, 'Use two rooms or more. All together, they egg each other on.']]); },
+      id: 'indoors', phase: 1, task: 'Find six of the seedlings room indoors', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      goal: (game) => { const p = young(game.store.state, false); return checklist([[p.length >= 6, `Six plants indoors. ${p.length} so far. Theo’s are in your chest.`], [roomsUsed(p) >= 2, 'Use two rooms or more. All together, they egg each other on.']]); },
       then: [{ do: 'run', fn: (g) => { const n = roomsUsed(young(g.store.state, false)); setVars(g, ID, { rooms: n }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'deck', phase: 1, task: 'Plant a row on deck, with a seat to worry on', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
-      goal: (game) => { const s = game.store.state, n = row(s).length; return checklist([[n >= 3, `Three or more in a straight row, out on the deck. ${n} so far. The boxes are in your chest.`], [!!perch(s), 'Put a seat beside the row, so Theo can keep an eye on them.']]); },
+      id: 'deck', phase: 1, task: 'Set out a row on deck, with a seat', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      goal: (game) => { const s = game.store.state, n = row(s).length; return checklist([[n >= 3, `Three in a straight row on deck. ${n} so far. The boxes are in your chest.`], [!!perch(s), 'Put a seat beside the row, so Theo can keep an eye on them.']]); },
       then: [{ do: 'run', fn: (g) => { const p = perch(g.store.state); if (p) setVars(g, ID, { seat: shortName(p.def), colour: colourWord(p.look.c[0]), two: /bench|sofa/.test(p.def) }); } }, { do: 'step', step: 'end' }],
     },
     { id: 'each', phase: 1, task: 'See if Mara will take one', talk: { with: 'mara', start: 'mara' }, marker: () => ({ resident: 'mara' }) },

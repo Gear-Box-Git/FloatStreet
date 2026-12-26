@@ -8,7 +8,7 @@ const mine = (p: Play, def: string) => Object.values(p.s.houses.home.items).find
 playQuest('bottle-1', {
   table: [{ say: ['table'], make: hands((p) => { const t = stand(p, 'desk', 'deck', 8, 11); top(p, 'cooking-pot', t, -0.4); top(p, 'book-mug', t, 0); top(p, 'table-lamp', t, 0.45); }), also: 'Exhibit B is your cooking pot' }],
   sleuth: [
-    { say: ['sleuth'], make: hands((p) => { dress(p, 'pip', 'coat', 'coat-reefer', 'red'); dress(p, 'pip', 'hat', 'hat-beanie', 'ink'); }), also: 'that red coat' },
+    { say: ['sleuth'], make: hands((p) => { dress(p, 'pip', 'coat', 'coat-reefer', 'red'); dress(p, 'pip', 'hat', 'hat-beanie', 'ink'); }), also: 'in the red coat' },
     { say: ['sleuth'], make: hands((p) => { dress(p, 'pip', 'coat', 'coat-reefer', 'slate'); dress(p, 'pip', 'glasses', 'glasses-round', 'ink'); }), also: 'the grey coat' },
   ],
   guess: [{ say: ['guess'], also: 'nine endings' }],

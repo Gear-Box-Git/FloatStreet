@@ -18,7 +18,7 @@ const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.fact
 const more = (n: number) => (n === 1 ? 'One more plant' : `${n} more plants`);
 
 quests.add({
-  id: ID, title: 'Four hundred of your house', kind: 'favour', giver: 'wren', order: 10, visitors: ['wren', 'finn'],
+  id: ID, title: 'Four hundred of your house', kind: 'favour', giver: 'wren', order: 15, visitors: ['wren', 'finn'],
   summary: 'Wren is framing your house with their fingers',
   when: (s) => s.facts['oda.home'] === true,
   answers: [
@@ -30,7 +30,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Wren what the fingers are for', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
-      id: 'paint', phase: 1, task: 'Give the outside new walls, and one more new thing', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'build' }),
+      id: 'paint', phase: 1, task: 'Repaint the outside walls, and one thing more', talk: { with: 'wren', start: 'again' }, tool: () => ({ mode: 'build' }),
       goal: (game) => { const c = changed(game.store.state); return checklist([[c.walls, 'Change the outside walls: a new colour, a print, or new boards.'], [!!c.other, 'Now one more thing that shows. The roof, porch, hull, deck, railing or flag.']]); },
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, e = homeOf(s).exterior; setVars(g, ID, { colour: colourWord(e.sidingLook.c[0]), bold: isLoud(e.sidingLook.c[0]) || !!e.sidingLook.print, thing: changed(s).other ?? 'roof' }); } }, { do: 'step', step: 'end' }],
     },

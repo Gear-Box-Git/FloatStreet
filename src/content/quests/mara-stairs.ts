@@ -28,13 +28,13 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Mara about the bucket', talk: { with: 'mara', start: 'hello' }, marker: () => ({ resident: 'mara' }) },
     {
-      id: 'up', phase: 1, task: 'Build a room upstairs, for Mara to look out of', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
+      id: 'up', phase: 1, task: 'Build Mara a room upstairs', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
       goal: (game) => { const s = game.store.state; return checklist([[lookouts(s).length > 0, full(s) ? 'Your raft is full of rooms. Drag one of them on top of the others instead.' : 'Drag a small room, such as a study, on top of the living room. It needs rooms under all of it.']]); },
       then: [{ do: 'run', fn: (g) => { const r = lookouts(g.store.state)[0], kind = r ? rooms.get(r.def).kind : 'study'; setVars(g, ID, { kind, room: CALLED[kind] ?? kind, colour: colourWord(r?.wall.c[0] ?? 'white') }); } }, { do: 'step', step: 'end' }],
       marker: (s) => ({ house: s.player.house }),
     },
     {
-      id: 'roof', phase: 1, task: 'Give the house a different roof, for climbing', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
+      id: 'roof', phase: 1, task: 'Give the house a different shape of roof', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'build' }),
       goal: (game) => { const s = game.store.state; return checklist([[homeOf(s).exterior.roof !== varsOf(s, ID).roof, 'Under Roofs, choose a different shape. A new colour alone won’t get her any higher.']]); },
       then: [{ do: 'run', fn: (g) => setVars(g, ID, { barn: homeOf(g.store.state).exterior.roof === 'roof-barn' }) }, { do: 'step', step: 'end' }],
       marker: (s) => ({ house: s.player.house }),
@@ -45,7 +45,7 @@ quests.add({
   talk: [
     {
       id: 'hello', effects: [remember(ID, 'up', (s) => upstairs(s).map(spot).join('|')), remember(ID, 'roof', (s) => homeOf(s).exterior.roof)], lines: [
-        { who: 'mara', text: 'Four years I’ve lived here, and I’ve never once seen over that boathouse.' },
+        { who: 'mara', text: 'I’ve been in that boathouse, and I’ve been under it, and I’ve never once seen over it.' },
         { who: 'player', text: 'What do you think’s there?' },
         { who: 'mara', text: 'Could be anything. Could be another boathouse. And then I’d have to know what’s over that one.', mood: 'tired' },
       ], go: (s) => (upstairs(s).length ? 'gutter' : 'bucket'),

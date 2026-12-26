@@ -23,15 +23,15 @@ quests.add({
   when: (s) => s.facts['oda.home'] === true,
   answers: [
     { id: 'boat', label: 'Something it won’t walk past', designed: true, legacy: 'The heron goes the long way round your raft.' },
-    { id: 'dress', label: 'Dress Theo so it thinks again', designed: true, legacy: 'Bees follow Theo home.' },
+    { id: 'dress', label: 'Dress Theo so it thinks again', designed: true, legacy: 'Ladybirds follow Theo home.' },
     { id: 'oda', label: 'Ask Oda, who knows the heron', designed: false, legacy: 'Clement has his stories at Oda’s, standing up.' },
   ],
   start: 'hello',
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Theo about the heron', talk: { with: 'theo', start: 'hello' }, marker: () => ({ resident: 'theo' }) },
     {
-      id: 'boat', phase: 1, task: 'Paint the hull, railing or flag to frighten a heron', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'build' }),
-      goal: (game) => { const c = changed(game.store.state); return checklist([[c.length > 0, 'Give the hull, the railing or the flag a new colour. They’re all under Deck and hull.'], [!!c[0]?.loud, 'Louder. Buoy red, lifejacket orange, marigold: a colour you could hear.']]); },
+      id: 'boat', phase: 1, task: 'Paint the hull, railing or flag, loudly', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'build' }),
+      goal: (game) => { const c = changed(game.store.state); return checklist([[c.length > 0, 'Repaint the hull, railing or flag. They’re under Deck and hull.'], [!!c[0]?.loud, 'Louder. Buoy red, lifejacket orange, marigold: a colour you could hear.']]); },
       then: [{ do: 'run', fn: (g) => { const c = changed(g.store.state)[0]; setVars(g, ID, { part: c?.part ?? 'flag', colour: colourWord(c?.loud ?? 'red') }); } }, { do: 'step', step: 'end' }],
     },
     {
@@ -81,7 +81,7 @@ quests.add({
     { id: 'boat-flag', to: 'bye', lines: [{ who: 'theo', text: 'It can’t bear that {colour} flag. It’s two rafts along, with its back to us, eating a reed very pointedly.', mood: 'happy' }] },
     { id: 'end-dress', lines: [{ who: 'theo', text: 'I went out at dawn. It looked at me. I looked at me. We both took a step back.', mood: 'happy' }], go: (s) => (varsOf(s, ID).hat ? 'dress-hat' : 'dress-bare') },
     { id: 'dress-hat', to: 'bye', lines: [{ who: 'theo', text: 'Then I took the hat off, to be polite. I think it thought my head came off. It went straight up, like a deckchair.' }] },
-    { id: 'dress-bare', to: 'bye', lines: [{ who: 'theo', text: 'The bees love it, though. I’ve been a flower since about nine. I haven’t liked to sit down.' }] },
+    { id: 'dress-bare', to: 'bye', lines: [{ who: 'theo', text: 'The ladybirds love it, though. I’ve been a hedge since about nine. I haven’t liked to sit down.' }] },
     { id: 'end-oda', to: 'bye', lines: [{ who: 'theo', text: 'It left half way through a chive and went straight to her window. It’s called Clement? I’ve been calling it “please”.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ID, { [`${ID}.end`]: answerOf(g.store.state, ID) ?? 'oda' }) }, thank(ID, 'theo', 12)], lines: [
       { who: 'theo', text: 'The seedlings have been very brave. I’ve told them all so, one by one. It took the afternoon.' },
@@ -94,7 +94,7 @@ quests.add({
 
 smallTalk(
   { id: 'heron-boat', who: 'theo', lines: ['The heron’s learned to look at your raft sideways.', 'Is that progress?', 'It’s respect.'], when: ended('boat') },
-  { id: 'heron-dress', who: 'theo', lines: ['A bee followed me home again.', 'What did you do?', 'Put a saucer out. It’s got my sleeve now.'], when: ended('dress') },
+  { id: 'heron-dress', who: 'theo', lines: ['A ladybird followed me home again.', 'What did you do?', 'Put a saucer out. It’s got my sleeve now.'], when: ended('dress') },
   { id: 'heron-oda', who: 'oda', lines: ['Clement was late today.', 'Who’s Clement?', 'Tall. Grey. Listens standing up.'], when: ended('oda') },
   { id: 'heron-lettuce', who: 'theo', lines: ['The lettuces have grown back.', 'All of them?', 'The brave ones first.'], when: ended('boat', 'dress', 'oda'), mood: 'happy' },
 );

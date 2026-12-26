@@ -34,7 +34,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Ellis what he’s writing', talk: { with: 'ellis', start: 'hello' }, marker: () => ({ resident: 'ellis' }) },
     {
-      id: 'desk', phase: 1, task: 'Find Ellis a desk at a window, with a light', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'desk', phase: 1, task: 'Give Ellis a desk and lamp by a window', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const d = desks(game.store.state)[0]; return checklist([[!!d, 'Start with a desk or a table: a new one, or one you have moved.'], [!!d?.view, 'Put it right by a window, so he can look up and seem thoughtful.'], [!!d?.seat, 'Pull a seat up to it.'], [!!d?.light, 'Add a lamp, on the desk or beside it.']]); },
       then: [{ do: 'run', fn: (g) => { const d = desks(g.store.state)[0]; if (d) setVars(g, ID, { colour: colourWord(d.desk.look.c[0]), things: d.things }); } }, { do: 'step', step: 'read' }],
     },
@@ -75,7 +75,7 @@ quests.add({
       { id: 'postcard', text: 'Honestly? Send a postcard', icon: 'picture', tone: 'plain', answer: 'postcard', to: 'postcard' },
     ] },
     { id: 'read', lines: [], go: (s) => (answerOf(s, ID) === 'dress' ? `read-${varsOf(s, ID).bit ?? 'coat'}` : `read-${answerOf(s, ID) ?? 'desk'}`) },
-    { id: 'read-desk', lines: [{ who: 'ellis', text: '“Dear Clem, I am writing this at a table by a window. It is {colour}.” That took an hour. But every word of it’s true.' }], go: (s) => (varsOf(s, ID).things ? 'desk-things' : 'desk-bare') },
+    { id: 'read-desk', lines: [{ who: 'ellis', text: '“Dear Fran, I am writing this at a table by a window. It is {colour}.” That took an hour. But every word of it’s true.' }], go: (s) => (varsOf(s, ID).things ? 'desk-things' : 'desk-bare') },
     { id: 'desk-things', to: 'sign', lines: [{ who: 'ellis', text: 'Then I moved everything on it to the left. Then back. I gather that’s most of writing.' }] },
     { id: 'desk-bare', to: 'sign', lines: [{ who: 'ellis', text: 'There was nothing else on it to fiddle with. So I had to write the rest.' }] },
     { id: 'read-coat', to: 'sign', lines: [{ who: 'ellis', text: 'It was the coat. I put my hands in the pockets, and when I took them out again I’d thought of something.', mood: 'happy' }] },
@@ -92,7 +92,7 @@ quests.add({
       { who: 'ellis', text: 'She’s answered. By the same boat. She must have had it ready.', mood: 'surprised' },
       { who: 'ellis', text: 'She thought it was her turn. Six years, {me}. She says she couldn’t think how to begin.' },
     ], go: (s) => `reply-${varsOf(s, ID).signed ?? 'love'}` },
-    { id: 'reply-love', to: 'bye', lines: [{ who: 'ellis', text: 'It’s signed “Love, Clem”. And underneath, “obviously”.', mood: 'happy' }] },
+    { id: 'reply-love', to: 'bye', lines: [{ who: 'ellis', text: 'It’s signed “Love, Fran”. And underneath, “obviously”.', mood: 'happy' }] },
     { id: 'reply-still', to: 'bye', lines: [{ who: 'ellis', text: 'It’s signed “Still your sister”. And then, in brackets, “I checked”.', mood: 'happy' }] },
     { id: 'reply-soon', to: 'bye', lines: [{ who: 'ellis', text: 'It’s signed “More sooner”. She always was competitive.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ID, { [`${ID}.end`]: answerOf(g.store.state, ID) ?? 'desk' }) }, thank(ID, 'ellis', 12)], lines: [
@@ -100,7 +100,7 @@ quests.add({
     ] },
   ],
   rewards: [{ do: 'shells', amount: 90 }, { do: 'unlock', key: 'opening:win-tall' }],
-  rewardText: 'A tall window, copied from a drawing of Clem’s. 90 shells.',
+  rewardText: 'A tall window, copied from a drawing of Fran’s. 90 shells.',
 });
 
 smallTalk(

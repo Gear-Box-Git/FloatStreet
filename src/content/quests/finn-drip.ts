@@ -19,7 +19,7 @@ const topOf = (s: Readonly<GameState>) => { const o = outfitOf(s, 'finn'), t = o
 const ended = (how: string) => (s: GameState) => s.facts[`${ID}.end`] === how;
 
 quests.add({
-  id: ID, title: 'Two quick ones and a late one', kind: 'favour', giver: 'finn', order: 8, visitors: ['finn'],
+  id: ID, title: 'Two quick ones and a late one', kind: 'favour', giver: 'finn', order: 7, visitors: ['finn'],
   summary: 'Finn is on your deck, nodding along to nothing',
   when: (s) => s.facts['oda.home'] === true,
   answers: [
@@ -39,7 +39,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, b = berths(s)[0]; if (b) setVars(g, ID, { colour: colourWord(b.look.c[0]), sofa: !isGrownBed(b), shared: inPlace(homeOf(s), placeOf(b)).filter(isGrownBed).length > 1 }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'dress', phase: 1, task: 'Find Finn something to sleep in, with a hat', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'finn' } }),
+      id: 'dress', phase: 1, task: 'Dress Finn for bed, with a hat', talk: { with: 'finn', start: 'again' }, tool: () => ({ mode: 'dress', args: { resident: 'finn' } }),
       goal: (game) => {
         const s = game.store.state, o = outfitOf(s, 'finn');
         return checklist([[!!o.hat, 'A hat first. That’s where it lands.'], [!o.coat, 'Coat off. He’ll only lie there going through the pockets.'], [topOf(s) !== varsOf(s, ID).top, 'A fresh top, in any colour. He’s had that shirt on since the herring.']]);
@@ -88,7 +88,7 @@ quests.add({
     { id: 'dress-print', to: 'bye', lines: [{ who: 'finn', text: 'And a pattern. In bed. I felt as if I was expected somewhere.' }] },
     { id: 'dress-plain', to: 'bye', lines: [{ who: 'finn', text: 'I looked very well in the {colour}. It was wasted on the dark.' }] },
     { id: 'end-stories', to: 'bye', lines: [
-      { who: 'finn', text: 'That’s eleven fish, and it’s getting light. I told you the last one twice.' },
+      { who: 'finn', text: 'That’s seventeen fish, and it’s getting light. I told you the last one twice.' },
       { who: 'finn', text: 'You asked a question the second time. That was good of you.', mood: 'happy' },
     ] },
     { id: 'bye', effects: [{ do: 'run', fn: dayClothes }, { do: 'run', fn: (g: Game) => setFacts(g, ID, { [`${ID}.end`]: answerOf(g.store.state, ID) ?? 'stories' }) }, thank(ID, 'finn', 12)], lines: [

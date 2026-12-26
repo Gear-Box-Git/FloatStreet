@@ -26,7 +26,7 @@ const corners = (s: Readonly<GameState>) => {
 const ended = (...how: string[]) => (s: GameState) => how.includes(String(s.facts[`${ID}.end`]));
 
 quests.add({
-  id: ID, title: 'One forearm out', kind: 'favour', giver: 'mara', order: 13,
+  id: ID, title: 'One forearm out', kind: 'favour', giver: 'mara', order: 11,
   summary: 'Mara is measuring the kitchen with her arm',
   when: (s) => s.facts['oda.home'] === true && livesHere(s, 'mara') && Object.values(s.residents).filter((r) => r.home === s.player.house).length > 1,
   answers: [
@@ -43,10 +43,10 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const b = benches(g.store.state)[0]; setVars(g, ID, { deck: b?.at.kind === 'deck' }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'corner', phase: 1, task: 'Make Mara a workshop, or a corner of one, in her colours', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'corner', phase: 1, task: 'Make Mara a workshop in her colours', talk: { with: 'mara', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, c = corners(s)[0];
-        return checklist([[!!c, 'It starts with a workbench, indoors.'], [(c?.count ?? 0) >= 2, `Now make it hers. New or repainted things in ${inWords(s)}: the bench, a stool, a rug. ${c?.count ?? 0} of three so far.`], [(c?.count ?? 0) >= 3, `One more thing in ${c ? colourWord(c.colour) : 'her colour'}. Walls and floors count.`]]);
+        return checklist([[!!c, 'It starts with a workbench, indoors.'], [(c?.count ?? 0) >= 2, `Three things in there in ${inWords(s)}, new or repainted. ${c?.count ?? 0} so far.`], [(c?.count ?? 0) >= 3, `One more thing in ${c ? colourWord(c.colour) : 'her colour'}. Walls and floors count.`]]);
       },
       then: [{ do: 'run', fn: (g) => { const c = corners(g.store.state)[0]; if (c) setVars(g, ID, { colour: colourWord(c.colour), whole: rooms.get(c.room.def).kind === 'workshop' }); } }, { do: 'step', step: 'end' }],
     },

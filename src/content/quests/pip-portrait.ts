@@ -27,7 +27,7 @@ const be = (what: Trade): Effect[] => [{ do: 'set', key: 'be', value: what }];
 const dressUp: Effect[] = [{ do: 'step', step: 'dress' }, openTool];
 
 quests.add({
-  id: ID, title: 'Mostly elbow', kind: 'favour', giver: 'pip', order: 20, visitors: ['pip', 'theo'],
+  id: ID, title: 'Mostly elbow', kind: 'favour', giver: 'pip', order: 25, visitors: ['pip', 'theo'],
   summary: 'Pip is on your deck, practising her face',
   when: (s) => s.facts['oda.home'] === true,
   answers: [

@@ -89,7 +89,7 @@ quests.add({
       instead(ONE, 'ferry', 'You could write on the ferry', 'flag', 'plain'),
     ] },
     { id: 'end', lines: [], go: (s) => { const v = varsOf(s, ONE), a = answerOf(s, ONE); return a === 'study' ? (v.study ? 'study-room' : 'study-wall') : a === 'coat' ? (v.loud ? 'coat-loud' : 'coat-quiet') : 'end-ferry'; } },
-    { id: 'study-room', to: 'bye', lines: [{ who: 'ellis', text: 'A study. I went in, shut the door and wrote “Chapter One”. Then I had to come out and tell somebody.', mood: 'happy' }] },
+    { id: 'study-room', to: 'bye', lines: [{ who: 'ellis', text: 'A study. I wrote “Chapter One” and underlined it. Then I took out the underlining. It’s going terribly well.', mood: 'happy' }] },
     { id: 'study-wall', to: 'bye', lines: [{ who: 'ellis', text: 'I looked at that wall for three hours. It’s {colour}. It’s very good. There’s a wall in the book now.', mood: 'happy' }] },
     { id: 'coat-loud', to: 'bye', lines: [{ who: 'ellis', text: 'You can’t follow anybody in that {colour}. So I stood still, and they all came up and told me things. It’s much quicker.', mood: 'happy' }] },
     { id: 'coat-quiet', to: 'bye', lines: [{ who: 'ellis', text: 'I followed a man for an hour in that {colour} coat. It was Finn. He bought some string, and then he bought me a tea.', mood: 'happy' }] },
@@ -133,7 +133,7 @@ quests.add({
       id: 'reading', phase: 1, task: 'Set out Oda’s place for a reading', talk: { with: 'oda', start: 'again' }, tool: () => ({ mode: 'decorate', args: { house: HOUSE } }),
       goal: (game) => {
         const a = audiences(game.store.state)[0], way = odaCanGetHome(game);
-        return checklist([[(a?.seats ?? 0) >= 3, `Three seats together at Oda’s, in a room or on the deck. New ones, or hers moved. ${a?.seats ?? 0} so far.`], [!!a?.lamp, 'A lamp with them, to read by.'], [way.done, way.hint ?? 'Leave Oda a way through.']]);
+        return checklist([[(a?.seats ?? 0) >= 3, `Three seats together at Oda’s, new or moved. ${a?.seats ?? 0} so far.`], [!!a?.lamp, 'A lamp with them, to read by.'], [way.done, way.hint ?? 'Leave Oda a way through.']]);
       },
       then: [{ do: 'run', fn: (g) => { const a = audiences(g.store.state)[0]; if (a) setVars(g, TWO, { colour: colourWord(a.lamp?.look.c[0] ?? 'cream'), deck: a.place === 'deck' }); } }, { do: 'step', step: 'end' }],
       marker: () => ({ house: HOUSE }),
@@ -247,7 +247,7 @@ quests.add({
       then: [{ do: 'step', step: 'end' }],
     },
     {
-      id: 'cover', phase: 1, task: 'Design a cover: try it on something in the house', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'cover', phase: 1, task: 'Try a cover out on something indoors', talk: { with: 'ellis', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const c = covers(game.store.state)[0];
         return checklist([[!!c, 'Put a print on something indoors: a rug, an armchair, the curtains.'], [!!c?.own, 'Now choose its colours yourself. Two different ones, and not the ones it came in.']]);
@@ -315,7 +315,7 @@ quests.add({
     ], go: (s) => `to-${['study', 'coat'].includes(String(s.facts['page.where'])) ? s.facts['page.where'] : 'ferry'}` },
     { id: 'to-study', to: 'bye', lines: [{ who: 'ellis', text: 'I’ve dedicated it to a wall. It gave me a great deal of support.' }] },
     { id: 'to-coat', to: 'bye', lines: [{ who: 'ellis', text: 'I’ve dedicated it to a coat. It did most of the listening.' }] },
-    { id: 'to-ferry', to: 'bye', lines: [{ who: 'ellis', text: 'I’ve dedicated it to the four-fifteen. It was late once, and that’s chapter nine.' }] },
+    { id: 'to-ferry', to: 'bye', lines: [{ who: 'ellis', text: 'I’ve dedicated it to the four o’clock boat. It was late once, and that’s chapter nine.' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, THREE, { 'page.end': answerOf(g.store.state, THREE) ?? 'shelf' }) }, thank(THREE, 'ellis', 16), thank(THREE, 'oda', 8)], lines: [
       { who: 'ellis', text: 'You’re in it, you know. You’re not called {me}.' },
       { who: 'player', text: 'Which page?' },

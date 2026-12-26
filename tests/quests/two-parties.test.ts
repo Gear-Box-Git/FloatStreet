@@ -21,7 +21,7 @@ playQuest('two-parties-1', {
     { say: ['juno'], make: (p) => { clear(p); act(p, 'room.style', { house: 'home', room: living, part: 'floor', look: look('teal') }); }, also: ['That teal floor', 'the chorus'] },
     { say: ['juno'], make: (p) => { clear(p); add(p, 'home', 'pendant-lamp', inRoom(living), 2.4, 2.2); }, also: 'The rest is napkins' },
   ],
-  hats: [{ say: ['hats'], also: ['raise my hat', 'with their sandwich in it'] }],
+  hats: [{ say: ['hats'], also: ['raise my hat', 'with her sandwich in it'] }],
 }, luggage);
 
 const ground = (p: Play) => act(p, 'exterior.set', { house: 'home', patch: { flagLook: look('lagoon', 'white', 'white'), hullLook: look('lagoon', 'white', 'soot') } });
@@ -38,7 +38,7 @@ const over = (p: Play) => { expect(feud(p)).toBe(false); expect(p.s.facts['flag.
 playQuest('two-parties-3', {
   one: [{ say: ['one'], before: was({ 'parties.side': 'wren', 'parties.bunting': 'envoy' }), make: (p) => { three(p, look('violet')); add(p, 'home', 'floor-lamp', deck, 11.5, 10.6); }, also: ['about sandwiches', 'All that violet', 'me letting it go'], then: over }],
   contest: [
-    { say: ['contest'], before: was({ 'parties.side': 'juno', 'parties.bunting': 'deck' }), make: (p) => { dress(p, 'ellis', 'party', 'hat', 'hat-sunhat', 'plum'); dress(p, 'ellis', 'party', 'coat', 'coat-blazer', 'plum'); }, also: ['stopped missing the jetty', 'Ellis gave us nine', 'plum hat', 'From above'], then: (p) => { over(p); expect(p.s.residents.ellis.wearing).toBe('everyday'); } },
+    { say: ['contest'], before: was({ 'parties.side': 'juno', 'parties.bunting': 'deck' }), make: (p) => { dress(p, 'ellis', 'party', 'hat', 'hat-sunhat', 'plum'); dress(p, 'ellis', 'party', 'coat', 'coat-blazer', 'plum'); }, also: ['I said the house did', 'Ellis gave us nine', 'plum hat', 'From above'], then: (p) => { over(p); expect(p.s.residents.ellis.wearing).toBe('everyday'); } },
     { say: ['contest'], before: was({ 'parties.side': 'hats', 'parties.bunting': 'tell' }), make: (p) => { dress(p, 'mara', 'party', 'hat', 'hat-beanie', 'sage'); dress(p, 'mara', 'party', 'top', 'top-shirt', 'olive'); }, also: ['Nice hat', 'You gave us nine', 'Bring both'], then: over },
   ],
   queue: [{ say: ['queue'], before: was({ 'parties.side': 'hats', 'parties.bunting': 'tell' }), also: ['So we went out and joined it'], then: over }],

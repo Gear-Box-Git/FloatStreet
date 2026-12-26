@@ -22,7 +22,7 @@ const corner = (p: Play) => { add(p, H, 'armchair', FORE, 1.6, 0.7); add(p, H, '
 playQuest('book-barge-2', {
   read: [
     { say: ['read'], make: corner, also: ['on Tuesday', 'twelve rooms'], then: (p) => expect(p.s.houses.home.raft.maxRooms).toBe(12) },
-    { say: ['read'], make: (p) => { corner(p); add(p, H, 'stool', FORE, 2.6, 0.5); }, also: 'Neither of us said so' },
+    { say: ['read'], make: (p) => { corner(p); add(p, H, 'stool', FORE, 2.6, 0.5); }, also: 'never said a word' },
   ],
   told: [
     { say: ['told'], make: (p) => { add(p, H, 'rug-check', AFT, 2, 1.8); for (const [x, z] of [[0.6, 0.5], [1.5, 0.5], [2.4, 0.5], [3.3, 0.5]]) add(p, H, 'stool', AFT, x, z); }, also: 'All 4 seats' },

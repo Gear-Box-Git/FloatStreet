@@ -31,7 +31,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Noor what’s behind her', talk: { with: 'noor', start: 'hello' }, marker: () => ({ resident: 'noor' }) },
     {
-      id: 'table', phase: 1, task: 'Lay a table all in one colour, to hide a cake on', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'table', phase: 1, task: 'Lay a table all in one colour', talk: { with: 'noor', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const t = spreads(game.store.state)[0], n = t?.on.length ?? 0, k = t?.alike.count ?? 0; return checklist([[n >= 3, `Put three things or more on one table. ${n} so far.`], [n > 0 && k === n, `Everything on it has to share a colour. ${k} of ${n} do.`]]); },
       then: [{ do: 'run', fn: (g) => { const t = spreads(g.store.state)[0]; if (t) setVars(g, ID, { colour: colourWord(t.alike.colour), deck: placeOf(t.t) === 'deck' }); } }, { do: 'step', step: 'end' }],
     },
@@ -68,7 +68,7 @@ quests.add({
       { who: 'player', text: 'One mouthful.' },
       { who: 'noor', text: '…I could put everything I know into one mouthful.', mood: 'surprised' },
     ] },
-    { id: 'again', lines: [{ who: 'noor', text: 'The captain walked past. I said it was a wardrobe. The captain said it was a lovely wardrobe.', mood: 'tired' }], choices: [
+    { id: 'again', lines: [{ who: 'noor', text: 'The captain walked past. I said it was a wardrobe. He said it was a lovely wardrobe.', mood: 'tired' }], choices: [
       { id: 'on', text: 'Keep saying wardrobe. Nearly there', icon: 'tick', tone: 'primary', effects: [openTool] },
       { id: 'table', text: 'Let’s hide it on a matching table', icon: 'table', tone: 'warm', when: (s) => answerOf(s, ID) !== 'table', answer: 'table', to: 'table' },
       { id: 'escort', text: 'Let’s dress you up instead', icon: 'tee', tone: 'warm', when: (s) => answerOf(s, ID) !== 'escort', answer: 'escort', to: 'escort' },
@@ -82,7 +82,7 @@ quests.add({
     { id: 'end-small', to: 'bye', lines: [{ who: 'noor', text: 'The captain ate it, stood still for two minutes, and turned the ferry round to come and tell me. Everybody was late.', mood: 'happy' }] },
     { id: 'bye', effects: [{ do: 'run', fn: (g: Game) => setFacts(g, ID, { [END]: answerOf(g.store.state, ID) ?? 'table' }) }, thank(ID, 'noor', 12)], lines: [
       { who: 'wren', text: 'Nobody told the captain. I asked everybody, twice, in front of the captain.' },
-      { who: 'noor', text: 'There’s plenty of the big one left. Take a tier. And take the bakery’s old floor. It’s very good about icing.' },
+      { who: 'noor', text: 'There’s plenty of the big one left. Take a tier. And take my old kitchen floor. It’s very good about icing.' },
     ] },
   ],
   rewards: [{ do: 'shells', amount: 100 }, { do: 'unlock', key: 'floorStyle:check' }],
