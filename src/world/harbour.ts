@@ -1,9 +1,11 @@
-import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, InstancedMesh, Matrix4, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Vector3, type Object3D } from 'three';
 import type { ArtService, Kit, PartOptions } from '@/art/contracts';
 import type { House } from '@/core/types';
 import { rng } from '@/core/util';
 import { look } from '@/data/palette';
 import { BERTHS, GANGWAY_W, GAP, JETTY_Y, MAX_RAFT, WALKWAYS, berthRect, type Berth, type Walkway } from './berths';
+import { Mesher } from './house/mesher';
+import { EYE_ONLY } from './layers';
 
 const PLANKS = ['#c98d54', '#bd7d45', '#d49a62', '#b87a44', '#cb8a4c', '#c08450'];
 const POST: PartOptions = { surface: 'wood', colour: '#5a3524' };
@@ -25,11 +27,11 @@ export class Harbour {
     for (const w of WALKWAYS) this.add(this.build((k) => (w.id === 'quay' ? quay(k, w) : jetty(k, w))), { kind: 'jetty', id: w.id });
     const at: Vector3[] = [];
     this.add(this.build((k) => this.lights(k, at)), { kind: 'jetty' });
-    this.bulbs = new InstancedMesh(new SphereGeometry(0.052, 10, 7), this.bulbInk, at.length);
+    this.bulbs = new InstancedMesh(new IcosahedronGeometry(0.055, 0), this.bulbInk, at.length);
     const m = new Matrix4(); at.forEach((p, i) => this.bulbs.setMatrixAt(i, m.makeTranslation(p)));
     const dots = new BufferGeometry(); dots.setAttribute('position', new Float32BufferAttribute(at.flatMap((p) => [p.x, p.y, p.z]), 3));
     this.halos = new Points(dots, new PointsMaterial({ size: 0.95, map: softDot(), color: '#ffb766', transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }));
-    this.halos.visible = false;
+    this.halos.visible = false; this.halos.layers.set(EYE_ONLY);
     this.group.add(this.bulbs, this.halos);
     for (const b of Object.values(BERTHS)) {
       const gangway = this.build((k) => plankway(k, b)), buoys = this.build((k) => moorings(k, b));
@@ -37,7 +39,14 @@ export class Harbour {
       this.add(gangway, { kind: 'jetty', id: b.id }); this.add(buoys, { kind: 'jetty', id: b.id });
     }
   }
-  private build(draw: (k: Kit) => void): Object3D { const k = this.art.kit(look('oak', 'white', 'navy')); draw(k); return this.art.toObject(k.finish().parts); }
+  private build(draw: (k: Kit) => void): Object3D {
+    const k = this.art.kit(look('oak', 'white', 'navy')), m = new Mesher(this.art, null), still = new Matrix4(); draw(k);
+    for (const p of k.finish().parts) m.part(p, still);
+    const g = m.finish('shadow and mirror');
+    // Jetties are plain things that three can pick by itself.
+    for (const o of g.children) if (o.layers.isEnabled(EYE_ONLY)) o.raycast = Mesh.prototype.raycast;
+    return g;
+  }
   private add(o: Object3D, pick: { kind: string; id?: string }): void { o.userData.pick = pick; o.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); }); this.group.add(o); }
 
   /** Gangways reach occupied berths; free ones keep their buoys. */

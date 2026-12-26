@@ -11,7 +11,7 @@ import { buildPerson, outfitOf, TAGS, type Built, type Tag } from './geom/person
 import { B, makeSkeleton, WHEEL, CASTER } from './geom/rig';
 import { simplify } from './geom/simple';
 import { step } from './geom/vec';
-import { peopleMaterial, type PeopleSurface } from './materials';
+import { farMaterial, peopleMaterial, type PeopleSurface } from './materials';
 import { makeProp } from './props';
 
 /* Finished people are shared: a portrait and the person on the deck are the same meshes. */
@@ -80,9 +80,13 @@ export class Person implements CharacterView {
   lookAt(p: Vector3 | null): void { this.target = p; }
   setTalking(on: boolean): void { this.face.talking = on; }
   setSpeed(x: number): void { this.want = x; }
+  /** In the harbour the simple body casts the shadow and appears in the water while the camera sees the full one. */
+  standIn(layers: { eye: number; others: number[] }): void { this.split = layers; this.setDetail(this.level); }
+  private split: { eye: number; others: number[] } | null = null;
   setDetail(level: 0 | 1): void {
-    this.level = level; if (level && !this.low) { this.shared.simple ??= simplify(this.shared.built.parts, this.shared.built.m.chin[1]); this.low = new SkinnedMesh(this.shared.simple, this.art.material('paint')); this.dress(this.low); this.low.castShadow = true; }
-    for (const m of this.meshes) m.visible = !level; if (this.low) this.low.visible = !!level; this.props.visible = !level;
+    const { split } = this; this.level = level; if ((level || split) && !this.low) { this.shared.simple ??= simplify(this.shared.built.parts, this.shared.built.m.chin[1]); this.low = new SkinnedMesh(this.shared.simple, farMaterial()); this.dress(this.low); this.low.castShadow = true; }
+    for (const m of this.meshes) m.visible = !level; this.props.visible = !level;
+    if (split) { this.low!.layers.disableAll(); for (const l of level ? [0] : split.others) this.low!.layers.enable(l); for (const m of this.meshes) m.layers.set(split.eye); } else if (this.low) this.low.visible = !!level;
   }
   private holdProps(): void {
     this.props.clear(); const cane = this.resident.aids.find((a) => a.def === 'aid-cane'), list: [Prop, Side][] = [...(PROPS[this.anim] ?? [])]; if (cane && !list.length && this.posture === 'stand') list.push(['cane', 'R']);

@@ -2,6 +2,7 @@ import type { Actor, Game } from '@/core/game';
 import type { Id } from '@/core/types';
 import { PLINTH, STOREY } from '@/build/contracts';
 import { items } from '@/data/defs';
+import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '@/world/layers';
 import type { CharacterService } from './contracts';
 import { looksKey, Person } from './view';
 
@@ -25,7 +26,7 @@ export class Cast implements CharacterService {
     for (const [id, a] of game.actors) {
       const r = residents[id]; if (!r) continue; let l = this.live.get(id);
       // Building someone takes a few frames' worth of work, so newcomers arrive one at a time.
-      if (!l) { if (budget-- <= 0) continue; l = { person: this.create(r), house: undefined, x: a.x, y: a.y, z: a.z, heading: a.heading, key: '' }; this.live.set(id, l); }
+      if (!l) { if (budget-- <= 0) continue; l = { person: this.create(r), house: undefined, x: a.x, y: a.y, z: a.z, heading: a.heading, key: '' }; l.person.standIn({ eye: EYE_ONLY, others: [MIRROR_ONLY, SHADOW_ONLY] }); this.live.set(id, l); }
       this.follow(l, a, dt); l.person.setResident(r);
     }
   }

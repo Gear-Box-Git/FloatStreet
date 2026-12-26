@@ -11,6 +11,7 @@ import { blank, daylightAt, followMinute } from './daylight';
 import { Gestures, listen } from './gestures';
 import { Harbour } from './harbour';
 import { createHouseView } from './house';
+import { EYE_ONLY, SHADOW_ONLY } from './layers';
 import { pickAlong } from './picking';
 import { Occlusion } from './post';
 import { FrameWatch, LADDER, guessStep, stepFor } from './quality';
@@ -51,7 +52,7 @@ export class WorldView implements WorldService {
     this.minute = s.clock.minute;
     this.focused = { id: s.player.house, cut: 'open' };
     this.sky = new Sky(r); this.water = new Water(WALKWAYS); this.harbour = new Harbour(game.services.get('art'));
-    this.water.unmirrored.push(this.sky.dome, this.sky.hills, this.harbour.halos);
+    this.rig.camera.layers.enable(EYE_ONLY); this.sun.shadow.camera.layers.enable(SHADOW_ONLY);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.035;
     this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps, this.sky.group, this.water.mesh, this.harbour.group);
     this.rig.bounds = HARBOUR;

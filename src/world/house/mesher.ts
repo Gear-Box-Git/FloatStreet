@@ -2,7 +2,8 @@ import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, Vector3, 
 import type { ArtService, Drawn, Surface } from '@/art/contracts';
 import { hexOf } from '@/data/palette';
 import { PANE, PLAIN } from './finishes';
-import { cutY, IndoorMaterials, outdoorMaterial, SHADE } from './materials';
+import { cutY, IndoorMaterials, outdoorMaterial, SHADE, STAND_IN } from './materials';
+import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '../layers';
 
 export type V3 = [number, number, number];
 export type V2 = [number, number];
@@ -13,6 +14,9 @@ export interface Pick { kind: 'item' | 'floor' | 'wall' | 'opening' | 'deck' | '
 /** Feel of plain trim, packed as (metal, roughness, unused). */
 export const FEEL = { paint: [0, 0.6, 0], wood: [0, 0.58, 0], steel: [0.6, 0.4, 0], brass: [1, 0.24, 0], rubber: [0, 0.8, 0], gloss: [0, 0.3, 0] } satisfies Record<string, RGB>;
 const FEEL_OF: Partial<Record<Surface, RGB>> = { wood: FEEL.wood, metal: [0.75, 0.36, 0], chrome: [1, 0.16, 0], plastic: [0, 0.38, 0], ceramic: [0, 0.18, 0], rubber: FEEL.rubber };
+
+/** Surfaces with no texture of their own differ only in metal and roughness, so they share one mesh. */
+const SMOOTH: Partial<Record<Surface, RGB>> = { paint: [0, 0.68, 0], metal: [0.35, 0.36, 0], chrome: [0.95, 0.16, 0], ceramic: [0, 0.14, 0], plastic: [0, 0.36, 0], rubber: [0, 0.85, 0], paper: [0, 0.9, 0], screen: [0, 0.12, 0] };
 
 const tones = new Map<string, RGB>();
 /** Palette id to linear colour, lightened or darkened by `shade` (-1..1). */
@@ -215,11 +219,12 @@ export class Mesher {
   /** Add something the art area drew. */
   part(p: Drawn, m: Matrix4, o: PartOpts = {}): this {
     const g = lean(p.geometry), pane = o.trim && p.surface === 'glass';
-    const key = pane ? `h:${PANE}` : o.trim && p.surface !== 'glow' ? `h:${PLAIN}` : `a:${p.surface}|${p.print ?? ''}`;
+    const smooth = o.trim ? FEEL_OF[p.surface] ?? FEEL.paint : p.print ? undefined : SMOOTH[p.surface];
+    const key = pane ? `h:${PANE}` : smooth && p.surface !== 'glow' ? `h:${PLAIN}` : `a:${p.surface}|${p.print ?? ''}`;
     const b = this.buf(key), base = b.count, n = g.pos.length / 3, e = m.elements;
     const pos = b.pos.room(n * 3), nor = b.nor.room(n * 3), uv = b.uv.room(n * 2), col = b.col.room(n * 3), ink = b.ink.room(n * 3);
     b.uv.data.set(g.uv, uv); b.col.data.set(g.col, col); if (g.ink) b.ink.data.set(g.ink, ink);
-    const feel = FEEL_OF[p.surface] ?? FEEL.paint, cut = this.cuttable ? b.cut.room(n * 4) : 0;
+    const cut = this.cuttable ? b.cut.room(n * 4) : 0;
     for (let i = 0; i < n; i++) {
       const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], a = g.nor[i * 3], c = g.nor[i * 3 + 1], d = g.nor[i * 3 + 2];
       for (let k = 0; k < 3; k++) {
@@ -227,7 +232,7 @@ export class Mesher {
         b.nor.data[nor + i * 3 + k] = e[k] * a + e[4 + k] * c + e[8 + k] * d;
       }
       if (pane) { b.ink.data[ink + i * 3] = d > 0 ? 1 : 0; b.ink.data[ink + i * 3 + 1] = o.glow ?? 0.5; b.uv.data[uv + i * 2] = x; b.uv.data[uv + i * 2 + 1] = Math.min(1, Math.max(0, y)); }
-      else if (o.trim) b.ink.data.set(feel, ink + i * 3);
+      else if (smooth) b.ink.data.set(smooth, ink + i * 3);
       if (this.cuttable) { b.cut.data[cut + i * 4] = this.cut[0]; b.cut.data[cut + i * 4 + 1] = this.cut[1]; b.cut.data[cut + i * 4 + 2] = o.foot ?? (o.leaf && g.wide[i] < o.leaf ? 1.15 : g.foot[i] + e[13] - this.cut[1]); }
     }
     for (const i of g.index) b.index.push(base + i);
@@ -254,8 +259,10 @@ export class Mesher {
     return this.shade([at(-hw, hd), at(hw, hd), at(hw, -hd), at(-hw, -hd)], [0, 0], [w / 2, d / 2], soft, strength);
   }
 
-  finish(): Group {
+  /** `standIn` says what the plain copy is for; without one, the meshes do everything themselves. */
+  finish(standIn?: 'shadow' | 'shadow and mirror'): Group {
     this.pick(null);
+    if (standIn) this.standIns(standIn !== 'shadow');
     for (const [key, b] of this.bufs) {
       if (!b.index.length) continue;
       const g = new BufferGeometry(), set = (name: string, a: Grow, k: number) => { if (a.n) g.setAttribute(name, new BufferAttribute(a.data.slice(0, a.n), k)); };
@@ -268,7 +275,8 @@ export class Mesher {
       g.computeBoundingSphere();
       const mesh = new Mesh(g, this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
       const clear = key === SHADE || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
-      mesh.castShadow = !clear; mesh.receiveShadow = key !== SHADE; mesh.name = key;
+      mesh.castShadow = !clear && !standIn; if (standIn) mesh.layers.set(EYE_ONLY);
+      mesh.receiveShadow = key !== SHADE; mesh.name = key;
       if (key === SHADE) mesh.renderOrder = 1;
       if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
       // Fingers go through HouseView's own picker, which knows how far the walls are down.
@@ -278,16 +286,56 @@ export class Mesher {
     return this.group;
   }
 
+  /**
+   * One plain mesh holding everything solid, for shadows and reflections: a single draw call each
+   * instead of one per surface. Panes and lamps cast no shadow, so they get a second one for the mirror.
+   */
+  private standIns(mirrored: boolean): void {
+    for (const lit of mirrored ? [false, true] : [false]) {
+      const from = [...this.bufs].filter(([key, b]) => b.index.length && key !== SHADE && !/^a:(glass|water)/.test(key) && lit === isLit(key));
+      const count = from.reduce((n, [, b]) => n + b.count, 0);
+      if (!count) continue;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), cut = this.cuttable ? new Float32Array(count * 4) : null, index: number[] = [];
+      let at = 0;
+      for (const [key, b] of from) {
+        const n = b.count;
+        pos.set(b.pos.data.subarray(0, n * 3), at * 3); nor.set(b.nor.data.subarray(0, n * 3), at * 3); col.set(b.col.data.subarray(0, n * 3), at * 3); cut?.set(b.cut.data.subarray(0, n * 4), at * 4);
+        const copy: Copy = { lit, from: index.length, base: at, both: key.startsWith('a:leaf') };
+        for (const i of b.index) index.push(at + i);
+        // Leaves are single sheets, so they need a back as well.
+        if (copy.both) for (let i = 0; i < b.index.length; i += 3) index.push(at + b.index[i], at + b.index[i + 2], at + b.index[i + 1]);
+        this.copies.set(key, copy); at += n;
+      }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(pos, 3));
+      if (mirrored) { g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); }
+      if (cut) g.setAttribute('cut', new BufferAttribute(cut, 4));
+      g.setIndex(new BufferAttribute(count > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1)); g.computeBoundingSphere();
+      const key = lit ? `${STAND_IN} lit` : STAND_IN, mesh = new Mesh(g, this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
+      mesh.name = key; mesh.castShadow = !lit; mesh.raycast = () => {};
+      mesh.layers.set(lit ? MIRROR_ONLY : SHADOW_ONLY); if (mirrored) mesh.layers.enable(MIRROR_ONLY);
+      if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
+      this.meshes.set(key, mesh); this.group.add(mesh);
+    }
+  }
+  private copies = new Map<string, Copy>();
+
   /** Hide or show every triangle belonging to a thing. */
   hide(id: string, hidden: boolean): void {
     for (const [key, b] of this.bufs) {
       const mesh = this.meshes.get(key);
       if (!mesh) continue;
-      const index = mesh.geometry.index!;
+      const index = mesh.geometry.index!, copy = this.copies.get(key), plain = copy && this.meshes.get(copy.lit ? `${STAND_IN} lit` : STAND_IN)!.geometry.index!;
       for (const r of b.ranges) {
         if (r.pick.id !== id || r.pick.kind !== 'item' || hidden === !!r.saved) continue;
         if (hidden) { r.saved = Uint32Array.from(index.array.slice(r.from, r.to)); index.array.fill(0, r.from, r.to); } else { index.array.set(r.saved!, r.from); r.saved = undefined; }
         index.needsUpdate = true;
+        if (!copy || !plain) continue;
+        for (let i = r.from; i < r.to; i++) {
+          plain.array[copy.from + i] = hidden ? 0 : copy.base + b.index[i];
+          if (copy.both) plain.array[copy.from + b.index.length + i] = hidden ? 0 : copy.base + b.index[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i];
+        }
+        plain.needsUpdate = true;
       }
     }
   }
@@ -318,6 +366,10 @@ export class Mesher {
   }
   dispose(): void { for (const m of this.meshes.values()) m.geometry.dispose(); this.group.removeFromParent(); }
 }
+
+/** Where one surface's triangles went in a stand-in. `both` ones are there twice, the second time turned round. */
+interface Copy { lit: boolean; from: number; base: number; both: boolean }
+const isLit = (key: string): boolean => key === `h:${PANE}` || key.startsWith('a:glow');
 
 function normalOf(p: V3[]): V3 | null {
   // Newell's method copes with thin and slightly bent polygons.

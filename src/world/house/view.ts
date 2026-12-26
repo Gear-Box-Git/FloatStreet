@@ -112,7 +112,7 @@ export class BuiltHouse implements HouseView {
       const mesher = new Mesher(this.art, inside ? this.indoor : null, cuttable), ids = new Set<Id>();
       this.drawnIds = ids;
       build(mesher);
-      this.group.add(mesher.finish());
+      this.group.add(mesher.finish(name.startsWith('room ') ? 'shadow' : 'shadow and mirror'));
       this.pieces.set(name, { deps, mesher, ids });
       for (const id of this.hidden) if (ids.has(id)) mesher.hide(id, true);
     };
@@ -148,7 +148,7 @@ export class BuiltHouse implements HouseView {
     for (const a of Object.values(house.access)) {
       if (a.kind !== 'hoist' || this.lifts.has(a.id)) continue;
       const g = new Group(), mesher = new Mesher(this.art, null);
-      buildHoistPlatform(mesher, a); g.add(mesher.finish()); g.userData = { access: a, mesher }; g.position.y = hoistHeight(this.id) * PLINTH;
+      buildHoistPlatform(mesher, a); g.add(mesher.finish('shadow and mirror')); g.userData = { access: a, mesher }; g.position.y = hoistHeight(this.id) * PLINTH;
       this.group.add(g); this.lifts.set(a.id, g);
     }
   }
