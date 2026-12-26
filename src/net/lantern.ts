@@ -107,7 +107,7 @@ export class LanternNight implements LanternService {
     if (this.keeper) this.post({ t: 'lantern.over' });
     this.finish();
   }
-  private credit(): void { const made = this.mine().length; if (this.now && made) this.game.store.dispatch('net.lanterns', { night: this.now.id, day: this.game.store.state.clock.day, made }); }
+  private credit(): void { const made = this.mine().map((l) => l.id); if (this.now && made.length) this.game.store.dispatch('net.lanterns', { night: this.now.id, day: this.game.store.state.clock.day, made }); }
   /** This week's night is done for this save, if we took part. */
   private finish(): void {
     this.credit();

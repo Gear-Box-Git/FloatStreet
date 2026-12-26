@@ -32,9 +32,10 @@ const room = (v: unknown, key: string): boolean => rec(v) && v.id === key && kno
   && num(v.rot, 0, 3) && Number.isInteger(v.rot) && (v.level === 0 || v.level === 1) && typeof v.raised === 'boolean' && look(v.wall) && look(v.floor) && id(v.wallStyle) && id(v.floorStyle)
   && each(v.openings, 40, (o) => styled(defs.openings)(o) && num((o as Rec).t, 0, 32) && side((o as Rec).side) && extras(o as Rec, 'def look t side')) && extras(v, 'id def x z rot level raised wall floor floorStyle wallStyle openings');
 const item = (v: unknown, key: string): boolean => rec(v) && v.id === key && styled(defs.items)(v) && num(v.x) && num(v.y) && num(v.z) && num(v.rot) && (v.on === undefined || id(v.on)) && (v.wall === undefined || side(v.wall))
-  && rec(v.at) && (v.at.kind === 'deck' || v.at.kind === 'roof' || (v.at.kind === 'room' && id(v.at.id))) && extras(v.at, 'kind id') && extras(v, 'id def look at x y z rot on wall');
+  && rec(v.at) && (((v.at.kind === 'deck' || v.at.kind === 'roof') && v.at.id === undefined) || (v.at.kind === 'room' && id(v.at.id))) && extras(v.at, 'kind id') && extras(v, 'id def look at x y z rot on wall');
 const access = (v: unknown, key: string): boolean => rec(v) && v.id === key && (v.kind === 'steps' || v.kind === 'ramp' || v.kind === 'hoist') && look(v.look) && num(v.x) && num(v.z) && side(v.dir) && num(v.width, 0.3, 6)
-  && (v.legs === undefined || list(v.legs, 8, (l) => rec(l) && num(l.length, 0.1, 20) && (l.turn === -1 || l.turn === 0 || l.turn === 1))) && (v.kind !== 'ramp' || Array.isArray(v.legs)) && extras(v, 'id kind look x z dir width legs rail');
+  && (v.legs === undefined || list(v.legs, 8, (l) => rec(l) && num(l.length, 0.1, 20) && (l.turn === -1 || l.turn === 0 || l.turn === 1) && extras(l, 'length turn')))
+  && (v.rail === undefined || typeof v.rail === 'boolean') && (v.kind !== 'ramp' || Array.isArray(v.legs)) && extras(v, 'id kind look x z dir width legs rail');
 const exterior = (v: unknown): boolean => rec(v) && style(defs.roofs)(v.roof) && style(defs.porches)(v.porch) && style(defs.sidings)(v.siding) && style(defs.railings)(v.railing) && id(v.deck)
   && [v.roofLook, v.porchLook, v.sidingLook, v.deckLook, v.hullLook, v.railingLook, v.flagLook].every(look)
   && extras(v, 'roof roofLook porch porchLook siding sidingLook deck deckLook hullLook railing railingLook flagLook');

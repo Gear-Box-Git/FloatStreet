@@ -16,12 +16,12 @@ declare module '@/core/store' {
     'net.lend': { house: Id; on: boolean };
     'net.note': { key: 'net.uid' | 'net.pass'; value: string };
     /** A friend's hand on our house. */
-    'net.help': { type: CommandType; args: unknown };
+    'net.help': { type: CommandType; args: unknown; friend: Id; prints: GameState['prints'] };
     /** Take back, or do again, what a friend did. `house` is how it should end up. */
     'net.help.travel': { house: House; shells: number };
     'net.recipe': { recipe: Recipe; prints: GameState['prints'] };
-    /** `made` is how many of ours were on the water in all that night, so telling us twice does no harm. */
-    'net.lanterns': { night: Id; day: number; made: number };
+    /** Which of ours were made that night. Telling us about one twice does no harm. */
+    'net.lanterns': { night: Id; day: number; made: Id[] };
   }
 }
 
@@ -46,9 +46,15 @@ const PRINT = 'net.print.';
 function dropPrints(s: GameState, of: (friend: Id) => boolean, keep: GameState['prints'] = {}): void {
   const lent = Object.keys(s.facts).filter((k) => k.startsWith(PRINT) && of(String(s.facts[k])) && !Object.hasOwn(keep, k.slice(PRINT.length)));
   if (!lent.length) return;
-  const now = isDraft(s) ? current(s) : s, ours = <T>(all: Record<Id, T>) => Object.entries(all).filter(([id]) => !isForeign(id)).map(([, v]) => v);
-  const used = usedPrints([ours(now.houses), ours(now.residents), now.recipes, now.storage], now.prints);
-  for (const k of lent) { const id = k.slice(PRINT.length); if (!Object.hasOwn(used, id)) delete s.prints[id]; delete s.facts[k]; }
+  const now = isDraft(s) ? current(s) : s, all = [...Object.values(now.houses), ...Object.values(now.residents)];
+  const ours = usedPrints([all.filter((v) => !isForeign(v.id)), now.recipes, now.storage], now.prints);
+  for (const k of lent) {
+    const id = k.slice(PRINT.length), other = Object.hasOwn(ours, id) ? null : all.find((v) => Object.hasOwn(usedPrints([v], { [id]: now.prints[id] }), id));
+    // Two friends may wear the same print. Then it stays, on the other one's account.
+    if (other) { s.facts[k] = ownerOf(other.id)!; continue; }
+    if (!Object.hasOwn(ours, id)) delete s.prints[id];
+    delete s.facts[k];
+  }
 }
 
 /** Is there anything of a mooring in this save? True after the app was closed in the middle of one. */
@@ -93,9 +99,9 @@ defineCommand('net.note', {}, (s, a) => { s.facts[a.key] = a.value; });
 /** Lantern Night comes once a week, and Saturday is always in the same week as the days before it. */
 export const weekOf = (day: number): number => Math.floor(day / 7);
 defineCommand('net.lanterns', {}, (s, a) => {
-  const n = (k: string) => Number(s.facts[k] ?? 0), again = s.facts['lantern.night'] === a.night, had = again ? n('lantern.last') : 0;
+  const n = (k: string) => Number(s.facts[k] ?? 0), again = s.facts['lantern.night'] === a.night, had = again ? String(s.facts['lantern.last'] ?? '').split(' ').filter(Boolean) : [], all = new Set([...had, ...a.made]);
   if (!again && (s.facts['lantern.day'] === undefined || weekOf(n('lantern.day')) !== weekOf(a.day))) s.facts['lantern.nights'] = n('lantern.nights') + 1;
-  Object.assign(s.facts, { 'lantern.made': n('lantern.made') + Math.max(0, a.made - had), 'lantern.last': Math.max(had, a.made), 'lantern.night': a.night, 'lantern.day': a.day });
+  Object.assign(s.facts, { 'lantern.made': n('lantern.made') + all.size - had.length, 'lantern.last': [...all].join(' '), 'lantern.night': a.night, 'lantern.day': a.day });
 });
 defineCommand('net.help.travel', {}, (s, a) => {
   if (a.house.id !== s.player.house) return reject('Only the owner can do that.');
@@ -114,11 +120,12 @@ defineCommand('net.help', {}, (s, a) => {
   const args = a.args as { house?: Id; stored?: unknown };
   if (!HELP.has(a.type) || args?.house !== s.player.house || args.stored !== undefined) return reject('Only the owner can do that.');
   // A name that is already taken would write over something of the owner's.
-  const h = s.houses[s.player.house], fresh = a.type === 'item.add' ? (args as { item?: { id?: Id } }).item?.id : undefined;
-  if (fresh !== undefined && h.items[fresh]) return reject('That is already here.');
+  const h = s.houses[s.player.house], fresh = args as { id?: Id; item?: { id?: Id } };
+  if ((a.type === 'item.add' && h.items[fresh.item?.id ?? '']) || (a.type === 'room.add' && h.rooms[fresh.id ?? ''])) return reject('That is already here.');
   const before = Object.keys(s.storage).length;
   const out = runWithin(s, a.type, args as CommandMap[CommandType]);
   if (out instanceof Rejection) return out;
   if (Object.keys(s.storage).length !== before) return reject('Something is in the way there.');
+  for (const [id, p] of Object.entries(a.prints)) if (!Object.hasOwn(s.prints, id)) { s.prints[id] = p; s.facts[PRINT + id] = a.friend; }
   return out;
 });

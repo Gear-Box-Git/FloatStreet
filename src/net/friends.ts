@@ -29,6 +29,8 @@ interface Pal {
   dirty: boolean;
   /** When we last sent them our whole house. */
   told: number;
+  /** Prints they have had from us while helping. */
+  given: Set<Id>;
   done: Step[]; undone: Step[];
 }
 
@@ -87,8 +89,8 @@ export class Friends implements FriendsService {
       uid, name: store.state.player.name.trim().slice(0, 40) || 'A friend', catalogue: check.catalogueKey(), pass: typeof pass === 'string' ? pass : '', now: this.clock, random: () => letters(20),
       on: {
         state: (state, why) => this.moved(j, state, why),
-        arrived: (m) => { this.pals.set(m.id, { m, doc: null, rev: 0, asked: -9, met: false, doorOpen: true, weMayHelp: false, theyMayHelp: false, waiting: new Map(), dirty: false, told: -9, done: [], undone: [] }); this.introduce(m.id); },
-        returned: (m) => { const p = this.pals.get(m.id); if (p) { p.m = m; if (p.waiting.size) { p.waiting.clear(); p.dirty = true; this.game.store.clearHistory(); } this.introduce(m.id); } },
+        arrived: (m) => { this.pals.set(m.id, { m, doc: null, rev: 0, asked: -9, met: false, doorOpen: true, weMayHelp: false, theyMayHelp: false, waiting: new Map(), dirty: false, told: -9, given: new Set(), done: [], undone: [] }); this.introduce(m.id); },
+        returned: (m) => { const p = this.pals.get(m.id); if (p) { p.m = m; p.given.clear(); if (p.waiting.size) { p.waiting.clear(); p.dirty = true; this.game.store.clearHistory(); } this.introduce(m.id); } },
         left: (m) => this.gone(m),
         changed: () => this.changed(),
         knock: (friend, name) => { this.game.bus.emit('friends.knock', { friend, name }); this.changed(); },
@@ -320,7 +322,11 @@ export class Friends implements FriendsService {
   /** We did something at a friend's. Ours shows it already; now tell them. */
   private commanded(type: string, args: unknown, step?: number): void {
     const p = this.about(type, args);
-    if (p && p !== 'nobody') this.request(p, { t: 'help.do', cmd: type, args, step });
+    // No step means nothing changed, such as picking the colour it already has.
+    if (!p || p === 'nobody' || step === undefined) return;
+    const prints = Object.fromEntries(Object.entries(usedPrints([args], this.game.store.state.prints)).filter(([id]) => !p.given.has(id)));
+    for (const id of Object.keys(prints)) p.given.add(id);
+    this.request(p, { t: 'help.do', cmd: type, args, step, prints });
   }
   private request(p: Pal, m: Msg): void { const n = ++this.tally; p.waiting.set(n, this.time); this.jetty!.post({ ...m, n }, p.m.id); }
   private noticed(ch: Change): void {
@@ -333,14 +339,15 @@ export class Friends implements FriendsService {
   /** A friend did something to our house. Our rules, our shells, and our say. */
   private helped(p: Pal, m: Msg): void {
     const answer = (reason: string | null) => { this.publish(); this.jetty?.post({ t: 'help.ack', n: m.n, ok: reason === null, ...(reason ? { reason } : {}) }, p.m.id); };
-    if (typeof m.n !== 'number' || !Number.isFinite(m.step)) return;
+    if (typeof m.n !== 'number' || !Number.isFinite(m.n)) return;
+    if (!Number.isFinite(m.step)) return answer('That did not work.');
     const step = m.step as number;
     if (!p.theyMayHelp) return answer('They would rather do this themselves just now.');
     if (m.t !== 'help.do') return answer(this.travel(p, m.t === 'help.undo' ? 'undo' : 'redo', step));
     const { store } = this.game, home = store.state.player.house, before = store.state, args = m.args as Record<string, unknown> | null;
     if (typeof args !== 'object' || args === null || typeof m.cmd !== 'string' || typeof args.house !== 'string' || inward(this.jetty!.me, args.house) !== home) return answer('That is not here any more.');
     let reason: string | null = null;
-    try { const r = store.dispatch('net.help', { type: m.cmd as CommandType, args: { ...args, house: home } }); if (!r.ok) reason = r.reason; } catch (e) { console.warn('A friend asked for something that broke', e); reason = 'That did not work.'; }
+    try { const r = store.dispatch('net.help', { type: m.cmd as CommandType, args: { ...args, house: home }, friend: p.m.id, prints: check.prints(m.prints) ? usedPrints([args], m.prints) : {} }); if (!r.ok) reason = r.reason; } catch (e) { console.warn('A friend asked for something that broke', e); reason = 'That did not work.'; }
     if (reason) return answer(reason);
     const was = before.houses[home], now = store.state.houses[home], shells = store.state.shells - before.shells;
     if (was === now) return answer(null);
@@ -351,7 +358,7 @@ export class Friends implements FriendsService {
     p.undone = [];
     answer(null);
   }
-  private sound(h: House): boolean { return check.house({ ...h, owner: 'guest' }); }
+  private sound(h: House): boolean { return check.house({ ...h, name: h.name.slice(0, 60), owner: 'guest' }); }
   /** A step we never took, or already took back ourselves, needs nothing doing. */
   private travel(p: Pal, way: 'undo' | 'redo', id?: number): string | null {
     const from = way === 'undo' ? p.done : p.undone, { store } = this.game, step = id === undefined ? from.at(-1) : from.find((q) => q.id === id);

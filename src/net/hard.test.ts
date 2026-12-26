@@ -16,7 +16,7 @@ vi.mock('./rtc', () => ({ canConnect: () => true, makeInvitation: async () => ({
 
 const red = look('red', 'white', 'soot'), sun = look('sun', 'white', 'soot'), sea = look('navy', 'white', 'soot');
 const first = (p: Player) => Object.keys(p.s.houses.home.items)[0];
-const pot = (id: string, extra = {}) => ({ id, def: items.all()[0].id, look: red, at: { kind: 'deck' as const }, x: 11, y: 0, z: 10.3, rot: 0, ...extra });
+const pot = (id: string, extra = {}) => ({ id, def: items.has('plant-spiky') ? 'plant-spiky' : items.all()[0].id, look: red, at: { kind: 'deck' as const }, x: 11, y: 0, z: 10.3, rot: 0, ...extra });
 const cut = (p: Player) => { p.line!.close(); p.line!.other.drop(); };
 const help = async (w: World, owner: Player, helper: Player) => { owner.friends.allowHelp(helper.id, true); await w.run(0.3); };
 const write = (p: Player, apply: (s: GameState) => void) => p.game.store.dispatch('sim.write', { apply });
@@ -90,7 +90,7 @@ describe('save', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
     const table = newId('item'), cup = newId('item');
     ann.game.store.dispatch('item.add', { house: 'home', item: pot(table) }); await w.run(0.4);
-    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(cup, { x: 11.9, z: 11.2 }) }); await w.run(0.5);
+    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(cup, { x: 9, z: 10.3 }) }); await w.run(0.5);
     expect(item(ann, cup)).toBeDefined();
     write(ann, (s) => { s.houses.home.items[cup].on = table; }); await w.run(0.3);
     ann.game.store.undo(); await w.run(3);
@@ -101,7 +101,7 @@ describe('save', () => {
     const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
     const start = ann.s.shells, a = newId('item'), b = newId('item');
     ann.game.store.dispatch('item.add', { house: 'home', item: pot(a) }); const price = start - ann.s.shells; await w.run(0.3);
-    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b, { x: 11.9, z: 11.2 }) }); await w.run(0.5);
+    bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b, { x: 9, z: 10.3 }) }); await w.run(0.5);
     ann.game.store.undo();
     expect(item(ann, b)).toBeDefined(); expect(item(ann, a)).toBeUndefined();
     expect(ann.s.shells).toBe(start - price);
@@ -220,6 +220,84 @@ it('a folded code with words after it is read', () => {
   expect(unpack(`${c.slice(0, 60)}\n${c.slice(60)}\nSee you soon`)).toEqual(t);
 });
 
+/* ---------- From the second look ---------- */
+const seen = (p: Player, o: Player) => p.s.houses[o.full('home')];
+const spot = { x: 9, z: 10.3 };
+it('choosing what is already chosen does not freeze the view of a friend’s house', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
+  bo.game.store.dispatch('exterior.set', { house: ann.full('home'), patch: { roof: ann.s.houses.home.exterior.roof } }); await w.run(0.5);
+  ann.game.store.dispatch('exterior.set', { house: 'home', patch: { hullLook: red } }); await w.run(3);
+  expect(seen(bo, ann).exterior.hullLook).toEqual(red);
+});
+it('redo does not hand out things that cannot be paid for', async () => {
+  const w = new World(), ann = await w.player('Ann'), id = newId('item'), price = items.all()[0].price; expect(price).toBeGreaterThan(0);
+  ann.game.store.dispatch('item.add', { house: 'home', item: pot(id) }); ann.game.store.undo();
+  write(ann, (s) => { s.shells = 0; }); ann.game.store.redo();
+  expect(item(ann, id)).toBeUndefined();
+});
+it('with a friend spending', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const price = items.all()[0].price, id = newId('item'), b = newId('item');
+  write(ann, (s) => { s.shells = price; });
+  ann.game.store.dispatch('item.add', { house: 'home', item: pot(id) }); ann.game.store.undo();
+  bo.game.store.dispatch('item.add', { house: ann.full('home'), item: pot(b, spot) }); await w.run(0.5);
+  expect(ann.s.shells).toBe(0); ann.game.store.redo();
+  expect([item(ann, id), item(ann, b)].filter(Boolean)).toHaveLength(1);
+});
+it('a long house name does not stop friends helping', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); write(ann, (s) => { s.houses.home.name = 'K'.repeat(61); }); await help(w, ann, bo);
+  bo.game.store.dispatch('exterior.set', { house: ann.full('home'), patch: { hullLook: red } }); await w.run(0.5);
+  expect(ann.s.houses.home.exterior.hullLook).toEqual(red);
+});
+it('junk in at.id is not kept', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
+  bo.friends.jetty!.post({ t: 'help.do', n: 1, step: 1, cmd: 'item.add', args: { house: ann.full('home'), item: pot('p1', { at: { kind: 'deck', id: 'x'.repeat(1_000_000) } }) } }, ann.id);
+  await w.run(1); expect(JSON.stringify(ann.s.houses.home).length).toBeLessThan(100_000);
+});
+it('junk in a ramp is not kept', async () => {
+  defineCommand('access.set', { undo: true }, (s, a) => { s.houses[a.house].access[a.access.id] = a.access; });
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const big = 'x'.repeat(500_000);
+  bo.friends.jetty!.post({ t: 'help.do', n: 1, step: 1, cmd: 'access.set', args: { house: ann.full('home'), access: { id: 'r', kind: 'ramp', look: red, x: 1, z: 1, dir: 's', width: 1, rail: big, legs: [{ length: 1, turn: 0, junk: big }] } } }, ann.id);
+  await w.run(1); expect(JSON.stringify(ann.s.houses.home).length).toBeLessThan(100_000);
+});
+it('a print two friends share stays while one of them does', async () => {
+  const w = new World(), all = [await w.player('Ann'), await w.player('Bo'), await w.player('Cy')], [ann, bo, cy] = all;
+  for (const p of [bo, cy]) write(p, (s) => { s.prints.fish = { size: 8, data: 'AAAA' }; s.houses.home.exterior.flagLook = { ...red, print: 'fish' }; });
+  ann.friends.host(); await bo.joinTo(ann); await cy.joinTo(ann); await w.run(1); expect(ann.s.prints.fish).toBeDefined();
+  bo.friends.leave(); await w.run(3);
+  expect(seen(ann, cy).exterior.flagLook.print).toBe('fish'); expect(ann.s.prints.fish).toBeDefined();
+});
+it('a helper’s own print arrives with what they made', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo);
+  write(bo, (s) => { s.prints.fish = { size: 8, data: 'AAAA' }; });
+  bo.game.store.dispatch('exterior.set', { house: ann.full('home'), patch: { flagLook: { ...red, print: 'fish' } } }); await w.run(1);
+  expect(ann.s.houses.home.exterior.flagLook.print).toBe('fish'); expect(ann.s.prints.fish).toBeDefined();
+});
+it('a room id in use is not written over', async () => {
+  defineCommand('room.add', { undo: true }, (s, a) => { const h = s.houses[a.house], old = Object.values(h.rooms)[0]; h.rooms[a.id!] = { ...old, id: a.id!, def: a.def, x: a.x, z: a.z }; });
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const was = ann.s.houses.home.rooms['home.kitchen'];
+  bo.friends.jetty!.post({ t: 'help.do', n: 1, step: 1, cmd: 'room.add', args: { house: ann.full('home'), def: 'bedroom', id: 'home.kitchen', x: 1, z: 1, rot: 0, level: 0, raised: false, furnished: false } }, ann.id); await w.run(1);
+  expect(ann.s.houses.home.rooms['home.kitchen']).toEqual(was);
+});
+it('undo while the line is cut settles after coming back', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const h = ann.full('home');
+  bo.game.store.dispatch('exterior.set', { house: h, patch: { hullLook: red } }); await w.run(0.5); cut(bo); await w.run(0.5);
+  bo.game.store.undo(); await w.run(10); await bo.joinTo(ann); await w.run(1);
+  expect(seen(bo, ann).exterior).toEqual(ann.s.houses.home.exterior);
+});
+it('lanterns: leaving then coming back to the same night counts each once', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); dusk(ann); dusk(bo); ann.lantern.open(); await w.run(0.3);
+  bo.lantern.make(paper); await w.run(0.3); bo.friends.leave(); await w.run(0.3); bo.lantern.make(paper); bo.lantern.close();
+  await bo.joinTo(ann); await w.run(0.5); bo.lantern.make(paper); await w.run(0.3); ann.lantern.close(); await w.run(0.3);
+  expect(bo.s.facts['lantern.nights']).toBe(1); expect(bo.s.facts['lantern.made']).toBe(3);
+});
+it('the owner takes back a drag halfway, and the helper’s undo takes the rest', async () => {
+  const w = new World(), [ann, bo] = await w.party('Ann', 'Bo'); await help(w, ann, bo); const id = first(ann), was = item(ann, id).look;
+  const go = (v: number) => bo.game.store.dispatch('item.look', { house: ann.full('home'), item: id, look: { ...red, shape: { w: v } } }, { merge: 'm' });
+  go(0.1); go(0.2); await w.run(0.4); ann.friends.undoHelp(bo.id); await w.run(0.4); go(0.3); await w.run(0.4); bo.game.store.undo(); await w.run(0.5);
+  expect(item(ann, id).look).toEqual(was); expect(seen(bo, ann).items[id].look).toEqual(was); 
+});
+
+/* Last, because these change what the commands do for every test after them. */
 describe('with the declared building commands', () => {
   it('a helper’s stored piece is not lost when used at a friend’s', async () => {
     // The declared meaning of item.add (build/contracts.ts): "Buys it, or takes it from storage when `stored` is set."

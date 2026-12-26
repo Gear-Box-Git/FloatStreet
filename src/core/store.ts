@@ -116,7 +116,9 @@ export class Store {
     // A friend or a quest may have taken away, or built on, what this step touched. Then there is no way back.
     let next: GameState | null = null;
     try { next = applyPatches(this.current, step[way]) as GameState; } catch { /* dropped below */ }
-    if (next) next = { ...next, shells: Math.max(0, this.current.shells + (way === 'undo' ? -step.shells : step.shells)) };
+    const shells = this.current.shells + (way === 'undo' ? -step.shells : step.shells);
+    if (next && shells < 0) { from.push(step); this.bus?.emit('toast', { text: 'You need a few more shells.' }); return false; }
+    if (next) next = { ...next, shells };
     if (!next || this.guard?.after(next) === false) { this.notify({ type: 'history', patches: [] }); return false; }
     this.current = next;
     to.push(step);
