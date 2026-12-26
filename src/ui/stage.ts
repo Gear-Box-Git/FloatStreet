@@ -18,7 +18,6 @@ export const layout = signal<Layout>('tablet');
 type Edge = 'top' | 'right' | 'bottom' | 'left';
 const covers = new Map<object, { edge: Edge; px: number }>();
 let sent = '';
-let again: (() => void) | null = null;
 function sendInsets(): void {
   const i = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const { edge, px } of covers.values()) i[edge] = Math.max(i[edge], px);
@@ -26,9 +25,8 @@ function sendInsets(): void {
   if (key === sent) return;
   sent = key;
   game.services.find('world')?.rig.setInsets(i);
-  again?.();
 }
-/** Put the returned ref on a docked panel: the camera then keeps its subject clear of it. */
+/** Put the returned ref on a docked panel: the camera rig then re-frames to keep its subject clear of it. */
 export function useCover<T extends HTMLElement>(edge: Edge | null) {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
@@ -49,9 +47,6 @@ export function useCover<T extends HTMLElement>(edge: Edge | null) {
 
 /* ---------- Camera moves the interface asks for ---------- */
 const seconds = () => (game.store.state.settings.reduceMotion ? 0 : 0.9);
-/** Run a framing now, and again whenever the free part of the screen changes. */
-function keep(fn: () => void): void { again = fn; fn(); }
-export const letGo = (): void => { again = null; };
 
 export const viewing = signal<Id | null>(null);
 export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open'): void {
@@ -59,7 +54,7 @@ export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open'): void {
   if (!w || !h) return;
   viewing.value = id;
   w.focus(id, cut);
-  keep(() => { const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, cut === 'closed' ? 6 : 2.6, h.raft.d], { seconds: seconds() }); });
+  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, cut === 'closed' ? 6 : 2.6, h.raft.d], { seconds: seconds() });
 }
 export function frameRoom(house: Id, room: Id): void {
   const w = game.services.find('world'), r = game.store.state.houses[house]?.rooms[room];
@@ -67,7 +62,7 @@ export function frameRoom(house: Id, room: Id): void {
   viewing.value = house;
   w.focus(house, 'open', r.level);
   const q = roomRect(r);
-  keep(() => { const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds() }); });
+  const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds() });
 }
 
 /** Feet of a resident in world space. */
@@ -80,13 +75,11 @@ export function whereIs(id: Id, lift = 0): Vector3 | null {
 export function framePeople(ids: Id[], opts: { pitch?: number; room?: number } = {}): void {
   const w = game.services.find('world');
   if (!w) return;
-  keep(() => {
-    const at = ids.map((id) => whereIs(id, 0.9)).filter((p) => !!p);
-    if (!at.length) return;
-    const c = at.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(at.length), room = opts.room ?? 3;
-    const spread = Math.max(...at.map((p) => p.distanceTo(c))) * 2;
-    void w.rig.frame([c.x, c.y, c.z], [spread + room, 2, spread + room], { seconds: seconds(), ...(opts.pitch !== undefined ? { pitch: opts.pitch } : {}) });
-  });
+  const at = ids.map((id) => whereIs(id, 0.9)).filter((p) => !!p);
+  if (!at.length) return;
+  const c = at.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(at.length), room = opts.room ?? 3;
+  const spread = Math.max(...at.map((p) => p.distanceTo(c))) * 2;
+  void w.rig.frame([c.x, c.y, c.z], [spread + room, 2, spread + room], { seconds: seconds(), ...(opts.pitch !== undefined ? { pitch: opts.pitch } : {}) });
 }
 export function framePerson(id: Id): void {
   const house = game.actors.get(id)?.house ?? game.store.state.residents[id]?.spot.house;

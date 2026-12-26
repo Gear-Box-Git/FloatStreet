@@ -3,7 +3,7 @@ import { quests } from '@/quests/contracts';
 import { Btn, Portrait } from '../bits';
 import { game, keys, pushBack, questTick, state } from '../ctx';
 import { Icon } from '../icons';
-import { framePeople, letGo, useCover } from '../stage';
+import { framePeople, useCover } from '../stage';
 
 export function Talk() {
   void questTick.value;
@@ -14,7 +14,7 @@ export function Talk() {
     if (!t) return;
     const rig = game.services.find('world')?.rig, was = rig && { ...rig.shot };
     framePeople([s.player.active, t.with], { pitch: 0.16, room: 1.6 });
-    return () => { letGo(); if (rig && was) void rig.go(was, s.settings.reduceMotion ? 0 : 0.8); };
+    return () => { if (rig && was) void rig.go(was, s.settings.reduceMotion ? 0 : 0.8); };
   }, [t?.with]);
   // Back never throws a choice away. It only moves on when moving on is all there is to do.
   useEffect(() => pushBack(() => { const now = q?.talk(); if (now && !now.choices.length) q?.next(); }), []);
