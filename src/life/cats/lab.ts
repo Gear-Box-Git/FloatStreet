@@ -7,7 +7,7 @@ import { CatView } from './view';
 
 /**
  * ?cat=coat-grey&pose=sit&t=2       one cat, or several of either, by commas. pose=all, cat=all
- * &gap=0.6 &cols=4 &turn=30 &collar=coral &speed=0.55 (walks on the spot) &simple &side=-1
+ * &gap=0.6 &cols=4 &turn=30 &collar=coral &speed=0.55 (walks on the spot) &simple &side=-1 &hello &slim
  */
 addLabView('cat', (into, q, env) => {
   env.renderer.toneMappingExposure = 0.95;
@@ -16,7 +16,7 @@ addLabView('cat', (into, q, env) => {
   const cats = Array.from({ length: n }, (_, i) => {
     const pose = poses[i % poses.length], v = new CatView(`lab${i}`, fur[i % fur.length], q.has('collar') ? look(q.get('collar') || 'coral', 'sun') : null);
     v.root.position.set(((i % cols) - (Math.min(n, cols) - 1) / 2) * gap, 0, -Math.floor(i / cols) * gap * 1.15); v.root.rotation.y = Number(q.get('turn') ?? 25) * Math.PI / 180;
-    v.setSide(Number(q.get('side') ?? 1) as 1 | -1); v.play(pose, 0); v.setPart(Number(q.get('part') ?? 0.5)); v.setSpeed(speed || (pose === 'trot' ? 1.3 : 0.55)); if (q.has('simple')) v.setDetail(1);
+    v.setSide(Number(q.get('side') ?? 1) as 1 | -1); v.play(pose, 0); v.setPart(Number(q.get('part') ?? 0.5)); v.setSpeed(speed || (pose === 'trot' ? 1.3 : 0.55)); v.setManner(q.has('hello'), q.has('slim')); if (q.has('simple')) v.setDetail(1);
     into.add(v.root); return { v, pose, z: v.root.position.z, x: v.root.position.x };
   });
   let t = 0;

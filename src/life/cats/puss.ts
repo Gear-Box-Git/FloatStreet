@@ -6,7 +6,7 @@ import { catDef, type CatDef } from '@/content/cats/cats';
 import type { Cat, House, Id } from '@/core/types';
 import { items } from '@/data/defs';
 import type { NavPoint } from '@/sim/contracts';
-import { gangwayOf, jettyEnd, jettyRoute, toHouse, toWorld } from '@/sim/gangway';
+import { gangwayOf, jettyEnd, toHouse, toWorld } from '@/sim/gangway';
 import { angleTo, turnGap, type Ctx, type Mind, type Script } from '@/sim/mind';
 import { fromItem, navOf, type HouseNav } from '@/sim/nav';
 import { JETTY_Y, WALKWAYS } from '@/world/berths';
@@ -18,11 +18,13 @@ export const CAT_PACE = { amble: 0.5, trot: 1.25, dash: 1.9 };
 /** What a cat can see and do. The herd is the only one of these. */
 export interface CatWorld {
   readonly people: Ctx | null;
-  readonly cats: ReadonlyMap<Id, Puss>;
+  readonly all: ReadonlyMap<Id, Puss>;
   house(id: Id | null): House | undefined;
   /** Being towed: nobody gets on or off. */
   adrift(house: Id): boolean;
   rand(): number; minute(): number; now(): number;
+  /** What somebody is called. */
+  person(id: Id): string;
   sound(p: Puss, id: 'meow' | 'purr', volume?: number): void;
 }
 
@@ -38,6 +40,12 @@ export class Puss {
   script: Script | null = null; pause = 1;
   /** Up to something that should not be interrupted by a whim. */
   busy = false; asleep = false;
+  /** Walks with its tail in the air, which is how a cat says hello. */
+  tailUp = false;
+  /** Half way over a gangway, which is no place to stop. */
+  crossing = false;
+  /** The fish in front of it, in the same space as the cat. */
+  fish: NavPoint | null = null;
   /** Keen on a fish, 0..1, and how much fuss it has had lately. */
   keen = 0.75; fuss = 0;
   look: { x: number; y: number; z: number } | null = null;
@@ -58,7 +66,9 @@ export class Puss {
   world(): { x: number; y: number; z: number; heading: number } { const h = this.w.house(this.house); return h ? toWorld(h, this.at, this.heading) : { ...this.at, heading: this.heading }; }
 
   start(s: Script | null): void { this.interrupt(); this.script = s; }
-  interrupt(): void { const { script, aside } = this; this.script = this.aside = null; aside?.return(false); script?.return(false); this.busy = this.asleep = false; this.speed = 0; this.goal = null; this.waits = null; if (this.anim === 'walk' || this.anim === 'trot') this.anim = 'stand'; }
+  /** Something it has agreed to: no whims, and no dodging the person it is with. */
+  agree(s: Script, who: Id | null, seconds = 30): void { this.start(s); this.busy = true; if (who) this.waits = { who, until: this.w.now() + seconds }; }
+  interrupt(): void { const { script, aside } = this; this.script = this.aside = null; aside?.return(false); script?.return(false); this.busy = this.asleep = false; this.speed = 0; this.goal = null; this.waits = null; this.fish = null; this.tailUp = false; if (this.anim === 'walk' || this.anim === 'trot') this.anim = 'stand'; }
 
   /* ---------- One moment ---------- */
   step(dt: number, decide: (p: Puss) => Script | null): void {
@@ -69,7 +79,7 @@ export class Puss {
     const s = this.script;
     let done = true;
     try { done = !!s.next(dt).done; } catch (err) { console.error(`${this.id} forgot what it was doing`, err); }
-    if (done && this.script === s) { this.script = null; this.busy = this.asleep = false; this.goal = null; this.speed = 0; this.pause = 0.5 + this.w.rand() * 2; if (this.anim === 'walk' || this.anim === 'trot' || this.anim === 'jump') this.anim = this.place ? 'sit' : 'stand'; }
+    if (done && this.script === s) { this.script = null; this.busy = this.asleep = this.tailUp = false; this.goal = null; this.fish = null; this.speed = 0; this.pause = 0.5 + this.w.rand() * 2; if (this.anim === 'walk' || this.anim === 'trot' || this.anim === 'jump') this.anim = this.place ? 'sit' : 'stand'; }
   }
 
   /** Keep to solid ground when a house is changed, towed or taken away. */
@@ -140,8 +150,8 @@ export class Puss {
     let best: NavPoint | null = null, score = 1e9;
     for (let i = 0; i < 14; i++) for (const r of [0.5, 0.8, 1.15]) {
       const x = this.x + Math.sin(i / 14 * Math.PI * 2) * r, z = this.z + Math.cos(i / 14 * Math.PI * 2) * r, gap = Math.hypot(x - a.x, z - a.z);
-      if (gap < 0.55 || (nav ? nav.clearance({ x, y: this.y, z }) < 0 || Math.abs(nav.heightAt(x, z, nav.levelOf(this.y)) - this.y) > 0.05 || !nav.openLine(this.at, { x, y: this.y, z }) : !dry(x, z))) continue;
-      const s = r + Math.max(0, clear - sideways(x, z)) * 6 + (m.claim && Math.hypot(m.claim.x - x, m.claim.z - z) < 0.6 ? 3 : 0) + ([...this.w.cats.values()].some((o) => o !== this && o.house === this.house && Math.hypot(o.x - x, o.z - z) < 0.45) ? 2 : 0);
+      if (gap < 0.55 || (nav && nav.clearance({ x, y: this.y, z }) < 0) || !straight(nav, this.at, { x, y: this.y, z })) continue;
+      const s = r + Math.max(0, clear - sideways(x, z)) * 6 + (m.claim && Math.hypot(m.claim.x - x, m.claim.z - z) < 0.6 ? 3 : 0) + ([...this.w.all.values()].some((o) => o !== this && o.house === this.house && Math.hypot(o.x - x, o.z - z) < 0.45) ? 2 : 0);
       if (s < score) { score = s; best = { x, y: this.y, z }; }
     }
     this.place = null;
@@ -171,7 +181,9 @@ export class Puss {
     let i = 1, v = this.speed, held = 0;
     this.place = null;
     while (i < path.length) {
-      const dt = yield;
+      const { x, z } = this, dt = yield;
+      // Stepped aside for somebody: the old line may now run through a table.
+      if (nav && Math.hypot(this.x - x, this.z - z) > 0.02) { this.speed = 0; return false; }
       if (nav && (!this.nav || this.nav !== nav)) { this.speed = 0; return false; }
       const p = path[i], prev = path[i - 1];
       if (Math.hypot(p.x - prev.x, p.z - prev.z) < 1e-3 && Math.abs(p.y - prev.y) > 0.2) {
@@ -189,13 +201,11 @@ export class Puss {
         const q = path[i], d = Math.hypot(q.x - this.x, q.z - this.z);
         if (d <= go) { this.x = q.x; this.y = Math.abs(q.y - this.y) < 0.2 ? q.y : this.y; this.z = q.z; go -= d; i++; if (path[i] && Math.hypot(path[i].x - q.x, path[i].z - q.z) < 1e-3) break; } else { const t = go / d; this.x += (q.x - this.x) * t; this.z += (q.z - this.z) * t; this.y += (q.y - this.y) * t; go = 0; }
       }
-      this.speed = v; this.anim = v > 0.86 ? 'trot' : v > 0.04 ? (this.tailUp ? 'greet' : 'walk') : 'stand';
+      this.speed = v; this.anim = v > 0.86 ? 'trot' : v > 0.04 ? 'walk' : 'stand';
     }
     this.speed = 0;
     return true;
   }
-  /** Walks with its tail in the air, which is how a cat says hello. */
-  tailUp = false;
   /** In one bound, to a floor or a cushion. */
   *leap(to: NavPoint, face?: number): Script {
     const from = this.at, far = Math.hypot(to.x - from.x, to.z - from.z), rise = to.y - from.y;
@@ -231,7 +241,7 @@ export class Puss {
   /** To a spot on the floor of the house it is in. */
   *walk(to: NavPoint, pace = CAT_PACE.amble): Script {
     yield* this.down();
-    for (let tries = 0; tries < 6; tries++) {
+    for (let tries = 0; tries < 9; tries++) {
       if (!this.nav) { if (!this.house) return false; yield; continue; }
       const nav = this.nav, crowd = [...this.w.people?.minds.values() ?? []].filter((m) => m.actor.house === this.house && m.v < 0.05).map((m) => ({ x: m.actor.x, z: m.actor.z, r: 0.42 }));
       if (Math.hypot(to.x - this.x, to.z - this.z) < 0.05 && Math.abs(to.y - this.y) < 0.2) return true;
@@ -254,9 +264,8 @@ export class Puss {
       if (!edge || !(yield* this.walk(edge, pace)) || this.w.adrift(from.id)) return false;
       const w = toWorld(from, this.at, this.heading);
       Object.assign(this, { house: null, x: w.x, y: w.y, z: w.z, heading: w.heading, nav: null, place: null });
-      const end = jettyEnd(from);
       // Straight over the gangway. If the house is cast off now, it is already on its way across.
-      if (!(yield* this.along([this.at, end], Math.max(pace, 0.8), null))) return false;
+      if (!(yield* this.cross(jettyEnd(from), pace))) return false;
     } else yield* this.down();
     const target = this.w.house(house), end = target ? jettyEnd(target) : spot;
     if (!end) return false;
@@ -267,27 +276,68 @@ export class Puss {
     // It may have been towed away, or be on its way, by the time a cat gets there.
     if (!now || now.berth !== target.berth || this.w.adrift(house)) { yield* this.along([this.at, ashore(this.at)], pace, null); return false; }
     const nav = navOf(now), land = nav.landing(false) ?? gangwayOf(now), w = toWorld(now, land);
-    if (!(yield* this.along([this.at, { x: w.x, y: w.y, z: w.z }], Math.max(pace, 0.8), null))) return false;
+    if (!(yield* this.cross({ x: w.x, y: w.y, z: w.z }, pace))) return false;
     const there = this.w.house(house);
-    if (!there) return false;
+    if (!there || there.berth !== now.berth || this.w.adrift(house)) { Object.assign(this, ashore(jettyEnd(now))); return false; }
     const p = toHouse(there, this.at, this.heading);
     Object.assign(this, { house, x: p.x, y: 0, z: p.z, heading: p.heading, nav: null, place: null });
     this.settle(0);
     return true;
   }
-  /** People keep to the middle of the planks, so cats keep to the edge. */
+  private *cross(to: NavPoint, pace: number): Script { this.crossing = true; try { return yield* this.along([this.at, to], Math.max(pace, 0.8), null); } finally { this.crossing = false; } }
+  /** People keep to the middle of the planks, so cats keep to the edge. Every leg stays on boards. */
   private route(from: NavPoint, to: NavPoint): NavPoint[] {
-    const pts = jettyRoute(from, to);
-    return pts.map((p, i) => {
-      if (!i || i === pts.length - 1) return p;
-      const w = WALKWAYS.find((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1); if (!w) return p;
-      if (w.id === 'quay') return { ...p, z: p.z + Math.sign(p.z - (w.z0 + w.z1) / 2 || 1) * 0.9 };
-      return { ...p, x: p.x + Math.sign(p.x - (w.x0 + w.x1) / 2 || 1) * 0.4 };
-    });
+    const a = walkOf(from), b = walkOf(to), quay = walkOf({ x: 0, z: -54 }), edge = (w: Walk, p: Pt) => (p.x < (w.x0 + w.x1) / 2 ? w.x0 + 0.42 : w.x1 - 0.42), lane = (a === quay ? from.z : -99) > -53 || (b === quay ? to.z : -99) > -53 ? quay.z1 - 0.65 : quay.z0 + 1.7, pts: Pt[] = [from];
+    if (a === b && Math.hypot(to.x - from.x, to.z - from.z) < 2.5) return [from, to];
+    if (a === quay) pts.push({ x: from.x, z: lane }); else { const x = edge(a, from); pts.push({ x, z: Math.min(a.z1 - 0.3, Math.max(a.z0, from.z)) }); if (b !== a) pts.push({ x, z: lane }); }
+    if (b === quay) pts.push({ x: to.x, z: lane }); else { const x = a === b ? edge(a, from) : edge(b, to); if (b !== a) pts.push({ x, z: lane }); pts.push({ x, z: Math.min(b.z1 - 0.3, Math.max(b.z0, to.z)) }); }
+    pts.push(to);
+    return pts.filter((p, i) => !i || Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) > 0.05).map((p) => ({ x: p.x, z: p.z, y: JETTY_Y }));
   }
+
+  /* ---------- With somebody ---------- */
+  /** Has got to where it was asked to be. */
+  ready = false;
+  private who(a: { x: number; z: number; y: number }): void { this.look = { x: a.x, y: a.y + 1.3, z: a.z }; }
+  /** Stay put: somebody is on their way over. */
+  *attend(m: Mind): Script {
+    this.asleep = false; this.ready = false; this.doing = `Waiting to see what ${this.w.person(m.id)} wants`;
+    if (this.anim === 'curl' || this.anim === 'sprawl' || this.anim === 'groom' || this.anim === 'bat' || this.anim === 'hunt') this.anim = this.place ? 'sit' : 'stand';
+    for (let t = 0; t < 240;) { t += yield; if (t > 1.5 && this.anim === 'stand') this.anim = 'sit'; if (m.actor.house === this.house) this.who(m.actor); }
+    return true;
+  }
+  *comeTo(q: NavPoint, face: () => number): Script {
+    this.ready = false; this.doing = 'Coming to say hello'; this.tailUp = true;
+    if (this.house) { if (!(yield* this.walk(q))) return false; } else { yield* this.down(); if (Math.hypot(q.x - this.x, q.z - this.z) > 0.05) yield* this.along([this.at, q], CAT_PACE.amble, null); }
+    yield* this.face(face()); this.anim = 'greet'; this.ready = true;
+    yield* this.wait(20);
+    return true;
+  }
+  *fussed(anim: CatAnim): Script { this.doing = 'Being made a fuss of'; this.anim = anim; this.look = null; if (this.w.rand() < 0.4) this.w.sound(this, 'meow', 0.5); yield* this.wait(20); return true; }
+  *eats(): Script {
+    this.doing = 'Eating a little fish'; const f = 0.33; this.fish = { x: this.x + Math.sin(this.heading) * f, y: this.y, z: this.z + Math.cos(this.heading) * f };
+    this.anim = 'stand'; this.look = null; yield* this.wait(0.7); this.anim = 'eat'; yield* this.wait(5.2); this.fish = null; this.anim = 'sit'; yield* this.wait(20);
+    return true;
+  }
+  /** Looks at the fish. Looks away from the fish. */
+  *sniff(a: NavPoint): Script { this.doing = 'Not hungry, thank you'; const f = 0.33; this.fish = { x: this.x + Math.sin(this.heading) * f, y: this.y, z: this.z + Math.cos(this.heading) * f }; this.anim = 'eat'; this.look = null; yield* this.wait(1.1); this.anim = 'sit'; this.look = { x: this.x + (this.z - a.z) * 3, y: this.y + 0.4, z: this.z - (this.x - a.x) * 3 }; yield* this.wait(20); return true; }
+  *backAway(a: NavPoint): Script {
+    this.doing = 'Not today'; yield* this.down();
+    const to = this.stepOff(a, 1.1);
+    if (to) yield* this.along([this.at, to], CAT_PACE.trot, null);
+    yield* this.face(angleTo(this, a)); this.anim = 'sit'; this.who(a); yield* this.wait(9 + this.w.rand() * 8);
+    return true;
+  }
+  private stepOff(a: { x: number; z: number }, far: number): NavPoint | null {
+    let best: NavPoint | null = null, score = 0;
+    for (let i = 0; i < 16; i++) { const t = (i / 16) * Math.PI * 2, x = this.x + Math.sin(t) * far, z = this.z + Math.cos(t) * far, d = Math.hypot(x - a.x, z - a.z); if (d > score && straight(this.nav, this.at, { x, y: this.y, z })) { score = d; best = { x, y: this.y, z }; } }
+    return best;
+  }
+
   /** To a place, however many jumps and jetties away. */
   *goTo(p: Place, pace = CAT_PACE.amble): Script {
     this.goal = { house: p.house, x: p.at.x, z: p.at.z };
+    if (this.place && p.from && this.place.item === p.item && this.house === p.house && Math.hypot(p.at.x - this.x, p.at.z - this.z) < 0.3) return true; // there already
     const keep = () => { this.goal = { house: p.house, x: p.at.x, z: p.at.z }; };
     if (p.house) {
       if (this.house !== p.house && !(yield* this.travel(p.house, undefined, pace))) return false;
@@ -305,6 +355,14 @@ export class Puss {
 }
 const seatOf = (nav: HouseNav, def: string, item: Id, use: string): { x: number; z: number } | null => { const b = nav.boxes.get(item), u = items.find(def)?.uses?.find((q) => q.id === use); return b && u ? fromItem(b, u.spot.x, u.spot.z) : null; };
 
+type Pt = { x: number; z: number }; type Walk = (typeof WALKWAYS)[number];
+const walkOf = (p: Pt): Walk => { let best = WALKWAYS[0], far = Infinity; for (const w of WALKWAYS) { const d = Math.hypot(Math.max(w.x0 - p.x, 0, p.x - w.x1), Math.max(w.z0 - p.z, 0, p.z - w.z1)); if (d < far) { far = d; best = w; } } return best; };
+/** Can it go straight from here to there without brushing a table? */
+export function straight(nav: HouseNav | null, a: NavPoint, b: NavPoint): boolean {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
+  for (let i = 1; i <= n; i++) { const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y, z: a.z + ((b.z - a.z) * i) / n }; if (nav ? nav.clearance(p) < -0.02 || Math.abs(nav.heightAt(p.x, p.z, nav.levelOf(a.y)) - a.y) > 0.05 : !dry(p.x, p.z)) return false; }
+  return !nav || nav.openLine(a, b);
+}
 /** On a jetty or the quay, with a paw's width to spare. */
 export const dry = (x: number, z: number, edge = 0.2): boolean => WALKWAYS.some((w) => x >= w.x0 + edge && x <= w.x1 - edge && z >= w.z0 + edge && z <= w.z1 - edge);
 /** The nearest bit of jetty to a point. */

@@ -77,6 +77,8 @@ export class CatView {
   setPart(part: number): void { this.ctx.part = part; }
   /** Which side it leans, paws or wraps its tail to: 1 is its own left. */
   setSide(s: 1 | -1): void { this.ctx.side = s; }
+  /** Tail up on the move; paws together on a rail. */
+  setManner(hello: boolean, slim: boolean): void { this.ctx.hello = hello; this.ctx.slim = slim; }
   setSpeed(s: number): void { this.ctx.speed = s; }
   lookAt(p: Vector3 | null): void { this.target = p; }
 

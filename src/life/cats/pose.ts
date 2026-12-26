@@ -22,7 +22,7 @@ const paw = (p: Pose, i: number, x: number, y: number, z: number, lean = 0, toe 
 const tail = (p: Pose, lift: number[], side: number[]) => { all(p, Q.tp, ...lift); all(p, Q.ty, ...side); };
 
 /** `t` seconds in this anim, `now` seconds alive, `part` 0..1 through a jump, `side` which way it favours. */
-export interface CatCtx { t: number; now: number; seed: number; part: number; side: 1 | -1; speed: number; calm: boolean }
+export interface CatCtx { t: number; now: number; seed: number; part: number; side: 1 | -1; speed: number; calm: boolean; /** Tail up while walking, and paws together on something narrow. */ hello?: boolean; slim?: boolean }
 
 function stand(p: Pose): void {
   p.fill(0);
@@ -50,7 +50,7 @@ export function catPose(p: Pose, anim: CatAnim, c: CatCtx): void {
     case 'walk': case 'trot': {
       stand(p); const fast = anim === 'trot';
       p[Q.np] = fast ? -0.12 : -0.02; p[Q.hy] -= fast ? 0.008 : 0.003;
-      tail(p, fast ? [0.1, 0.1, 0.02, -0.02, -0.05, -0.05, 0] : [-0.1, 0.12, 0.2, 0.24, 0.2, 0.1, -0.1], [0, 0, 0, 0, 0, 0, 0]); sway(p, c, 0.1, 2.2); p[Q.back] = fast ? 0.15 : 0; break;
+      tail(p, fast ? [0.1, 0.1, 0.02, -0.02, -0.05, -0.05, 0] : [-0.1, 0.12, 0.2, 0.24, 0.2, 0.1, -0.1], [0, 0, 0, 0, 0, 0, 0]); if (c.hello) tail(p, [1.15, 0.36, 0.1, 0.02, 0, -0.3, -0.75], [0, 0, 0, 0, 0, 0, 0]); sway(p, c, 0.1, 2.2); p[Q.back] = fast ? 0.15 : 0; break;
     }
     case 'greet': {
       stand(p); p[Q.np] = 0.16; p[Q.hp] = 0.12; p[Q.pupil] = 0.95;
@@ -136,6 +136,11 @@ export function catPose(p: Pose, anim: CatAnim, c: CatCtx): void {
       paw(p, 0, 0.05, 0.018, 0.075, 0.1); paw(p, 1, -0.05, 0.018, 0.075, 0.1); paw(p, 2, 0.06, 0.018, -0.105, -0.35); paw(p, 3, -0.06, 0.018, -0.105, -0.35);
       tail(p, [-0.95, -0.1, 0.6, 0.38, 0.07, 0.05, 0.05], [0.1, 0.15, 0.2, 0.2, 0.2, 0.2, 0.2].map((v) => v * side)); break;
     }
+  }
+  if (c.slim && (anim === 'sit' || anim === 'watch' || anim === 'stand')) {
+    // On a rail: paws in a line, tail hanging down behind.
+    for (let i = 0; i < 4; i++) p[Q.paw + i * PAW] *= i < 2 ? 0.75 : 0.5;
+    if (anim !== 'stand') { tail(p, [-1.15, -0.22, -0.05, 0.05, 0.2, 0.35, 0.4], [0.1, 0.05, 0, 0, 0, 0, 0]); sway(p, c, 0.16, 1.2, 2); }
   }
 }
 
