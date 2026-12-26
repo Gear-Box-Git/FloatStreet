@@ -5,7 +5,7 @@ import { look } from '@/data/palette';
 import { accessLegs } from './access';
 import { boxOf, DIR, inBox, type Point } from './boxes';
 import { roomRect, turnSide } from './layout';
-import { type RaisedDoor } from './wayUp';
+import { accessObstacle, type RaisedDoor } from './wayUp';
 
 export type RampAction = 'longer' | 'shorter' | 'turn' | 'add-leg' | 'drop-leg' | 'wider' | 'narrower' | 'rail';
 export const LEG = { min: 0.5, max: 8, most: 5 }, WIDTH = { min: 0.8, max: 1.6 };
@@ -41,12 +41,37 @@ export function firstHoist(house: House, door: RaisedDoor, id: string): Access {
   return { id, kind: 'hoist', look: look('white', 'sun', 'slate'), x: door.x + (flat ? shift : 0), z: door.z + (flat ? 0 : shift), dir: side, width: 1.1 };
 }
 
+/**
+ * A ramp soon runs out of deck in a straight line. Cut the last leg back to where a corner fits, and
+ * carry on round it. Null if there is no such corner.
+ */
+function bend(house: House, a: Access, extra: number, total: number): Access | null {
+  const legs = legsOf(a), last = legs[legs.length - 1], first = betterTurn(house, a);
+  if (legs.length >= LEG.most) return null;
+  for (let cut = last.length; cut >= LEG.min; cut = tidy(cut - 0.1)) for (const turn of [first, -first] as const) {
+    const length = tidy(Math.max(LEG.min, extra, total - (slopeOf(legs) - last.length) - cut)), next: Access = { ...a, legs: [...legs.slice(0, -1), { ...last, length: cut }, { length, turn: turn as 1 | -1 }] };
+    if (!accessObstacle(house, next)) return next;
+  }
+  return null;
+}
+const slopeOf = (legs: readonly { length: number }[]) => legs.reduce((n, l) => n + l.length, 0);
+
 export function changeRamp(house: House, a: Access, action: RampAction): Access {
   const legs = legsOf(a).map((l) => ({ ...l })), last = legs[legs.length - 1], next: Access = { ...a, legs };
   switch (action) {
-    case 'longer': last.length = tidy(Math.min(LEG.max, last.length + 0.5)); break;
-    case 'shorter': last.length = tidy(Math.max(LEG.min, last.length - 0.5)); break;
-    case 'add-leg': if (legs.length < LEG.most) legs.push({ length: 1.5, turn: betterTurn(house, a) }); break;
+    case 'longer': {
+      last.length = tidy(Math.min(LEG.max, last.length + 0.5));
+      // Turning a corner beats running into the sea.
+      if (accessObstacle(house, next)) return bend(house, a, 0, slopeOf(legs)) ?? next;
+      break;
+    }
+    case 'shorter': if (last.length <= LEG.min && legs.length > 1) legs.pop(); else last.length = tidy(Math.max(LEG.min, last.length - 0.5)); break;
+    case 'add-leg': {
+      if (legs.length >= LEG.most) break;
+      legs.push({ length: 1.5, turn: betterTurn(house, a) });
+      if (accessObstacle(house, next)) return bend(house, a, 1.5, 0) ?? next;
+      break;
+    }
     case 'drop-leg': if (legs.length > 1) legs.pop(); break;
     case 'turn': if (legs.length > 1) last.turn = last.turn === 1 ? -1 : 1; else legs.push({ length: 1.5, turn: betterTurn(house, a) }); break;
     case 'wider': next.width = tidy(Math.min(WIDTH.max, a.width + 0.1)); break;

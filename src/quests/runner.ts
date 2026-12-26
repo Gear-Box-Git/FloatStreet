@@ -1,16 +1,19 @@
 import type { Game, ModeId } from '@/core/game';
 import type { GameState, Id, QuestState } from '@/core/types';
+import { navOf } from '@/sim/nav';
 import { quests, scenes, type Choice, type Effect, type Line, type QuestDef, type QuestService, type QuestStep, type SceneTools, type TalkNode } from './contracts';
 
 type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string; node: TalkNode; line: number; /** Things to do once the talk is over. */ later: Effect[] };
 const HOLD = 'talk';
+const TOOLS: Record<string, { text: string; icon: string }> = { build: { text: 'Start building', icon: 'hammer' }, decorate: { text: 'Start decorating', icon: 'armchair' }, dress: { text: 'Open the wardrobe', icon: 'tee' } };
+const DONE_HINT = 'That works. Finish whenever you like the look of it.';
 /** Game minutes of peace between one favour and the next. */
 const PEACE = 240;
 
 /** Runs every quest from its data. The save holds where each one has got to, so nothing here needs saving. */
 export class Runner implements QuestService {
   private now: Talk | null = null;
-  private walking: { quest: string; with: Id; me: Id; for: number } | null = null;
+  private walking: { quest: string; with: Id; me: Id; for: number; part: 'near' | 'leaving' | 'arriving' | 'aboard' } | null = null;
   private listeners = new Set<() => void>();
   private off: (() => void)[] = [];
   private stale = true; private since = 0; private life = 0; private cheered = '';
@@ -56,7 +59,7 @@ export class Runner implements QuestService {
     this.life += dt; this.since += dt;
     for (const w of [...this.waits]) if ((w.left -= dt) <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.done(); }
     if (this.scene) { this.scene.age += dt; if (this.scene.age > 90) this.endScene(this.scene); }
-    if (this.walking && (this.walking.for += dt) > 40) this.arrive();
+    if (this.walking) this.trip(this.walking, dt);
     if (this.since < 0.4) return;
     this.since = 0;
     if (this.stale) { this.stale = false; this.checkGoals(); }
@@ -90,7 +93,7 @@ export class Runner implements QuestService {
       const mode = this.game.mode.id;
       if (mode !== 'live' && mode !== 'harbour') {
         // Never whisk the player away from something they are still making.
-        if (this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Carry on, or tap the tick when you like it.', icon: 'tick' }); }
+        if (this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Finish whenever you like the look of it.', icon: 'tick' }); }
         continue;
       }
       this.status.delete(id);
@@ -169,11 +172,32 @@ export class Runner implements QuestService {
     if (this.walking) { if (this.walking.with === who) this.arrive(); return true; }
     const sim = this.game.services.find('sim');
     if (!sim) { this.open(topic.quest, who, topic.start); return true; }
-    const trip = { quest: topic.quest, with: who, me, for: 0 };
-    this.walking = trip;
+    this.setOff({ quest: topic.quest, with: who, me, for: 0, part: 'near' });
     this.changed();
-    void sim.meet(me, who).then(() => { if (this.walking === trip) this.arrive(); });
     return true;
+  }
+  private setOff(trip: NonNullable<Runner['walking']>): void {
+    this.walking = trip;
+    const from = this.game.actors.get(trip.me)?.house, to = this.game.actors.get(trip.with)?.house;
+    if (trip.part === 'near' && to && from !== to) { trip.part = 'leaving'; this.game.bus.emit('quest.trip', { resident: trip.me, to: trip.with, house: to, part: 'leaving' }); }
+    void this.game.services.get('sim').meet(trip.me, trip.with).then(() => { if (this.walking === trip) this.arrive(); });
+  }
+  /**
+   * The walk along the jetty takes half a minute, which is lovely once. So the picture shows them
+   * setting off, looks across to the other house, and there they are at the gangway.
+   */
+  private trip(w: NonNullable<Runner['walking']>, dt: number): void {
+    if ((w.for += dt) > 40) return this.arrive();
+    const to = this.game.actors.get(w.with)?.house;
+    if (!to || this.game.actors.get(w.me)?.house === to) return;
+    if (w.part === 'leaving' && w.for > 2.2) { w.part = 'arriving'; this.game.bus.emit('quest.trip', { resident: w.me, to: w.with, house: to, part: 'arriving' }); }
+    else if (w.part === 'arriving' && w.for > 3.3) {
+      const nav = navOf(this.s.houses[to]), sim = this.game.services.get('sim');
+      // Let go of the old walk first, or giving it up would count as having arrived.
+      this.walking = null;
+      sim.place(w.me, to, nav.nearest(nav.gangway, false, 2.5) ?? nav.gangway);
+      this.setOff({ ...w, part: 'aboard' });
+    }
   }
   /** Someone cannot ask a favour of themselves, so a housemate steps in to listen. */
   private swapAndTalk(who: Id, topic: { quest: string; start: string } | null): boolean {
@@ -296,8 +320,10 @@ export class Runner implements QuestService {
     const def: QuestDef = quests.get(id), q = this.s.quests[id], step = this.step(id)!, total = Math.max(...def.steps.map((x) => x.phase)) + 1;
     const done = q.status === 'offered' ? 0 : step.phase, is = this.status.get(id);
     const task = q.status === 'offered' ? def.summary : typeof step.task === 'function' ? step.task(this.s) : step.task;
-    const hint = this.walking?.quest === id ? 'On the way over' : is?.done ? 'That works. Tap the tick when you like it.' : is?.hint;
-    return { id, title: def.title, task, progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
+    const hint = this.walking?.quest === id ? 'On the way over' : is?.done ? DONE_HINT : is?.hint;
+    const tool = q.status === 'active' ? step.tool?.(this.s) : undefined, who = step.talk && this.s.residents[step.talk.with]?.name;
+    const action = this.scene || step.talk?.auto ? null : this.walking?.quest === id ? { text: 'Hurry along', icon: 'fast' } : tool ? TOOLS[tool.mode] ?? null : who ? { text: `Talk to ${who}`, icon: 'chat' } : null;
+    return { id, title: def.title, task, ...(action ? { action } : {}), progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
   }
   private afterwards(): ReturnType<QuestService['pinned']> {
     const now = this.s.clock.day * 1440 + this.s.clock.minute, last = this.s.facts['quests.last'];

@@ -57,6 +57,7 @@ function capsule(ray: Ray, o: Object3D, slack: number): { distance: number; poin
   o.updateWorldMatrix(true, false);
   const tall = (o.userData.pickHeight as number | undefined) ?? ACTOR_H;
   base.set(0, ACTOR_R, 0).applyMatrix4(o.matrixWorld); top.set(0, tall - ACTOR_R * 0.6, 0).applyMatrix4(o.matrixWorld);
-  const d = Math.sqrt(ray.distanceSqToSegment(base, top, onRay, onBody)), along = onRay.distanceTo(ray.origin);
+  // A ray straight through the middle can come out a hair below nought, and its root would be no number at all.
+  const d = Math.sqrt(Math.max(0, ray.distanceSqToSegment(base, top, onRay, onBody))), along = onRay.distanceTo(ray.origin);
   return d <= Math.max(ACTOR_R, slack * along) ? { distance: along - ACTOR_R, point: onBody.clone() } : null;
 }

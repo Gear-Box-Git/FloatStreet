@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { newGame } from '@/app/newGame';
 import { Btn, Modal } from '../bits';
+import { startGuide } from '../guide';
 import { game, overlay } from '../ctx';
 import { ago, enter, open, refreshSaves, slots } from './saves';
 
 export function Title() {
   const [naming, setNaming] = useState(false), [name, setName] = useState(''), latest = [...(slots.value ?? [])].sort((a, b) => b.savedAt - a.savedAt)[0];
   useEffect(() => { void refreshSaves(); }, []);
-  const begin = () => { const was = game.store.state.settings, s = newGame(Date.now() % 2147483647, name.trim() || 'Neighbour'); enter({ ...s, settings: was }, true); };
+  const begin = () => { const was = game.store.state.settings, s = newGame(Date.now() % 2147483647, name.trim() || 'Neighbour'); enter(startGuide({ ...s, settings: was }), true); };
   return <div class="title">
     <div class="title-in">
       <Logo />

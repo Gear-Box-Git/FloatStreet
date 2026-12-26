@@ -9,13 +9,13 @@ import { layout, useCover } from './stage';
 import { isLocked, shells } from './lib/words';
 
 /* ---------- The bar along the top of every editing screen ---------- */
-export function EditBar({ icon, title, menu, onDone, done = 'Done', disabled, history = true }: { icon: string; title: string; menu?: (close: () => void) => ComponentChildren; onDone: () => void; done?: string; disabled?: boolean; history?: boolean }) {
+export function EditBar({ icon, title, menu, onDone, done = 'Done', later, history = true }: { icon: string; title: string; menu?: (close: () => void) => ComponentChildren; onDone: () => void; done?: string; /** Not finished yet, so the way out says so instead of cheering. */ later?: boolean; history?: boolean }) {
   void state.value;
   const st = game.store, wide = layout.value === 'tablet', ref = useCover<HTMLElement>('top');
   const undo = history && <Btn class="bar-btn" icon="undo" label="Undo" size={wide ? 38 : 26} disabled={!st.canUndo} sound="back" onClick={() => st.undo()} />;
   const redo = history && (wide || st.canRedo) && <Btn class="bar-btn" icon="redo" label="Redo" size={wide ? 38 : 26} disabled={!st.canRedo} onClick={() => st.redo()} />;
   const pill = <Menu class="title-pill card" label={`${title}. Change`} align={wide ? 'start' : 'centre'} expandable={!!menu} trigger={<>{wide && <Icon name={icon} size={38} />}<span>{title}</span>{menu && <Icon name="down" size={20} class="caret" />}</>}>{menu ?? (() => null)}</Menu>;
-  const tick = <Btn class="bar-done" icon={wide ? undefined : 'tick'} label={wide ? undefined : done} size={28} sound="confirm" disabled={disabled} onClick={onDone}>{wide && done}</Btn>;
+  const tick = <Btn class={`bar-done ${later ? 'later' : ''}`} icon={wide ? undefined : later ? 'close' : 'tick'} label={wide ? undefined : done} size={28} sound={later ? 'back' : 'confirm'} onClick={onDone}>{wide && done}</Btn>;
   return wide ? <header class="bar" ref={ref}>{pill}<span class="grow" />{undo}{redo}{tick}</header> : <header class="bar small" ref={ref}><span class="bar-side">{undo}{redo}</span>{pill}<span class="bar-side end">{tick}</span></header>;
 }
 

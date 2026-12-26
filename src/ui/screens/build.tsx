@@ -141,14 +141,14 @@ function buildTools(h: House, sel: ReturnType<typeof selection>, target: Target 
 const selection = () => game.services.find('build')?.selection() ?? null;
 
 /* ---------- Focused helpers for a favour ---------- */
-function Helper({ title, icon, house, done, children, target }: { title: string; icon: string; house: Id; done: string; children: ComponentChildren; target: Target | null }) {
+function Helper({ title, icon, house, done, tip, children, target }: { tip?: string; title: string; icon: string; house: Id; done: string; children: ComponentChildren; target: Target | null }) {
   void buildTick.value;
   const report = game.services.find('build')?.accessReport(house), ref = useCover<HTMLElement>(trayEdge());
   return <>
-    <EditBar icon={icon} title={title} done={done} disabled={!report?.ok} onDone={leave} />
+    <EditBar icon={icon} title={title} done={report?.ok ? done : 'Leave for now'} later={!report?.ok} onDone={() => { leave(); if (!report?.ok) toast('It will all be here when you come back. Tap the card to carry on.'); }} />
     <section class="dock tray helper card" ref={ref} aria-label={title}>
       <Scroll>
-        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{report?.text ?? 'Nobody has measured this yet.'}{!!report?.slope && <small>Rises 1 in {Math.max(1, Math.round(1 / report.slope))}</small>}</span></p>
+        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{report?.text ?? 'Nobody has measured this yet.'}{tip && <small>{tip}</small>}</span></p>
         <div class="helper-cols">{children}{target && <div class="paint"><Customiser of={subject(target)} order={['parts', 'colours', 'prints', 'shape']} /><Surprise s={subject(target)} wide /></div>}</div>
       </Scroll>
     </section>
@@ -158,7 +158,10 @@ const placeName = (h: House) => possessive(Object.values(state.value.residents).
 
 function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
   const h = state.value.houses[hid], b = game.services.find('build'), way = Object.values(h.access).find((a) => a.kind === kind);
-  useEffect(() => { b?.designAccess(hid, kind); }, [hid, kind]);
+  void buildTick.value;
+  // A stray tap elsewhere should not cost the player their handles.
+  const held = b?.selection()?.kind;
+  useEffect(() => { if (held !== 'access' && held !== 'item') b?.designAccess(hid, kind); }, [hid, kind, held]);
   const legs = way?.legs?.length ?? 0, target = way ? accessTarget(h, way.id) : null;
   const buttons: { icon: string; name: string; run: () => void; on?: boolean; off?: boolean }[] = [
     { icon: 'longer', name: 'Longer', run: () => b?.ramp('longer') }, { icon: 'shorter', name: 'Shorter', run: () => b?.ramp('shorter') },
@@ -166,7 +169,7 @@ function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
     { icon: 'corner', name: 'Turn', run: () => b?.ramp('turn'), off: legs < 2 }, { icon: 'wider', name: 'Wider', run: () => b?.ramp('wider') },
     { icon: 'narrower', name: 'Narrower', run: () => b?.ramp('narrower') }, { icon: 'fence', name: 'Handrail', run: () => b?.ramp('rail'), on: way?.rail },
   ];
-  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target}>
+  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons. Pull the end sideways to turn a corner.' : undefined}>
     {kind === 'ramp' ? <div class="controls">{buttons.map((c) => <Btn key={c.name} icon={c.icon} size={28} class="control" disabled={c.off || !way} aria-pressed={c.on} onClick={c.run}>{c.name}</Btn>)}</div>
       : <p class="note">Drag the hoist to where it suits the door. It lifts a chair and its owner to the top step, with no slope at all.</p>}
   </Helper>;

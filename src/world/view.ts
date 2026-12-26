@@ -1,4 +1,4 @@
-import { AgXToneMapping, Color, DirectionalLight, Euler, HemisphereLight, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
+import { AgXToneMapping, Box3, Color, DirectionalLight, Euler, HemisphereLight, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Ray, Scene, Vector2, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
 import { nightUniform } from '@/art/materials';
 import { DECK_H, WALL_H } from '@/build/contracts';
 import { roomRect } from '@/build/layout';
@@ -307,6 +307,7 @@ export class WorldView implements WorldService {
     this.light(dt);
     const cam = this.rig.camera;
     for (const { view } of this.houses.values()) view.update(dt, cam, this.night);
+    this.clearView();
     const size = r.getDrawingBufferSize(buffer);
     this.frame++;
     this.water.reflect(r, this.scene, cam, size.x, size.y, this.quality === 'high' || dt === 0);
@@ -314,13 +315,30 @@ export class WorldView implements WorldService {
     r.shadowMap.autoUpdate = this.quality === 'high' || this.frozen; r.shadowMap.needsUpdate = this.frame % 2 === 0 || dt === 0;
     if (this.occlusion) this.occlusion.render(r, this.scene, cam, size.x, size.y); else r.render(this.scene, cam);
   }
+  /** From down at eye height the house in front would fill the picture, so while it is in the way it is not drawn. */
+  private clearView(): void {
+    const { pitch, distance, target, yaw } = this.rig.shot, low = pitch < 0.4, eye = this.rig.camera.position, side = distance * 0.12;
+    for (const [id, m] of this.houses) {
+      let hide = false;
+      if (low && id !== this.focused.id) {
+        const r = berthRect(BERTHS[m.house.berth] ?? BERTHS.b1, m.house.raft);
+        block.min.set(r.x0 - 1, -1, r.z0 - 1); block.max.set(r.x1 + 1, 8, r.z1 + 1);
+        for (const k of [-1, 0, 1]) {
+          aim.set(target[0] + Math.cos(yaw) * side * k, target[1], target[2] - Math.sin(yaw) * side * k);
+          const far = aim.distanceTo(eye), hit = sight.set(eye, aim.sub(eye).normalize()).intersectBox(block, aim);
+          if (block.containsPoint(eye) || (hit && hit.distanceTo(eye) < far)) hide = true;
+        }
+      }
+      m.view.group.visible = !hide;
+    }
+  }
   dispose(): void {
     this.unlisten(); this.sizer.disconnect(); this.offs.forEach((f) => f());
     for (const m of this.houses.values()) m.view.dispose();
     this.sky.dispose(); this.water.dispose(); this.harbour.dispose(); this.occlusion?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
-const turn = new Quaternion(), lean = new Euler(), mid = new Vector3(), buffer = new Vector2();
+const turn = new Quaternion(), lean = new Euler(), mid = new Vector3(), buffer = new Vector2(), block = new Box3(), sight = new Ray(), aim = new Vector3();
 function remembered(): number | null {
   try { const v = localStorage.getItem(STEP_KEY); return v === null ? null : Math.min(LADDER.length - 1, Math.max(0, Number(v) || 0)); } catch { return null; }
 }
