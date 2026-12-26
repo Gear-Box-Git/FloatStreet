@@ -40,6 +40,8 @@ Metres. In a house, x runs right, z runs towards the front, y is up from the dec
 ## Drawing
 A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per surface with colours in the vertices, and prints are a mask with an ink colour in the vertices. A room's furniture is merged again by surface, so a full house is tens of draw calls. UVs are in metres.
 
+Printed parts show the print at its own size in metres. For a picture or a plate, set `geometry.userData.fit = true` and give UVs from 0 to 1: one whole drawing fills them. `printSlot` says which colour is the ink, and `printOn` what lies under it. Players' own prints are in `art/drawn` (dots, stamps, commands) and `ui/prints` (the print table).
+
 Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k triangles on screen, most furniture under 3k triangles, a resident under 14k, 2048 shadow map. The house you are in is full detail. Others use `setCut('closed')` and simple residents.
 
 ## Starting, saving, stopping

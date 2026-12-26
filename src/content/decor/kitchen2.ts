@@ -120,7 +120,7 @@ piece({
 const larder = (s: Record<string, number>) => ({ w: 0.62 + 0.5 * val(s, 'width'), d: D, h: 1.5 + 0.6 * val(s, 'height') });
 piece({
   id: 'larder', name: 'Larder', category: 'kitchen', mount: 'floor', price: 110,
-  parts: ['Cupboard', 'Panels', 'Handles'], look: look('cream', 'sage', 'oak'), printable: true, printSlot: 2, ...sized(larder),
+  parts: ['Cupboard', 'Panels', 'Handles'], look: look('cream', 'sage', 'oak'), printable: true, printOn: 1, printSlot: 2, ...sized(larder),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'height', name: 'Height', def: 0.65 }, { id: 'glass', name: 'Glass', def: 0.6, low: 'Solid doors', high: 'All on show' }],
   uses: [{ id: 'forage', label: 'See what there is', anim: 'eat', spot: { x: 0, z: 0.58 }, face: Math.PI, gives: { rest: 9 }, minutes: 12 }, { id: 'sort', label: 'Turn the labels round', anim: 'work-hands', spot: { x: 0, z: 0.58 }, face: Math.PI, gives: { purpose: 9 }, minutes: 20 }], tags: ['kitchen'],
 }, (k) => {
@@ -224,7 +224,7 @@ piece({
 const spice = (s: Record<string, number>) => { const n = 1 + Math.round(val(s, 'rows') * 2); return { w: 0.36 + 0.34 * val(s, 'width'), d: 0.1, h: 0.07 + n * 0.135 }; };
 piece({
   id: 'spice-shelf', name: 'Spice shelf', category: 'kitchen', mount: 'wall', price: 20,
-  parts: ['Shelf', 'Back and lids', 'Labels'], look: look('oak', 'cream', 'coral'), printable: true, printSlot: 2, ...sized(spice),
+  parts: ['Shelf', 'Back and lids', 'Labels'], look: look('oak', 'cream', 'coral'), printable: true, printOn: 1, printSlot: 2, ...sized(spice),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'rows', name: 'Rows', def: 0.5, low: 'One', high: 'Three' }, { id: 'jars', name: 'Jars', def: 0.85, low: 'Salt and pepper', high: 'The lot' }],
   uses: [{ id: 'sniff', label: 'Sniff each one', anim: 'think', spot: { x: 0, z: 0.6 }, face: Math.PI, gives: { purpose: 6, rest: 2 }, minutes: 10 }], tags: ['kitchen'],
 }, (k) => {
@@ -246,7 +246,7 @@ piece({
 
 const bar = (s: Record<string, number>) => ({ w: 1 + 0.8 * val(s, 'length'), d: 0.42, h: H });
 piece({
-  id: 'breakfast-bar', name: 'Breakfast bar', category: 'kitchen', mount: 'floor', price: 65, top: H,
+  id: 'breakfast-bar', name: 'Breakfast bar', category: 'tables', mount: 'floor', price: 65, top: H,
   parts: ['Top', 'Legs', 'Foot rail'], look: look('oak', 'ink', 'sun'), ...sized(bar),
   sliders: [{ id: 'length', name: 'Length', def: 0.4 }, { id: 'corners', name: 'Corners', def: 0.3, low: 'Square', high: 'Round' }, { id: 'legs', name: 'Legs', def: 0.3, low: 'Slender', high: 'Sturdy' }],
   uses: [{ id: 'toast', label: 'Eat toast standing up', anim: 'eat', spot: { x: -0.25, z: 0.5 }, face: Math.PI, gives: { rest: 8, company: 2 }, minutes: 15 }, { id: 'brew', label: 'Linger over a coffee', anim: 'drink', spot: { x: 0.25, z: -0.5 }, face: 0, gives: { rest: 7, company: 3 }, minutes: 20 }], tags: ['kitchen'],

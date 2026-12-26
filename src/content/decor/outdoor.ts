@@ -265,7 +265,7 @@ piece({
 const angle = (s: S) => { const n = 1 + Math.round(val(s, 'rods') * 2); return { w: 1.08 + 0.12 * (n - 1), d: 1.24, h: 1.65 + 0.75 * val(s, 'length'), n }; };
 piece({
   id: 'fishing-stand', name: 'Fishing spot', category: 'outdoor', mount: 'floor', price: 46,
-  parts: ['Rods', 'Stool seat', 'Tackle box'], look: look('red', 'bottle', 'lagoon'), printable: true, printSlot: 2, ...sized((s) => { const { w, d, h } = angle(s); return { w, d, h }; }),
+  parts: ['Rods', 'Stool seat', 'Tackle box'], look: look('red', 'bottle', 'lagoon'), printable: true, printOn: 1, printSlot: 2, ...sized((s) => { const { w, d, h } = angle(s); return { w, d, h }; }),
   sliders: [{ id: 'rods', name: 'Rods', def: 0.5, low: 'One', high: 'Three' }, { id: 'length', name: 'Rod length', def: 0.3 }, { id: 'catch', name: 'Catch', def: 0.6, low: 'Nothing yet', high: 'Supper sorted' }],
   uses: [{ ...seat('fish', -0.16, -0.36, 0.45, { label: 'See what is biting', anim: 'fish', gives: { purpose: 14, rest: 8 }, minutes: 90 }) }, stand('tackle', 'Sort the tackle', 'work-hands', 0, -0.78, { purpose: 8, rest: 3 }, 20, 0)], tags: ['outdoor', 'fish'],
 }, (k) => {

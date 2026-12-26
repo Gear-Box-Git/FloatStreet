@@ -37,7 +37,7 @@ piece({
 const photo = (s: Shape) => { const a = 0.15 + 0.15 * val(s, 'size'), t = val(s, 'shape'), W = a * Math.min(1, 0.72 + 0.56 * t), H = a * Math.min(1, 0.72 + 0.56 * (1 - t)); return { W, H, box: { w: W, d: H * 0.42 + 0.02, h: H * 0.98 } }; };
 piece({
   id: 'photo-frame', name: 'Photo frame', category: 'clutter', mount: 'surface', price: 9,
-  parts: ['Frame', 'Mount', 'Picture'], look: look('oak', 'white', 'lagoon'), printable: true, printSlot: 2, ...sized((s) => photo(s).box),
+  parts: ['Frame', 'Mount', 'Picture'], look: look('oak', 'white', 'lagoon'), printable: true, printOn: 'cream', printSlot: 2, ...sized((s) => photo(s).box),
   sliders: [{ id: 'size', name: 'Size', def: 0.45 }, { id: 'shape', name: 'Shape', def: 0.35, low: 'Tall', high: 'Wide' }, { id: 'frame', name: 'Frame', def: 0.4, low: 'Fine', high: 'Chunky' }],
   uses: [{ id: 'remember', label: 'Remember that day', anim: 'think', spot: { x: 0, z: 0.62 }, face: Math.PI, gives: { company: 7 }, minutes: 10 }],
 }, (k) => {
@@ -45,7 +45,7 @@ piece({
   for (const s of [-1, 1]) k.extrude([[-W / 2, y + s * y], [W / 2, y + s * y], [iw / 2, y + s * ih / 2], [-iw / 2, y + s * ih / 2]], 0.014, [0, 0, 0], o).extrude([[s * W / 2, 0], [s * W / 2, H], [s * iw / 2, H - f], [s * iw / 2, f]], 0.014, [0, 0, 0], o);
   k.box([W - f, H - f, 0.006], [0, y, -0.003], { ...o, shade: -0.35, round: 0 }).box([iw, ih, 0.002], [0, y, 0.001], { surface: 'paper', colour: 1, matrix: m, round: 0 });
   const flat = (g: BufferGeometry, x: number, yy: number, lift: number, colour: Colour, shade = 0, print = false) => k.geometry(g, { surface: 'paper', colour, shade, print, matrix: m.clone().multiply(place([x, yy, 0.0025 + lift])) });
-  if (k.look.print) flat(fit(k, new PlaneGeometry(pw, ph), q), 0, y, 0, 'cream', 0, true);
+  if (k.look.print) flat(fit(new PlaneGeometry(pw, ph), q), 0, y, 0, 'cream', 0, true);
   else {
     // Two people squinting into the sun on a jetty.
     flat(new PlaneGeometry(pw, ph), 0, y, 0, 2, 0.5); flat(new PlaneGeometry(pw, ph * 0.3), 0, y - ph * 0.35, 0.0008, 2);
@@ -105,7 +105,7 @@ piece({
 const creel = (s: Shape) => { const r = 0.12 + 0.06 * val(s, 'size'), h = 0.11 + 0.08 * val(s, 'height'); return { r, h, box: { w: r * 2.05, d: r * 2.15, h: h + 0.12 } }; };
 piece({
   id: 'knitting-basket', name: 'Knitting basket', category: 'clutter', mount: 'surface', price: 16,
-  parts: ['Basket', 'Wool and pattern', 'Knitting'], look: look('#c99a63', 'plum', 'cream', 'knots'), printable: true, printSlot: 1, ...sized((s) => creel(s).box),
+  parts: ['Basket', 'Wool and pattern', 'Knitting'], look: look('#c99a63', 'plum', 'cream', 'knots'), printable: true, printOn: 2, printSlot: 1, ...sized((s) => creel(s).box),
   sliders: [{ id: 'size', name: 'Width', def: 0.45 }, { id: 'height', name: 'Height', def: 0.35 }, { id: 'wool', name: 'Wool', def: 0.6, low: 'One jumper', high: 'Winter stock' }],
   uses: [{ id: 'knit', label: 'Do a few rows', anim: 'work-hands', spot: { x: 0, z: 0.62 }, face: Math.PI, gives: { rest: 8, purpose: 9 }, minutes: 45 }], tags: ['craft', 'soft'],
 }, (k) => {
@@ -154,7 +154,7 @@ piece({
 const wireless = (s: Shape) => { const w = 0.24 + 0.16 * val(s, 'width'), h = w * 0.58, up = val(s, 'aerial') < 0.12 ? 0 : 0.08 + 0.24 * val(s, 'aerial'); return { w, h, up, box: { w, d: 0.115, h: h + 0.012 + Math.max(0.035, up) } }; };
 piece({
   id: 'radio', name: 'Kitchen radio', category: 'clutter', mount: 'surface', price: 26,
-  parts: ['Case', 'Speaker cloth', 'Pattern and trim'], look: look('mint', 'cream', 'coral', 'stripe-pin'), printable: true, printSlot: 2, ...sized((s) => wireless(s).box),
+  parts: ['Case', 'Speaker cloth', 'Pattern and trim'], look: look('mint', 'cream', 'coral', 'stripe-pin'), printable: true, printOn: 1, printSlot: 2, ...sized((s) => wireless(s).box),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'corners', name: 'Corners', def: 0.55, low: 'Square', high: 'Round' }, { id: 'aerial', name: 'Aerial', def: 0.5, low: 'Folded', high: 'Hunting for a signal' }],
   uses: [{ id: 'dance', label: 'Dance while it’s good', anim: 'dance', spot: { x: 0, z: 1.05 }, face: 0, gives: { rest: 6, company: 5 }, minutes: 20 }, { id: 'forecast', label: 'Catch the forecast', anim: 'listen', spot: { x: 0, z: 0.65 }, face: Math.PI, gives: { purpose: 6, rest: 3 }, minutes: 12 }], tags: ['music'],
 }, (k) => {
@@ -166,7 +166,7 @@ piece({
   k.extrude(box(w - e * 2 - 0.006, h - e * 2 - 0.006, Math.max(0.003, R - 0.003)), 0.004, [0, y, z + 0.0012], { surface: 'plastic', colour: 0, shade: 0.35 });
   const cw = (w - e * 2) * 0.54, ch = h - e * 2 - 0.026, cx = -w / 2 + e + 0.013 + cw / 2, cr = Math.max(0.003, Math.min(R - 0.01, ch * 0.45));
   k.extrude(box(cw + 0.005, ch + 0.005, cr + 0.002), 0.003, [cx, y, z + 0.0028], { surface: 'metal', colour: 2 }).extrude(box(cw, ch, cr), 0.004, [cx, y, z + 0.0036], { surface: 'fabric', colour: 1 });
-  k.geometry(fit(k, new ShapeGeometry(new Outline(box(cw - 0.001, ch - 0.001, cr).map(([a, b]) => new Vector2(a, b)))), ch), { surface: 'fabric', colour: 1, print: true, matrix: place([cx, y, z + 0.0062]) });
+  k.geometry(fit(new ShapeGeometry(new Outline(box(cw - 0.001, ch - 0.001, cr).map(([a, b]) => new Vector2(a, b)))), ch), { surface: 'fabric', colour: 1, print: true, matrix: place([cx, y, z + 0.0062]) });
   const dx = w / 2 - e - (w - e * 2 - cw - 0.013) / 2, q = Math.min(h * 0.19, (w - e * 2 - cw) * 0.32), dy = y + h * 0.13;
   k.cylinder(q, q, 0.006, [dx, dy, z + 0.005], { ...brass, rot: OUT, sides: 18 }).cylinder(q * 0.86, q * 0.86, 0.002, [dx, dy, z + 0.0085], { surface: 'glow', colour: 'cream', rot: OUT, round: 0, sides: 20 }).box([q * 0.06, q * 0.8, 0.0015], [dx + q * 0.2, dy + q * 0.24, z + 0.0105], { surface: 'plastic', colour: 'red', rot: [0, 0, -0.7], round: 0 });
   for (let i = 0; i < 9; i++) { const a = -2.1 + (i * 4.2) / 8; k.geometry(new PlaneGeometry(q * 0.06, q * (i % 2 ? 0.14 : 0.22)), { surface: 'paper', colour: 'ink', matrix: place([dx + Math.sin(a) * q * 0.68, dy + Math.cos(a) * q * 0.68, z + 0.0101], [0, 0, -a]) }); }
@@ -230,7 +230,7 @@ piece({
 const bureau = (s: Shape) => ({ w: 0.42 + 0.2 * val(s, 'width'), d: 0.31, h: 0.17 });
 piece({
   id: 'writing-set', name: 'Writing set', category: 'clutter', mount: 'surface', price: 20,
-  parts: ['Blotter', 'Ink and pattern', 'Envelopes'], look: look('bottle', 'navy', 'blush', 'boats'), printable: true, printSlot: 1, ...sized(bureau),
+  parts: ['Blotter', 'Ink and pattern', 'Envelopes'], look: look('bottle', 'navy', 'blush', 'boats'), printable: true, printOn: 'cream', printSlot: 1, ...sized(bureau),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'letters', name: 'Letters', def: 0.5, low: 'All answered', high: 'Months behind' }, { id: 'quill', name: 'Quill', def: 0.6, low: 'Steel pen', high: 'Grand' }],
   uses: [{ id: 'write', label: 'Write to an old friend', anim: 'read', spot: { x: 0, z: 0.62, y: 0.48 }, face: Math.PI, gives: { company: 9, purpose: 7 }, minutes: 45 }], tags: ['desk'],
 }, (k) => {
@@ -238,7 +238,7 @@ piece({
   k.box([bw, y, d], [bx, y / 2, 0], { surface: 'rubber', colour: 0, round: 0.003 }).box([bw - 0.05, 0.0012, d - 0.03], [bx, y + 0.0004, 0], { surface: 'paper', colour: 'sage', shade: 0.25, round: 0 });
   for (const s of [-1, 1]) k.box([0.034, 0.004, d], [bx + s * (bw / 2 - 0.017), y + 0.001, 0], { surface: 'rubber', colour: 0, shade: 0.08, round: 0.0015 }).box([0.002, 0.001, d - 0.02], [bx + s * (bw / 2 - 0.029), y + 0.0034, 0], { ...brass, round: 0 });
   // The letter: a printed heading, then a good start.
-  const pw = 0.15, ph = 0.21, m = place([bx - bw * 0.06, y + 0.0022, 0.004], [0, 0.13, 0]).multiply(place([0, 0, 0], [-Math.PI / 2, 0, 0])), on = (W: number, H: number, x: number, Y: number, lift: number, colour: Colour, print = false) => k.geometry(print ? fit(k, new PlaneGeometry(W, H), H * 1.05) : new PlaneGeometry(W, H), { surface: 'paper', colour, print, matrix: m.clone().multiply(place([x, Y, lift])) });
+  const pw = 0.15, ph = 0.21, m = place([bx - bw * 0.06, y + 0.0022, 0.004], [0, 0.13, 0]).multiply(place([0, 0, 0], [-Math.PI / 2, 0, 0])), on = (W: number, H: number, x: number, Y: number, lift: number, colour: Colour, print = false) => k.geometry(print ? fit(new PlaneGeometry(W, H), H * 1.05) : new PlaneGeometry(W, H), { surface: 'paper', colour, print, matrix: m.clone().multiply(place([x, Y, lift])) });
   for (const [x, a] of [[0.006, -0.05], [0, 0]]) k.box([pw, ph, 0.001], [x, a * 0.1, a ? -0.001 : 0], { surface: 'paper', colour: 'white', round: 0, matrix: m, rot: [0, 0, a] });
   on(pw - 0.012, 0.05, 0, ph / 2 - 0.031, 0.0012, 'cream', true); on(pw - 0.012, 0.0016, 0, ph / 2 - 0.058, 0.0013, 1);
   for (let i = 0; i < 6; i++) on(pw * [0.38, 0.8, 0.76, 0.82, 0.7, 0.34][i], 0.0028, -pw * [0.21, 0, 0.02, -0.01, 0.05, 0.23][i], ph / 2 - 0.072 - i * 0.0165, 0.0013, 1);

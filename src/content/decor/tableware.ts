@@ -141,7 +141,7 @@ piece({
 const board = (s: Record<string, number>) => ({ w: 0.36 + 0.16 * val(s, 'board'), d: 0.25, h: 0.14 });
 piece({
   id: 'bread-board', name: 'Bread board', category: 'clutter', mount: 'surface', price: 12,
-  parts: ['Board', 'Cloth', 'Knife and pattern'], look: look('oak', 'white', 'harbour'), printable: true, printSlot: 2, ...sized(board),
+  parts: ['Board', 'Cloth', 'Knife and pattern'], look: look('oak', 'white', 'harbour'), printable: true, printOn: 1, printSlot: 2, ...sized(board),
   sliders: [{ id: 'board', name: 'Board', def: 0.5, low: 'Small', high: 'Long' }, { id: 'loaf', name: 'Loaf', def: 0.55, low: 'The heel', high: 'Fresh out' }, { id: 'slices', name: 'Slices', def: 0.6, low: 'None', high: 'Sandwiches' }],
   uses: [{ id: 'cut', label: 'Cut some bread', anim: 'cook', spot: { x: 0, z: 0.6 }, face: Math.PI, gives: { purpose: 5, rest: 5 }, minutes: 15 }], tags: ['kitchen'],
 }, (k) => {

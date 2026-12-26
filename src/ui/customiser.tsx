@@ -3,13 +3,14 @@ import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { Look } from '@/core/types';
 import { newId } from '@/core/util';
-import { prints as printRegistry, shapeOf, type Customisable } from '@/data/defs';
+import { printColours, prints as printRegistry, shapeOf, type Customisable } from '@/data/defs';
 import { HAIR_COLOURS, hexOf, PALETTE, QUICK_COLOURS, type Swatch } from '@/data/palette';
 import { Btn, Modal, Slider } from './bits';
 import { act, game, mergeKey, state, tap, toast } from './ctx';
 import { Icon } from './icons';
 import { applyRecipe, hexToHsl, hslToHex, recipeName, sameLook, surprise, withColour, withPrint, withShape } from './lib/customise';
 import { isLocked } from './lib/words';
+import { openStudio, ownPrints } from './prints/state';
 
 /** What is being customised: enough to draw the controls and send back a new look. */
 export interface Subject { key: string; def: Customisable; look: Look; hair?: boolean; onLook: (look: Look, merge: string) => void }
@@ -34,7 +35,7 @@ export function Customiser({ of: s, order, slots = {} }: { of: Subject; order: (
 }
 const Part = ({ children }: { children: ComponentChildren }) => <>{children}</>;
 
-function Parts({ s }: { s: Subject }) {
+export function Parts({ s }: { s: Subject }) {
   const slot = slotOf(s.key);
   // Some pieces use one colour throughout and name every slot the same.
   const shown = s.def.parts.map((name, i) => ({ name, i: i as Slot })).filter((p, i, all) => all.findIndex((q) => q.name === p.name) === i);
@@ -60,7 +61,7 @@ function useSwatchDrag(pick: (id: string) => void) {
   };
 }
 
-function Colours({ s }: { s: Subject }) {
+export function Colours({ s }: { s: Subject }) {
   const [more, setMore] = useState(false), slot = slotOf(s.key), now = s.look.c[slot];
   const quick = s.hair ? [...HAIR_COLOURS, PALETTE.find((p) => p.id === 'plum')!] : QUICK_COLOURS;
   const pick = (id: string) => s.onLook(withColour(s.look, slot, id), mergeKey(`${s.key}:c${slot}`));
@@ -90,13 +91,19 @@ function MoreColours({ title, now, pick, onClose }: { title: string; now: string
 }
 
 function Prints({ s }: { s: Subject }) {
-  const art = game.services.find('art'), all = printRegistry.all().filter((p) => !isLocked(state.value, 'print', p));
-  if (!all.length) return null;
-  const ink = s.look.c[s.def.printSlot ?? 1], set = (id: string | null) => { tap('select'); s.onLook(withPrint(s.look, id), mergeKey(`${s.key}:print`)); };
-  return <div class="prints strip" role="radiogroup" aria-label="Print">
-    <button type="button" role="radio" aria-checked={!s.look.print} aria-label="Plain" title="Plain" style={{ background: hexOf(s.look.c[0]) }} onClick={() => set(null)} />
-    {all.map((p) => <button type="button" key={p.id} role="radio" aria-checked={s.look.print === p.id} aria-label={p.name} title={p.name} onClick={() => set(p.id)}
-      style={art ? { backgroundImage: `url(${art.printImage(p.id, s.look.c[0], ink, 96)})` } : { background: hexOf(ink) }} />)}
+  const st = state.value, art = game.services.find('art'), shop = printRegistry.all().filter((p) => !isLocked(st, 'print', p)), mine = ownPrints(st).reverse(), on = mine.find((p) => p.id === s.look.print);
+  const { ground, ink } = printColours(s.def, s.look), set = (id: string | null) => { tap('select'); s.onLook(withPrint(s.look, id), mergeKey(`${s.key}:print`)); };
+  const swatch = (p: { id: string; name: string }) => <button type="button" key={p.id} role="radio" aria-checked={s.look.print === p.id} aria-label={p.name} title={p.name} onClick={() => set(p.id)}
+    style={art ? { backgroundImage: `url(${art.printImage(p.id, ground, ink, 96)})` } : { background: hexOf(ink) }} />;
+  return <div class="print-part">
+    <div class="prints strip">
+      <Btn class="draw-print" icon="pencil" size={22} onClick={() => openStudio(s)}>Draw</Btn>
+      <div class="prints-in" role="radiogroup" aria-label="Print">
+        <button type="button" role="radio" aria-checked={!s.look.print} aria-label="Plain" title="Plain" style={{ background: hexOf(ground) }} onClick={() => set(null)} />
+        {mine.map(swatch)}{shop.map(swatch)}
+      </div>
+    </div>
+    {on && <div class="line own-print"><span class="grow fit">{on.name}</span><Btn class="chip" icon="pencil" size={18} onClick={() => openStudio(s, on.id)}>Redraw</Btn><Btn class="chip" icon="bin" size={18} onClick={() => { if (act('print.remove', { id: on.id })) toast(`“${on.name}” is gone. Undo brings it back.`, 'bin'); }}>Throw away</Btn></div>}
   </div>;
 }
 
@@ -118,4 +125,4 @@ function Recipes({ s }: { s: Subject }) {
 
 /** The dice. Always there, always undoable. */
 export const Surprise = ({ s, wide }: { s: Subject; wide?: boolean }) =>
-  <Btn icon="dice" class={wide ? 'chip wash' : 'round wash'} label={wide ? undefined : 'Surprise me'} onClick={() => s.onLook(surprise(s.def, s.look, printRegistry.all().filter((p) => !isLocked(state.value, 'print', p)).map((p) => p.id), Math.random), mergeKey(`${s.key}:surprise`))}>{wide && 'Surprise me'}</Btn>;
+  <Btn icon="dice" class={wide ? 'chip wash' : 'round wash'} label={wide ? undefined : 'Surprise me'} onClick={() => s.onLook(surprise(s.def, s.look, [...printRegistry.all().filter((p) => !isLocked(state.value, 'print', p)), ...ownPrints(state.value)].map((p) => p.id), Math.random), mergeKey(`${s.key}:surprise`))}>{wide && 'Surprise me'}</Btn>;

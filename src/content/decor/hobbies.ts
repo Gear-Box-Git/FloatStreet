@@ -16,7 +16,7 @@ const TAU = Math.PI * 2, OUT: V = [Math.PI / 2, 0, 0], lerp = (a: number, b: num
 const upright = (s: Shape) => ({ w: 1.25 + 0.35 * val(s, 'width'), d: 1, h: 1.2 });
 piece({
   id: 'piano', name: 'Upright piano', category: 'fun', mount: 'floor', price: 190, top: 1.2,
-  parts: ['Case', 'Stool pad', 'Pattern and trim'], look: look('walnut', 'tide', 'sun'), printable: true, printSlot: 2, ...sized(upright),
+  parts: ['Case', 'Stool pad', 'Pattern and trim'], look: look('walnut', 'tide', 'sun'), printable: true, printOn: 1, printSlot: 2, ...sized(upright),
   sliders: [{ id: 'width', name: 'Width', def: 0.4, low: 'Cottage', high: 'Concert' }, { id: 'legs', name: 'Legs', def: 0.5, low: 'Plain', high: 'Turned' }, { id: 'music', name: 'Music', def: 0.6, low: 'By ear', high: 'All the parts' }],
   uses: [
     { id: 'play', label: 'Play something slow', anim: 'type', spot: { x: 0, z: 0.33, y: 0.5 }, face: Math.PI, gives: { purpose: 16, rest: 5 }, minutes: 60 },
@@ -122,7 +122,7 @@ const hifi = (s: Shape) => { const top = 0.56 + 0.2 * val(s, 'legs'); return { w
 const SLEEVES = ['coral', 'navy', 'sun', 'white', 'teal', 'plum', 'orange', 'sky', 'bottle', 'cream', 'soot', 'rose'];
 piece({
   id: 'record-player', name: 'Record player', category: 'fun', mount: 'floor', price: 88,
-  parts: ['Cabinet', 'Speaker cloth', 'Pattern and label'], look: look('oak', 'sand', 'coral', 'chequer'), printable: true, printSlot: 2, ...sized((s) => { const { w, d, h } = hifi(s); return { w, d, h }; }),
+  parts: ['Cabinet', 'Speaker cloth', 'Pattern and label'], look: look('oak', 'sand', 'coral', 'chequer'), printable: true, printOn: 1, printSlot: 2, ...sized((s) => { const { w, d, h } = hifi(s); return { w, d, h }; }),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'legs', name: 'Legs', def: 0.5, low: 'Short', high: 'Long' }, { id: 'records', name: 'Records', def: 0.6, low: 'Just the hits', high: 'Everything' }],
   uses: [{ id: 'dance', label: 'Dance to side two', anim: 'dance', spot: { x: 0, z: 0.8 }, face: 0, gives: { rest: 6, company: 7 }, minutes: 30 }, { id: 'choose', label: 'Choose a record', anim: 'think', spot: { x: 0, z: 0.55 }, face: Math.PI, gives: { purpose: 6, rest: 5 }, minutes: 20 }], tags: ['music'],
 }, (k) => {
@@ -193,7 +193,7 @@ piece({
 const ship = (s: Shape) => { const L = 0.36 + 0.34 * val(s, 'size'), rig = L * (0.78 + 0.45 * val(s, 'rig')); return { L, rig, box: { w: L * 1.14, d: L * 0.3, h: 0.05 + L * 0.2 + rig } }; };
 piece({
   id: 'model-boat', name: 'Model boat', category: 'fun', mount: 'surface', price: 34,
-  parts: ['Hull', 'Sails', 'Pattern and stripe'], look: look('teal', 'white', 'coral', 'stripe-breton'), printable: true, printSlot: 2, ...sized((s) => ship(s).box),
+  parts: ['Hull', 'Sails', 'Pattern and stripe'], look: look('teal', 'white', 'coral', 'stripe-breton'), printable: true, printOn: 1, printSlot: 2, ...sized((s) => ship(s).box),
   sliders: [{ id: 'size', name: 'Size', def: 0.45 }, { id: 'rig', name: 'Rig', def: 0.5, low: 'Stumpy', high: 'Racing' }, { id: 'masts', name: 'Masts', def: 0, low: 'One', high: 'Two' }], tags: ['boat'],
 }, (k) => {
   const { L, rig } = ship(k.look.shape), D = L * 0.17, B = L * 0.115, y0 = 0.05, two = k.s('masts') > 0.5, wood = { surface: 'wood', colour: 'oak' } as const;
@@ -211,7 +211,7 @@ piece({
   for (const s of [-1, 1]) for (const x of [-0.25, -0.15]) k.cylinder(L * 0.011, L * 0.011, 0.003, [x * L, rim(-0.4) + L * 0.022, s * B * 0.48], { surface: 'screen', colour: 'ink', rot: OUT, sides: 10 });
   const deck = y0 + D, sail = (a: V, b: V, top: V, belly: number) => {
     const rows = Array.from({ length: 7 }, (_, i) => Array.from({ length: 6 }, (_, j): V => { const u = j / 5, v = i / 6, p = [0, 1, 2].map((n) => lerp(lerp(a[n], b[n], u), top[n], v)) as V; p[2] += belly * Math.sin(u * Math.PI) * (1 - v) * Math.sin(0.5 + v * 2.2) * 1.5; return p; }));
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(rows.flat(2)), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(rows.flat().length * 2), 2)); fit(k, g, L * 0.42, (a[1] + top[1]) / 2);
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(rows.flat(2)), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(rows.flat().length * 2), 2)); fit(g, L * 0.42, (a[1] + top[1]) / 2);
     const uv = g.attributes.uv; web(k, rows, (i, j) => [uv.getX(i * 6 + j), uv.getY(i * 6 + j)], true, { surface: 'fabric', colour: 1, print: true });
   };
   const mast = (x: number, tall: number, boom: number) => {
@@ -232,7 +232,7 @@ piece({
 const doll = (s: Shape) => { const w = 0.62 + 0.36 * val(s, 'width'), n = 1 + Math.round(val(s, 'floors') * 2), roof = w * (0.24 + 0.24 * val(s, 'roof')); return { w, n, roof, box: { w: w + 0.06, d: 0.42, h: 0.07 + n * 0.29 + roof + 0.02 } }; };
 piece({
   id: 'dolls-house', name: 'Dolls’ house', category: 'fun', mount: 'floor', price: 72,
-  parts: ['Walls', 'Roof', 'Wallpaper'], look: look('blush', 'tide', 'coral', 'floral'), printable: true, printSlot: 2, ...sized((s) => doll(s).box),
+  parts: ['Walls', 'Roof', 'Wallpaper'], look: look('blush', 'tide', 'coral', 'floral'), printable: true, printOn: 'cream', printSlot: 2, ...sized((s) => doll(s).box),
   sliders: [{ id: 'floors', name: 'Floors', def: 0.5, low: 'Bungalow', high: 'Town house' }, { id: 'width', name: 'Width', def: 0.45 }, { id: 'roof', name: 'Roof', def: 0.5, low: 'Low', high: 'Steep' }],
   uses: [{ id: 'play', label: 'Rearrange the furniture', anim: 'work-hands', spot: { x: 0, z: 0.6 }, face: Math.PI, gives: { purpose: 12, company: 3 }, minutes: 45 }], tags: ['child'],
 }, (k) => {
@@ -269,7 +269,7 @@ piece({
     k.box([0.012, H - 0.02, d - 0.03], [m, y + (H - 0.02) / 2, -0.005], wall).box([0.016, H - 0.02, 0.012], [m, y + (H - 0.02) / 2, d / 2 - 0.018], sill);
     for (const [j, [a, b]] of ([[x0, m - 0.006], [m + 0.006, x1]] as P[]).entries()) {
       const rw = b - a, x = (a + b) / 2, papered = (i + j) % 2 === 0;
-      k.geometry(fit(k, new PlaneGeometry(rw, H - 0.02), 0.15), { surface: 'paper', colour: papered ? 'cream' : 2, shade: papered ? 0 : 0.35, print: papered, matrix: place([x, y + (H - 0.02) / 2, back + 0.0135]) });
+      k.geometry(fit(new PlaneGeometry(rw, H - 0.02), 0.15), { surface: 'paper', colour: papered ? 'cream' : 2, shade: papered ? 0 : 0.35, print: papered, matrix: place([x, y + (H - 0.02) / 2, back + 0.0135]) });
       k.box([rw, 0.014, 0.004], [x, y + 0.007, back + 0.016], { ...white, round: 0 }); tiny[order[j]](x, y, rw);
     }
   }
@@ -286,7 +286,7 @@ piece({
 const sewing = (s: Shape) => ({ w: 0.85 + 0.4 * val(s, 'width'), d: 0.52, h: 1.06 });
 piece({
   id: 'sewing-table', name: 'Sewing table', category: 'fun', mount: 'floor', price: 84, top: 0.74,
-  parts: ['Table', 'Machine and pattern', 'Cloth'], look: look('oak', 'teal', 'peach', 'floral'), printable: true, printSlot: 1, ...sized(sewing),
+  parts: ['Table', 'Machine and pattern', 'Cloth'], look: look('oak', 'teal', 'peach', 'floral'), printable: true, printOn: 2, printSlot: 1, ...sized(sewing),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'cloth', name: 'Cloth', def: 0.6, low: 'A hem', high: 'Whole curtain' }, { id: 'threads', name: 'Threads', def: 0.6, low: 'Black, white', high: 'Every colour' }],
   uses: [{ id: 'sew', label: 'Run something up', anim: 'work-hands', spot: { x: 0, z: 0.62, y: 0.48 }, face: Math.PI, gives: { purpose: 20 }, minutes: 90 }], tags: ['craft'],
 }, (k) => {
@@ -357,7 +357,7 @@ piece({
 const frameSize = (s: Shape) => ({ w: 0.66 + 0.5 * val(s, 'width'), d: 0.46, h: 1.0 + 0.45 * val(s, 'height') });
 piece({
   id: 'loom', name: 'Weaving loom', category: 'fun', mount: 'floor', price: 76,
-  parts: ['Frame', 'Cloth', 'Pattern and yarn'], look: look('oak', 'cream', 'lagoon', 'tartan'), printable: true, printSlot: 2, ...sized(frameSize),
+  parts: ['Frame', 'Cloth', 'Pattern and yarn'], look: look('oak', 'cream', 'lagoon', 'tartan'), printable: true, printOn: 1, printSlot: 2, ...sized(frameSize),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'height', name: 'Height', def: 0.4 }, { id: 'woven', name: 'Progress', def: 0.5, low: 'Just begun', high: 'Nearly there' }],
   uses: [{ id: 'weave', label: 'Weave another inch', anim: 'work-hands', spot: { x: 0, z: 0.58 }, face: Math.PI, gives: { purpose: 20, rest: 3 }, minutes: 90 }], tags: ['craft', 'art'],
 }, (k) => {

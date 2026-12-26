@@ -10,6 +10,8 @@ import { Title } from './screens/title';
 import { SettingsCard } from './screens/settings';
 import { SavesCard } from './screens/saves';
 import { Toasts } from './toasts';
+import { studio } from './prints/state';
+import { Studio } from './prints/studio';
 
 export function App() {
   const s = state.value.settings, m = mode.value.id;
@@ -20,6 +22,7 @@ export function App() {
     {talking ? <Talk /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'harbour' ? <Harbour /> : m === 'title' ? <Title /> : <Live />}
     {!talking && m === 'live' && <Bubbles />}
     {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    {studio.value && <Studio job={studio.value} />}
     <Toasts />
   </div>;
 }

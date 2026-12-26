@@ -107,8 +107,8 @@ function extend(m: MeshStandardMaterial, o: { print: string | null; grout?: stri
     }
     if (o.mute) add('fragmentShader', 'color_fragment', `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), ${o.mute.toFixed(3)});`);
     if (o.print) {
-      const { mask, repeat } = printMask(o.print);
-      sh.uniforms.printMask = { value: mask }; sh.uniforms.printRepeat = { value: 1 / repeat };
+      const { mask, scale } = printMask(o.print);
+      sh.uniforms.printMask = { value: mask }; sh.uniforms.printRepeat = scale;
       add('vertexShader', 'common', 'attribute vec3 ink; varying vec3 vInk; varying vec2 vPrintUv;');
       add('vertexShader', 'begin_vertex', 'vInk = ink; vPrintUv = uv;');
       add('fragmentShader', 'common', 'uniform sampler2D printMask; uniform float printRepeat; varying vec3 vInk; varying vec2 vPrintUv;');

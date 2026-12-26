@@ -101,7 +101,7 @@ piece({
 const rocker = (s: Shape) => ({ w: 0.62, d: 0.92, h: 0.96 + 0.24 * val(s, 'back') });
 piece({
   id: 'rocking-chair', name: 'Rocking chair', category: 'seating', mount: 'floor', price: 64,
-  parts: ['Frame', 'Spindles', 'Cushion'], look: look('oak', 'walnut', 'coral'), printable: true, printSlot: 0, ...sized(rocker),
+  parts: ['Frame', 'Spindles', 'Cushion'], look: look('oak', 'walnut', 'coral'), printable: true, printOn: 2, printSlot: 0, ...sized(rocker),
   sliders: [{ id: 'back', name: 'Back height', def: 0.5 }, { id: 'spindles', name: 'Spindles', def: 0.5, low: 'Four', high: 'Nine' }, { id: 'pad', name: 'Cushion', def: 0.5, low: 'Thin', high: 'With a pillow' }],
   uses: [seat('rock', 0, 0.05, 0.5, { label: 'Rock a while', gives: { rest: 16 } }), seat('knit', 0, 0.05, 0.5, { label: 'Get on with the knitting', anim: 'work-hands', gives: { rest: 7, purpose: 9 }, minutes: 75 })], tags: ['outdoor'],
 }, (k) => {
@@ -171,7 +171,7 @@ piece({
 const bay = (s: Shape) => ({ w: 1.05 + 0.75 * val(s, 'width'), d: 0.52, h: 0.76 });
 piece({
   id: 'window-seat', name: 'Window seat', category: 'seating', mount: 'floor', price: 88,
-  parts: ['Chest', 'Seat pad', 'Cushions'], look: look('white', 'mist', 'marigold'), printable: true, printSlot: 2, ...sized(bay),
+  parts: ['Chest', 'Seat pad', 'Cushions'], look: look('white', 'mist', 'marigold'), printable: true, printOn: 1, printSlot: 2, ...sized(bay),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'front', name: 'Front', def: 0, low: 'Panelled', high: 'Baskets' }, { id: 'cushions', name: 'Cushions', def: 0.6, low: 'One', high: 'A nest' }],
   uses: [...[-0.24, 0.24].map((x, i) => seat(`seat${i}`, x, 0.06, 0.48, { label: 'Watch the boats', gives: { rest: 12, purpose: 3 } })), seat('read', 0, 0.06, 0.48, { label: 'Read in the good light', anim: 'read', gives: { rest: 7, purpose: 10 }, minutes: 60 })], tags: ['soft', 'storage'],
 }, (k) => {

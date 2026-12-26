@@ -9,7 +9,7 @@ const TAU = Math.PI * 2;
 const round = (s: Shape) => { const w = 0.95 + 0.4 * val(s, 'width') + (val(s, 'cloth') > 0.5 ? 0.03 : 0); return { w, d: w, h: 0.74 }; };
 piece({
   id: 'round-table', name: 'Round table', category: 'tables', mount: 'floor', price: 95, top: 0.74,
-  parts: ['Table', 'Cloth', 'Feet'], look: look('oak', 'cream', 'walnut'), printable: true, printSlot: 2, ...sized(round),
+  parts: ['Table', 'Cloth', 'Feet'], look: look('oak', 'cream', 'walnut'), printable: true, printOn: 1, printSlot: 2, ...sized(round),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'cloth', name: 'Cloth', def: 0, low: 'A mat', high: 'To the knees' }, { id: 'stem', name: 'Pedestal', def: 0.45, low: 'Slender', high: 'Stout' }],
   uses: [
     { id: 'lay', label: 'Lay the table', anim: 'work-hands', spot: { x: 0, z: 0.88 }, face: Math.PI, gives: { purpose: 8, company: 3 }, minutes: 15 },
@@ -34,7 +34,7 @@ piece({
 const hall = (s: Shape) => ({ w: 0.95 + 0.6 * val(s, 'width'), d: 0.36, h: 0.8 });
 piece({
   id: 'console-table', name: 'Hall table', category: 'tables', mount: 'floor', price: 48, top: 0.8,
-  parts: ['Top and legs', 'Drawers', 'Handles'], look: look('walnut', 'cream', 'sun'), printable: true, printSlot: 2, ...sized(hall),
+  parts: ['Top and legs', 'Drawers', 'Handles'], look: look('walnut', 'cream', 'sun'), printable: true, printOn: 1, printSlot: 2, ...sized(hall),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'drawers', name: 'Drawers', def: 0.5, low: 'One', high: 'Three' }, { id: 'shelf', name: 'Lower shelf', def: 1, low: 'Bare', high: 'Baskets' }],
   uses: [{ id: 'post', label: 'Sort the post', anim: 'work-hands', spot: { x: 0, z: 0.5 }, face: Math.PI, gives: { purpose: 7 }, minutes: 15 }], tags: ['hall'],
 }, (k) => {
@@ -62,7 +62,7 @@ piece({
 const cart = (s: Shape) => ({ w: 0.68 + 0.27 * val(s, 'length'), d: 0.44, h: 0.88 });
 piece({
   id: 'tea-trolley', name: 'Tea trolley', category: 'tables', mount: 'floor', price: 46, top: 0.7,
-  parts: ['Frame', 'Trays', 'Wheels'], look: look('sun', 'white', 'ink'), printable: true, printSlot: 2, ...sized(cart),
+  parts: ['Frame', 'Trays', 'Wheels'], look: look('sun', 'white', 'ink'), printable: true, printOn: 1, printSlot: 2, ...sized(cart),
   sliders: [{ id: 'length', name: 'Length', def: 0.4 }, { id: 'wheels', name: 'Wheels', def: 0.7, low: 'Castors', high: 'Cartwheels' }, { id: 'things', name: 'Lower tray', def: 0.7, low: 'Bare', high: 'Ready for guests' }],
   uses: [{ id: 'pour', label: 'Pour the tea', anim: 'drink', spot: { x: 0, z: 0.55 }, face: Math.PI, gives: { rest: 6, company: 5 }, minutes: 15 }], tags: ['tea'],
 }, (k) => {
@@ -103,7 +103,7 @@ piece({
 const vanity = (s: Shape) => ({ w: 0.95 + 0.4 * val(s, 'width'), d: 0.48, h: 1.24 + 0.36 * val(s, 'mirror') });
 piece({
   id: 'dressing-table', name: 'Dressing table', category: 'tables', mount: 'floor', price: 92, top: 0.74,
-  parts: ['Table', 'Drawer fronts', 'Trim'], look: look('white', 'blush', 'sun'), printable: true, printSlot: 2, ...sized(vanity),
+  parts: ['Table', 'Drawer fronts', 'Trim'], look: look('white', 'blush', 'sun'), printable: true, printOn: 1, printSlot: 2, ...sized(vanity),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'mirror', name: 'Mirror height', def: 0.5 }, { id: 'arch', name: 'Mirror shape', def: 1, low: 'Square', high: 'Oval' }],
   uses: [
     { id: 'face', label: 'Put a face on', anim: 'pose', spot: { x: 0, z: 0.6 }, face: Math.PI, gives: { purpose: 7, company: 3 }, minutes: 20 },

@@ -13,7 +13,7 @@ const front = (id: string, label: string, anim: string, z: number, gives: Use['g
 const chest = (s: Shape) => ({ w: 0.76 + 0.42 * val(s, 'width'), d: 0.46, h: 0.86 });
 piece({
   id: 'chest-drawers', name: 'Chest of drawers', category: 'storage', mount: 'floor', price: 78, top: 0.86,
-  parts: ['Chest', 'Drawer fronts', 'Handles'], look: look('oak', 'white', 'ink'), printable: true, printSlot: 2, ...sized(chest),
+  parts: ['Chest', 'Drawer fronts', 'Handles'], look: look('oak', 'white', 'ink'), printable: true, printOn: 1, printSlot: 2, ...sized(chest),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'drawers', name: 'Drawers', def: 0.5, low: 'Deep', high: 'Shallow' }, { id: 'legs', name: 'Lift', def: 0.55, low: 'Plinth', high: 'On legs' }],
   uses: [front('socks', 'Hunt for a matching sock', 'work-hands', 0.6, { purpose: 7 }, 15)], tags: ['clothes', 'storage'],
 }, (k) => {
@@ -38,7 +38,7 @@ piece({
 const trunk = (s: Shape) => ({ w: 0.95 + 0.4 * val(s, 'width'), d: 0.5, h: 0.46 });
 piece({
   id: 'blanket-chest', name: 'Blanket chest', category: 'storage', mount: 'floor', price: 58, top: 0.46,
-  parts: ['Chest', 'Panels', 'Fittings'], look: look('walnut', 'tide', 'sun'), printable: true, printSlot: 2, ...sized(trunk),
+  parts: ['Chest', 'Panels', 'Fittings'], look: look('walnut', 'tide', 'sun'), printable: true, printOn: 1, printSlot: 2, ...sized(trunk),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'panels', name: 'Panels', def: 0.5, low: 'One', high: 'Four' }, { id: 'straps', name: 'Metalwork', def: 0.2, low: 'Plain', high: 'Ready for sea' }],
   uses: [seat('perch', 0, 0.06, 0.47, { label: 'Perch', anim: 'sit', gives: { rest: 7 }, minutes: 20 }), front('air', 'Air the blankets', 'work-hands', 0.6, { purpose: 6, rest: 2 }, 15)], tags: ['storage'],
 }, (k) => {
@@ -97,7 +97,7 @@ piece({
 const glazed = (s: Shape) => ({ w: 0.8 + 0.4 * val(s, 'width'), d: 0.42, h: 1.85 });
 piece({
   id: 'glass-cabinet', name: 'Glass-fronted cabinet', category: 'storage', mount: 'floor', price: 125,
-  parts: ['Cabinet', 'Inside and doors', 'China'], look: look('tide', 'cream', 'blue'), printable: true, printSlot: 2, ...sized(glazed),
+  parts: ['Cabinet', 'Inside and doors', 'China'], look: look('tide', 'cream', 'blue'), printable: true, printOn: 1, printSlot: 2, ...sized(glazed),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'panes', name: 'Panes', def: 0.5, low: 'One sheet', high: 'Cottage' }, { id: 'china', name: 'China', def: 0.6, low: 'Best only', high: 'All of it' }],
   uses: [front('admire', 'Admire the good plates', 'think', 0.6, { purpose: 7 }, 10), front('dust', 'Dust the china', 'work-hands', 0.55, { purpose: 9 }, 25)], tags: ['kitchen', 'storage'],
 }, (k) => {
@@ -143,7 +143,7 @@ const cubes = (s: Shape) => ({ nx: 2 + Math.round(val(s, 'across') * 2), ny: 1 +
 const cubeSize = (s: Shape) => { const { nx, ny } = cubes(s); return { w: nx * CUBE + 0.03, d: 0.36, h: ny * CUBE + 0.03 + (ny < 3 ? 0.2 : 0) }; };
 piece({
   id: 'cube-shelves', name: 'Cube shelves', category: 'storage', mount: 'floor', price: 55,
-  parts: ['Frame', 'Boxes', 'Ornaments'], look: look('white', 'marigold', 'coral'), printable: true, printSlot: 2, ...sized(cubeSize),
+  parts: ['Frame', 'Boxes', 'Ornaments'], look: look('white', 'marigold', 'coral'), printable: true, printOn: 1, printSlot: 2, ...sized(cubeSize),
   sliders: [{ id: 'across', name: 'Across', def: 0.5, low: 'Two', high: 'Four' }, { id: 'up', name: 'Up', def: 0.67, low: 'One', high: 'Four' }, { id: 'full', name: 'Things', def: 0.8, low: 'Sparse', high: 'Every hole' }],
   uses: [front('tidy', 'Put things in the right box', 'work-hands', 0.55, { purpose: 9 }, 25), front('browse', 'Pick out a book', 'read', 0.55, { purpose: 11 }, 40)], tags: ['storage', 'books'],
 }, (k) => {
@@ -171,7 +171,7 @@ piece({
 const board = (s: Shape) => ({ w: 1.35 + 0.65 * val(s, 'width'), d: 0.46, h: 0.78 });
 piece({
   id: 'sideboard', name: 'Sideboard', category: 'storage', mount: 'floor', price: 115, top: 0.78,
-  parts: ['Case', 'Doors', 'Legs and pulls'], look: look('walnut', 'oak', 'ink'), printable: true, printSlot: 2, ...sized(board),
+  parts: ['Case', 'Doors', 'Legs and pulls'], look: look('walnut', 'oak', 'ink'), printable: true, printOn: 1, printSlot: 2, ...sized(board),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'drawers', name: 'Drawers', def: 0.5, low: 'None', high: 'Four' }, { id: 'slats', name: 'Door slats', def: 0.7, low: 'Smooth', high: 'Fine' }],
   uses: [front('serve', 'Set out the good glasses', 'work-hands', 0.6, { purpose: 6, company: 4 }, 15), front('drink', 'Pour something nice', 'drink', 0.6, { rest: 6, company: 3 }, 12, -0.3)], tags: ['storage', 'dining'],
 }, (k) => {
@@ -194,7 +194,7 @@ piece({
 const tree = (s: Shape) => ({ w: 0.58, d: 0.58, h: 1.66 + 0.26 * val(s, 'height') });
 piece({
   id: 'hat-stand', name: 'Hat stand', category: 'storage', mount: 'floor', price: 34,
-  parts: ['Stand', 'Hats', 'Scarf'], look: look('walnut', 'marigold', 'red'), printable: true, printSlot: 1, ...sized(tree),
+  parts: ['Stand', 'Hats', 'Scarf'], look: look('walnut', 'marigold', 'red'), printable: true, printOn: 2, printSlot: 1, ...sized(tree),
   sliders: [{ id: 'height', name: 'Height', def: 0.5 }, { id: 'hats', name: 'Hats', def: 0.6, low: 'One', high: 'Three' }, { id: 'scarf', name: 'Scarf', def: 0.5, low: 'Short', high: 'Knitted by an aunt' }],
   uses: [front('hat', 'Choose a hat', 'pose', 0.6, { purpose: 6, company: 2 }, 8)], tags: ['hall', 'clothes'],
 }, (k) => {
@@ -226,7 +226,7 @@ piece({
 const hamper = (s: Shape) => { const w = 0.4 + 0.18 * val(s, 'width'); return { w: w + 0.06, d: w * 0.84 + 0.03, h: 0.4 + 0.24 * val(s, 'height') + 0.03 + 0.1 * val(s, 'washing') }; };
 piece({
   id: 'laundry-basket', name: 'Laundry basket', category: 'storage', mount: 'floor', price: 18,
-  parts: ['Basket', 'Liner', 'Washing'], look: look('#c99a5c', 'white', 'lagoon'), printable: true, printSlot: 2, ...sized(hamper),
+  parts: ['Basket', 'Liner', 'Washing'], look: look('#c99a5c', 'white', 'lagoon'), printable: true, printOn: 1, printSlot: 2, ...sized(hamper),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'height', name: 'Height', def: 0.4 }, { id: 'washing', name: 'Washing', def: 0.7, low: 'One sock', high: 'Monday' }],
   uses: [front('sort', 'Sort lights from darks', 'work-hands', 0.5, { purpose: 9 }, 20)], tags: ['storage', 'clothes'],
 }, (k) => {

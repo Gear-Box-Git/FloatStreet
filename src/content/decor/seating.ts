@@ -66,7 +66,7 @@ piece({
 
 piece({
   id: 'desk-chair', name: 'Desk chair', category: 'seating', mount: 'floor', price: 36,
-  parts: ['Shell', 'Pad', 'Legs'], look: look('coral', 'cream', 'walnut'), printable: true, printSlot: 0, ...sized((s) => ({ w: 0.5, d: 0.52, h: 0.76 + 0.2 * val(s, 'back') })),
+  parts: ['Shell', 'Pad', 'Legs'], look: look('coral', 'cream', 'walnut'), printable: true, printOn: 1, printSlot: 0, ...sized((s) => ({ w: 0.5, d: 0.52, h: 0.76 + 0.2 * val(s, 'back') })),
   sliders: [{ id: 'back', name: 'Back height', def: 0.5 }, { id: 'curve', name: 'Hug', def: 0.5, low: 'Flat', high: 'Curved' }],
   uses: [seat('sit', 0, 0.03, 0.48, { anim: 'sit', gives: { rest: 9 }, minutes: 40 })],
 }, (k) => {
@@ -83,7 +83,7 @@ piece({
 
 piece({
   id: 'bench', name: 'Slatted bench', category: 'seating', mount: 'floor', price: 52,
-  parts: ['Slats', 'Ends', 'Seat pad'], look: look('oak', 'ink', 'tide'), printable: true, printSlot: 0, ...sized((s) => ({ w: 1.2 + 0.6 * val(s, 'width'), d: 0.58, h: 0.82 })),
+  parts: ['Slats', 'Ends', 'Seat pad'], look: look('oak', 'ink', 'tide'), printable: true, printOn: 2, printSlot: 0, ...sized((s) => ({ w: 1.2 + 0.6 * val(s, 'width'), d: 0.58, h: 0.82 })),
   sliders: [{ id: 'width', name: 'Width', def: 0.4 }, { id: 'pad', name: 'Seat pad', def: 0.6, low: 'None', high: 'Plump' }],
   uses: [-0.35, 0.35].map((x, i) => seat(`seat${i}`, x, 0.06, 0.48, { label: 'Watch the water', gives: { rest: 12, purpose: 3 } })), tags: ['outdoor'],
 }, (k) => {

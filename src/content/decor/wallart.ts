@@ -2,7 +2,6 @@ import { CatmullRomCurve3, CircleGeometry, PlaneGeometry, Shape as Outline, Shap
 import type { Kit, PartOptions } from '@/art/contracts';
 import { place } from '@/art/parts';
 import { piece, sized, val } from '@/art/piece';
-import { printMask } from '@/art/prints';
 import { drape } from '@/art/shapes';
 import { rng } from '@/core/util';
 import { look } from '@/data/palette';
@@ -23,15 +22,16 @@ function frame(k: Kit, x: number, y: number, w: number, h: number, f: number, d:
 const sheet = (k: Kit, x: number, y: number, z: number, w: number, h: number, colour: Colour, shade = 0): Kit =>
   k.geometry(new PlaneGeometry(w, h), { surface: 'paper', colour, shade, matrix: place([x, y, z]) });
 /** Scale a flat shape's print so one whole drawing covers `side` metres, centred on 0, `cy`. */
-export function fit<G extends BufferGeometry>(k: Kit, g: G, side: number, cy = 0): G {
-  const uv = g.attributes.uv, p = g.attributes.position, repeat = k.look.print ? printMask(k.look.print).repeat : 1;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) / side + 0.5) * repeat, ((p.getY(i) - cy) / side + 0.5) * repeat);
+export function fit<G extends BufferGeometry>(g: G, side: number, cy = 0): G {
+  const uv = g.attributes.uv, p = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / side + 0.5, (p.getY(i) - cy) / side + 0.5);
+  g.userData.fit = true;
   return g;
 }
 /** Paper carrying the player's print, with `copies` of the drawing across the short side, so nobody's gull loses its head. */
 function printed(k: Kit, x: number, y: number, z: number, w: number, h: number, colour: Colour, copies = 1, turn = 0): void {
   const q = Math.min(w, h), m = place([x, y, z], [0, 0, turn]), g = new PlaneGeometry(w, h, copies, copies), o = { surface: 'paper', matrix: place([x, y, z + 0.0015], [0, 0, turn]), colour: 2 } as const;
-  k.geometry(fit(k, g, q / copies), { surface: 'paper', colour, print: true, matrix: m });
+  k.geometry(fit(g, q / copies), { surface: 'paper', colour, print: true, matrix: m });
   if (k.look.print) return;
   // Nothing chosen yet: a sun over three lines of sea, better than bare paper.
   k.geometry(new CircleGeometry(q * 0.17, 28).translate(0, h * 0.13, 0), o);
@@ -94,7 +94,7 @@ const scenes: ((k: Kit, x: number, y: number, z: number, w: number, h: number) =
 const single = (s: Shape) => { const a = 0.38 + 0.6 * val(s, 'size'), t = val(s, 'shape'); return { w: a * Math.min(1, 0.68 + 0.64 * t), d: 0.034, h: a * Math.min(1, 0.68 + 0.64 * (1 - t)) }; };
 piece({
   id: 'picture-print', name: 'Your picture, framed', category: 'walls', mount: 'wall', price: 24,
-  parts: ['Frame', 'Paper', 'Ink'], look: look('oak', 'cream', 'coral', 'boats'), printable: true, printSlot: 2, ...sized(single),
+  parts: ['Frame', 'Paper', 'Ink'], look: look('oak', 'cream', 'coral', 'boats'), printable: true, printOn: 1, printSlot: 2, ...sized(single),
   sliders: [{ id: 'size', name: 'Size', def: 0.4 }, { id: 'shape', name: 'Shape', def: 0.4, low: 'Tall', high: 'Wide' }, { id: 'copies', name: 'Drawing', def: 0, low: 'One, big', high: 'Many, small' }],
   uses: [{ id: 'look', label: 'Admire the artist', anim: 'think', spot: { x: 0, z: 0.8 }, face: Math.PI, gives: { purpose: 6 }, minutes: 10 }], tags: ['art'],
 }, (k) => {
@@ -118,7 +118,7 @@ const HANGS: [number, number, number, number][][] = [
 const cluster = (s: Shape) => { const w = 0.85 + 0.75 * val(s, 'size'); return { w, d: 0.03, h: w * 0.66 }; };
 piece({
   id: 'picture-gallery', name: 'Wall of small pictures', category: 'walls', mount: 'wall', price: 46,
-  parts: ['Frames', 'Mounts', 'Ink and paint'], look: look('walnut', 'white', 'coral', 'gulls'), printable: true, printSlot: 2, ...sized(cluster),
+  parts: ['Frames', 'Mounts', 'Ink and paint'], look: look('walnut', 'white', 'coral', 'gulls'), printable: true, printOn: 'cream', printSlot: 2, ...sized(cluster),
   sliders: [{ id: 'size', name: 'Spread', def: 0.35 }, { id: 'count', name: 'Pictures', def: 1, low: 'Three', high: 'Five' }, { id: 'frames', name: 'Frames', def: 0.35, low: 'Fine', high: 'Chunky' }],
   uses: [{ id: 'look', label: 'Straighten them all', anim: 'work-hands', spot: { x: 0, z: 0.7 }, face: Math.PI, gives: { purpose: 7 }, minutes: 10 }], tags: ['art'],
 }, (k) => {
@@ -195,7 +195,7 @@ piece({
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * step, a = Math.atan((2 * sag * x) / (W * W)), plain = i % 2, o = { rot: [0, (i % 3 - 1) * 0.09, a] as [number, number, number] };
     k.extrude([[-fw / 2, 0], [fw / 2, 0], [0.004, -fw * 1.3], [-0.004, -fw * 1.3]], 0.004, [x, Y(x) + 0.004, 0.016], { surface: 'fabric', colour: plain ? 1 : 0, ...o });
-    if (!plain) k.geometry(fit(k, new ShapeGeometry(new Outline([[-fw / 2, 0], [fw / 2, 0], [0, -fw * 1.3]].map(([a, b]) => new Vector2(a, b)))), fw * 0.8, -fw * 0.45), { surface: 'fabric', colour: 0, print: true, matrix: place([x, Y(x) + 0.004, 0.0195], o.rot, 'XYZ') });
+    if (!plain) k.geometry(fit(new ShapeGeometry(new Outline([[-fw / 2, 0], [fw / 2, 0], [0, -fw * 1.3]].map(([a, b]) => new Vector2(a, b)))), fw * 0.8, -fw * 0.45), { surface: 'fabric', colour: 0, print: true, matrix: place([x, Y(x) + 0.004, 0.0195], o.rot, 'XYZ') });
     k.box([fw + 0.004, 0.018, 0.012], [x, Y(x), 0.016], { surface: 'fabric', colour: 2, round: 0.004, ...o });
   }
 });
@@ -263,7 +263,7 @@ function pinned(k: Kit, x: number, y: number, w: number, h: number, colour: Colo
 }
 piece({
   id: 'notice-board', name: 'Notice board', category: 'walls', mount: 'wall', price: 22,
-  parts: ['Frame', 'Board', 'Ink and pins'], look: look('oak', '#c99a63', 'red', 'fish'), printable: true, printSlot: 2, ...sized(board),
+  parts: ['Frame', 'Board', 'Ink and pins'], look: look('oak', '#c99a63', 'red', 'fish'), printable: true, printOn: 'cream', printSlot: 2, ...sized(board),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'height', name: 'Height', def: 0.45 }, { id: 'notes', name: 'Notes', def: 0.7, low: 'Up to date', high: 'Never cleared' }],
   uses: [{ id: 'read', label: 'Read the small print', anim: 'read', spot: { x: 0, z: 0.65 }, face: Math.PI, gives: { purpose: 5, company: 4 }, minutes: 12 }],
 }, (k) => {
@@ -331,6 +331,26 @@ piece({
     k.lathe([[R * 0.6, 0], [R, 0.022], [R, 0.026], [R * (1 - band), 0.026 - 0.016 * (band / 0.38)], [well, 0.01], [well * 0.94, 0.007]], at, { ...c, colour: 0, sides: 24 });
     k.lathe([[R * 1.004, 0.0245], [R * 0.997, 0.0285], [R * (1 - band), 0.0275 - 0.016 * (band / 0.38)]], at, { ...c, colour: 2, sides: 24 });
     k.geometry(new CircleGeometry(well * 0.99, 24), { surface: 'ceramic', colour: 1, matrix: place([x, y, 0.0132]) });
-    k.geometry(fit(k, new CircleGeometry(well * 0.95, 24), well * 1.6), { surface: 'ceramic', colour: 0, print: true, matrix: place([x, y, 0.0145]) });
+    k.geometry(fit(new CircleGeometry(well * 0.95, 24), well * 1.6), { surface: 'ceramic', colour: 0, print: true, matrix: place([x, y, 0.0145]) });
   }
+});
+
+const brass = (s: Shape) => ({ w: 0.2 + 0.12 * val(s, 'size'), d: 0.22 + 0.12 * val(s, 'size'), h: 0.3 + 0.14 * val(s, 'size') + 0.14 * val(s, 'rope') });
+piece({
+  id: 'ship-bell', name: 'Ship’s bell', category: 'walls', mount: 'wall', price: 30,
+  parts: ['Bell', 'Board', 'Rope'], look: look('sun', 'walnut', 'cream'), ...sized(brass),
+  sliders: [{ id: 'size', name: 'Size', def: 0.5, low: 'Dinner', high: 'Fog' }, { id: 'rope', name: 'Rope', def: 0.5, low: 'Short', high: 'Long' }],
+  uses: [{ id: 'ring', label: 'Ring for supper', anim: 'work-hands', spot: { x: 0, z: 0.65 }, face: Math.PI, gives: { company: 8 }, minutes: 5 }], tags: ['outdoor', 'music'],
+}, (k) => {
+  const { w, d, h } = brass(k.look.shape), r = w * 0.47, tall = r * 1.75, z = d - r, crown = h - 0.055, tail = crown - tall - 0.015, metal = { surface: 'chrome', colour: 0 } as const;
+  // An oval board with a swan-neck arm, and the bell hung clear of the wall.
+  k.extrude(Array.from({ length: 24 }, (_, i): P => { const a = (i / 24) * TAU; return [Math.cos(a) * w * 0.3, h - 0.095 + Math.sin(a) * 0.095]; }), 0.02, [0, 0, 0.01], { surface: 'wood', colour: 1, round: 0.005 });
+  for (const s of [-1, 1]) k.cylinder(0.007, 0.007, 0.006, [0, h - 0.095 + s * 0.066, 0.022], { ...metal, rot: OUT });
+  k.tube([[0, h - 0.13, 0.018], [0, h - 0.075, z * 0.45], [0, h - 0.018, z * 0.8], [0, h - 0.016, z], [0, crown - 0.004, z]], 0.009, metal);
+  k.lathe([[0.012, 0], [r * 0.3, -0.004], [r * 0.52, -tall * 0.1], [r * 0.6, -tall * 0.3], [r * 0.66, -tall * 0.6], [r * 0.8, -tall * 0.85], [r, -tall], [r * 0.94, -tall], [r * 0.7, -tall * 0.8]], [0, crown, z], { ...metal, sides: 28 });
+  for (const t of [0.34, 0.84]) k.geometry(new TorusGeometry(r * (t < 0.5 ? 0.61 : 0.8), 0.0035, 5, 28), { ...metal, shade: -0.18, matrix: place([0, crown - tall * t, z], [Math.PI / 2, 0, 0]) });
+  k.sphere(r * 0.17, [0, crown - tall * 0.98, z], { ...metal, shade: -0.25 });
+  // The lanyard, finished with a fat knot.
+  rope(k, [[0, tail, z], [0.004, tail * 0.55 + 0.02, z + 0.004], [0, 0.045, z]], 0.0085, 2);
+  k.sphere(0.019, [0, 0.04, z], { surface: 'fabric', colour: 2, squash: [1, 1.15, 1] }).lathe([[0.016, -0.04], [0.009, 0]], [0, 0.04, z], { surface: 'fabric', colour: 2, shade: -0.08 });
 });
