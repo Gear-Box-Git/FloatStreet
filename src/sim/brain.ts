@@ -4,6 +4,7 @@ import { items as itemDefs } from '@/data/defs';
 import { canChat, chat, eat, placeFor, potter, seated, sleep, slotKey, stationFor, useItem, usesHere, wash } from './acts';
 import { within } from './clock';
 import { jettyEnd, quayEnd } from './gangway';
+import { habits, inOrder } from './habits';
 import { houseOf, navFor, resident, type Ctx, type Mind, type Script } from './mind';
 import { travel } from './moves';
 import { NEEDS, want } from './needs';
@@ -55,6 +56,7 @@ function chore(c: Ctx, m: Mind): Script | null {
 export function decide(c: Ctx, m: Mind): Script | null {
   const r = resident(c, m.id), h = houseOf(c, m.actor.house);
   if (!r) return null;
+  for (const b of inOrder()) { const first = b.must?.(c, m); if (first) return first; }
   const home = m.actor.house === r.home, late = isBedtime(c, m);
   if (!h) return goHome(c, m);
   if (!home) {
@@ -99,6 +101,7 @@ function leisure(c: Ctx, m: Mind): Script | null {
     const guest = resident(c, o.id)!.home !== r.home ? 5 : 0;
     options.push({ score: (want(r.needs.company) * 9 + 4 + guest) * chatty + c.rand() * 7 - (since('chat') < 45 ? 14 : 0) - (since(`with:${o.id}`) < 90 ? 6 : 0), go: () => chat(c, m, o.id) });
   }
+  for (const b of habits.all()) for (const o of b.may?.(c, m) ?? []) options.push({ score: o.score + c.rand() * 7, go: o.go });
   // Try the best few: one may turn out to be out of reach.
   for (const o of options.sort((a, b) => b.score - a.score).slice(0, 10)) { const s = o.go(); if (s) return s; }
   return null;

@@ -5,7 +5,7 @@ export type Quality = 'low' | 'medium' | 'high';
 
 /** What the finger is over. `point` is world space; `local` is house space when a house was hit. */
 export interface Hit {
-  kind: 'item' | 'floor' | 'wall' | 'opening' | 'deck' | 'roof' | 'exterior' | 'actor' | 'water' | 'jetty' | 'access' | 'flag' | 'room' | 'none';
+  kind: 'item' | 'floor' | 'wall' | 'opening' | 'deck' | 'roof' | 'exterior' | 'actor' | 'cat' | 'water' | 'jetty' | 'access' | 'flag' | 'room' | 'none';
   house?: Id; id?: Id; room?: Id;
   point: Vector3; local?: { x: number; y: number; z: number };
 }
@@ -73,6 +73,13 @@ export interface WorldService {
   night: number;
   /** Which house is shown opened up. */
   focus(house: Id | null, cut?: CutMode, level?: 0 | 1): void;
+  /**
+   * Show a house somewhere other than its berth, for towing. World metres of the raft's middle, and its heading.
+   * The save still has it at its berth; pass null to put it back there.
+   */
+  adrift(house: Id, at: { x: number; z: number; rot: number } | null): void;
+  /** Light the harbour as if it were this minute of the day, for scenes. null follows the clock again. */
+  lightAs(minute: number | null): void;
   /** Draw one frame now; used by tests and screenshots. */
   renderOnce(): void;
 }

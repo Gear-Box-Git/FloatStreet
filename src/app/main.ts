@@ -4,6 +4,7 @@ import { audioSystem } from '@/audio';
 import { buildSystem } from '@/build';
 import { charactersSystem } from '@/characters';
 import type { Game, System } from '@/core/game';
+import { lifeSystem } from '@/life';
 import { netSystem } from '@/net';
 import { questsSystem } from '@/quests';
 import { beginSlot, loadLatest, saveService, saveSystem } from '@/save';
@@ -29,9 +30,9 @@ declare module '@/core/events' {
   }
 }
 
-const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, buildSystem, questsSystem, audioSystem, netSystem, soundCuesSystem, ui.uiSystem];
+const systems: System[] = [saveSystem, artSystem, worldSystem, charactersSystem, simSystem, lifeSystem, buildSystem, questsSystem, audioSystem, netSystem, soundCuesSystem, ui.uiSystem];
 const SAYING: Record<string, string> = {
-  save: 'Finding your house', art: 'Mixing the paint', world: 'Filling the harbour', characters: 'Waking everyone up', sim: 'Winding the clocks',
+  save: 'Finding your house', art: 'Mixing the paint', world: 'Filling the harbour', characters: 'Waking everyone up', sim: 'Winding the clocks', life: 'Counting the cats',
   build: 'Oiling the crane', quests: 'Raising the flags', audio: 'Asking the gulls to keep it down', net: 'Checking the post', cues: 'Tuning the kettle', ui: 'Putting the kettle on',
 };
 

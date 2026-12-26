@@ -19,7 +19,7 @@ import { Sky } from './sky';
 import { Water, type Hull } from './water';
 
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
-interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number }
+interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number; loose?: { x: number; z: number; rot: number } }
 const STEP_KEY = 'float-street.quality-step', LAMPS = 3, SHADOW_SIZES = { low: 1024, medium: 2048, high: 2048 } as const;
 const WARM = new Color('#ffca90');
 
@@ -147,9 +147,10 @@ export class WorldView implements WorldService {
   }
   /** Tell the water where hulls float and how tall a house it should mirror above each. */
   private markHulls(): void {
-    this.water.setHulls([...this.houses.values()].map(({ house }): Hull => {
+    this.water.setHulls([...this.houses.values()].map(({ house, loose }): Hull => {
       const open = this.focused.id === house.id && this.focused.cut === 'open', storeys = Object.values(house.rooms).some((q) => q.level === 1) ? 2 : 1;
-      return { ...berthRect(BERTHS[house.berth] ?? BERTHS.b1, house.raft), tint: new Color(hexOf(house.exterior.sidingLook.c[0])), tall: DECK_H + (open ? 0 : storeys * WALL_H) };
+      const lie = loose ? { x0: loose.x - house.raft.w / 2, z0: loose.z - house.raft.d / 2, x1: loose.x + house.raft.w / 2, z1: loose.z + house.raft.d / 2 } : berthRect(BERTHS[house.berth] ?? BERTHS.b1, house.raft);
+      return { ...lie, tint: new Color(hexOf(house.exterior.sidingLook.c[0])), tall: DECK_H + (open ? 0 : storeys * WALL_H) };
     }));
   }
   private cutFor(id: Id, view: HouseView): void { if (id === this.focused.id) view.setCut(this.focused.cut, this.focused.level); else view.setCut('closed'); }
@@ -157,7 +158,8 @@ export class WorldView implements WorldService {
   private bob(dt: number): void {
     this.clock += dt;
     const still = this.game.store.state.settings.reduceMotion || this.frozen;
-    for (const { view, house, rest, phase } of this.houses.values()) {
+    for (const { view, house, rest: tied, phase, loose } of this.houses.values()) {
+      const rest = loose ? middleAt(loose, house.raft, tied.y) : tied;
       const t = this.clock + phase * 3, on = still ? 0 : 1, g = view.group, hw = house.raft.w / 2, hd = house.raft.d / 2;
       turn.setFromEuler(lean.set(on * 0.0011 * Math.sin(t * 0.61), rest.rot, on * 0.0009 * Math.sin(t * 0.47 + 1)));
       const c = Math.cos(rest.rot), s = Math.sin(rest.rot);
@@ -167,6 +169,12 @@ export class WorldView implements WorldService {
       g.updateMatrixWorld();
     }
   }
+  adrift(id: Id, at: { x: number; z: number; rot: number } | null): void {
+    const m = this.houses.get(id);
+    if (m) { m.loose = at ? { ...at } : undefined; this.markHulls(); }
+  }
+  private asIf: number | null = null;
+  lightAs(minute: number | null): void { this.asIf = minute; }
   house(id: Id): HouseView | undefined { this.syncHouses(); return this.houses.get(id)?.view; }
   focus(house: Id | null, cut: CutMode = 'open', level?: 0 | 1): void {
     this.syncHouses();
@@ -246,7 +254,7 @@ export class WorldView implements WorldService {
 
   /* ---------- Light ---------- */
   private light(dt: number): void {
-    const clock = this.game.store.state.clock.minute;
+    const clock = this.asIf ?? this.game.store.state.clock.minute;
     this.minute = this.frozen ? clock : followMinute(this.minute, clock, dt);
     const d = daylightAt(this.minute, this.day);
     this.night = d.night; nightUniform.value = d.night;
@@ -319,6 +327,11 @@ export class WorldView implements WorldService {
     for (const m of this.houses.values()) m.view.dispose();
     this.sky.dispose(); this.water.dispose(); this.harbour.dispose(); this.occlusion?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
+}
+/** A raft's origin when its middle is at a point. */
+function middleAt(p: { x: number; z: number; rot: number }, raft: { w: number; d: number }, y: number): { x: number; y: number; z: number; rot: number } {
+  const c = Math.cos(p.rot), s = Math.sin(p.rot), hw = raft.w / 2, hd = raft.d / 2;
+  return { x: p.x - (c * hw + s * hd), y, z: p.z - (-s * hw + c * hd), rot: p.rot };
 }
 const turn = new Quaternion(), lean = new Euler(), mid = new Vector3(), buffer = new Vector2();
 function remembered(): number | null {

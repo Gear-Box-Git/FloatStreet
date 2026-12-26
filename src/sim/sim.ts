@@ -6,18 +6,19 @@ import { bedtime, chores, decide } from './brain';
 import { DAY } from './clock';
 import type { NavPoint, NavProfile, SimService } from './contracts';
 import { readFlag } from './flags';
-import { jettyEnd } from './gangway';
+import { jettyEnd, quayEnd } from './gangway';
 import { REACTIONS, REFUSALS, STRANDED } from './lines';
 import { angleTo, houseOf, isWheels, navFor, newMind, resident, type Ctx, type Mind, type Script } from './mind';
 import { freeSpot, PACE, shift, standUp, travel, turnTowards, walkTo } from './moves';
 import { navOf } from './nav';
 import { drift, driftAway, recover } from './needs';
 import { effectsOf } from './quirks';
+import { habits } from './habits';
 import { Street } from './street';
 import { shortName } from './words';
 
 /** The harbour's clock waits while the player is busy making something. People carry on pottering. */
-const STOPS_CLOCK = new Set(['build', 'decorate', 'dress', 'talk', 'create', 'title']);
+const STOPS_CLOCK = new Set(['build', 'decorate', 'dress', 'talk', 'create', 'title', 'lantern']);
 /** With everyone at home asleep, fast forward really means it. */
 const NIGHT_RATE = [0, 1, 6, 12];
 const SLICE = 0.1;
@@ -28,7 +29,7 @@ export class Sim implements SimService, Ctx {
   readonly rand: () => number;
   private time: number; private part = 0; private since = { spot: 0, look: 0, reaction: 99 };
   private flags = new Map<Id, { flag: FlagId; why: string }>();
-  private away = new Map<Id, { until: number }>();
+  private away = new Map<Id, { until: number; doing: string; back?: NavPoint }>();
   private street: Street;
   private reaction: { house: Id; text: string; in: number } | null = null;
   private off: (() => void)[] = [];
@@ -81,6 +82,7 @@ export class Sim implements SimService, Ctx {
     if (day !== before.day) bus.emit('day.started', { day });
     this.street.tick();
     this.comeBack();
+    for (const h of habits.all()) h.minute?.(this);
   }
 
   /* ---------- Who is about ---------- */
@@ -119,6 +121,12 @@ export class Sim implements SimService, Ctx {
     this.away.delete(id);
     return this.minds.get(id) ?? this.add(id, { house: null, x: at.x, y: at.y, z: at.z, heading: 0 });
   }
+  sendAway(id: Id, until: number, doing: string, back: NavPoint = quayEnd(id)): void {
+    if (!resident(this, id)) return;
+    this.away.set(id, { until, doing, back });
+    this.leave(id);
+  }
+  absent(id: Id): { doing: string; until: number } | null { const a = this.away.get(id); return a ? { doing: a.doing, until: a.until } : null; }
   private leave(id: Id): void {
     const m = this.minds.get(id);
     if (!m) return;
@@ -133,6 +141,8 @@ export class Sim implements SimService, Ctx {
   private fetch(id: Id): Mind | null {
     const r = resident(this, id), h = r && houseOf(this, r.home), finn = houseOf(this, resident(this, 'finn')?.home ?? null);
     if (!r) return null;
+    const back = this.away.get(id)?.back;
+    if (back) return this.appear(id, back);
     const m = this.appear(id, finn ? jettyEnd(finn) : h ? { ...jettyEnd(h), z: jettyEnd(h).z - 8 } : { x: 1.3, y: 0.62, z: -40 });
     return m;
   }
@@ -173,7 +183,7 @@ export class Sim implements SimService, Ctx {
     const r = resident(this, m.id), { day, minute } = this.game.store.state.clock;
     if (r && houseOf(this, r.home)) {
       const [from, up] = bedtime(this, m), late = minute >= from && from > up;
-      this.away.set(m.id, { until: (late ? day + 1 : day) * DAY + up + 20 });
+      this.away.set(m.id, { until: (late ? day + 1 : day) * DAY + up + 20, doing: 'Staying with a neighbour' });
     }
     this.leave(m.id);
   }

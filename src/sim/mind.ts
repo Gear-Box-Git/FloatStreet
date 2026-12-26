@@ -70,6 +70,11 @@ export interface Ctx {
   start(m: Mind, script: Script, kind?: Mind['kind']): void;
   /** Bring someone onto the map at a point on the jetty. */
   appear(id: Id, at: NavPoint): Mind | null;
+  /**
+   * Take someone who has walked to the edge of the map off it until a moment (day * 1440 + minute).
+   * They come back by themselves, at `back` or the end of the quay.
+   */
+  sendAway(id: Id, until: number, doing: string, back?: NavPoint): void;
 }
 export const houseOf = (c: Ctx, id: Id | null): House | undefined => (id ? c.game.store.state.houses[id] : undefined);
 export const resident = (c: Ctx, id: Id): Resident | undefined => c.game.store.state.residents[id];

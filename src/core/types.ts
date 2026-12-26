@@ -143,6 +143,7 @@ export interface Resident {
   /** Friendship -100..100 and romance 0..100 by resident id. */
   bonds: Record<Id, { like: number; love: number; met: boolean; feud?: boolean }>;
   home: Id;                               // house id
+  /** Keys in the `jobs` and `hobbies` registries. Anything else is shown as plain words. */
   job?: string; hobby?: string;
   ageDays: number;
   /** Portrait background. */
@@ -167,6 +168,29 @@ export interface Settings {
   ageing: boolean; leftHanded: boolean; bigText: boolean; reduceMotion: boolean; snap: boolean;
 }
 
+/** A harbour cat. Nobody owns one; now and then one chooses somebody. */
+export interface Cat {
+  id: Id; name: string;
+  /** Key in the `coats` registry. */
+  coat: string; look: Look;
+  /** One word for how it carries on. See life/contracts CAT_WAYS. */
+  way: string;
+  /** Trust in each person, 0..100. */
+  trust: Record<Id, number>;
+  /** Who it has chosen, and so where it lives. */
+  chose?: Id;
+  spot: { house: Id | null; x: number; y: number; z: number };
+}
+/** How someone is getting on at work and at play. Kept beside residents, because friends' devices check those strictly. */
+export interface Craft {
+  /** Experience by job or hobby id. */
+  xp: Record<string, number>;
+  /** Day they last went to work, and the days they have worked in all. */
+  worked?: number; days?: number;
+  /** The last birthday that was kept, in years. */
+  birthday?: number;
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -187,4 +211,6 @@ export interface GameState {
   /** Saved prints drawn by the player: id → small palette-indexed bitmap (see art/prints). */
   prints: Record<Id, { size: number; data: string }>;
   settings: Settings;
+  cats: Record<Id, Cat>;
+  crafts: Record<Id, Craft>;
 }

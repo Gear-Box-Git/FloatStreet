@@ -95,6 +95,38 @@ export const quirks = new Registry<QuirkDef>('quirks');
 export interface VoiceDef { id: string; name: string }
 export const voices = new Registry<VoiceDef>('voices');
 
+/** Paid work. People see to it themselves; the player only chooses. */
+export interface JobDef {
+  id: string; name: string; text: string; icon: string;
+  /** Days of the week, 0 = Monday, and minutes of the day. */
+  days: number[]; from: number; to: number;
+  /** `away` leaves the harbour, `quay` works where the player can see, `home` needs an item with one of these uses. */
+  where: 'away' | 'quay' | 'home'; anims?: string[];
+  /** Titles from beginner to best, and shells a day at each. */
+  ranks: { title: string; pay: number }[];
+  /** What the HUD says, for example "Hauling ropes on the ferry". */
+  doing: string[];
+  /** One-line stories from the day. */
+  tales: string[];
+  /** Hobbies and quirks that make someone quicker at it. */
+  suits: string[];
+  ages?: ('teen' | 'adult' | 'elder')[];
+}
+export const jobs = new Registry<JobDef>('jobs');
+export interface HobbyDef {
+  id: string; name: string; text: string; icon: string;
+  /** Uses of these items count as practice, and so do pastimes with these animations. */
+  anims: string[]; items?: string[];
+  ranks: string[];
+  /** What each new rank brings, in order after the first. */
+  gifts: { item?: string; look?: Look; shells?: number; unlock?: string; says: string }[];
+  doing: string[]; quirks: string[];
+}
+export const hobbies = new Registry<HobbyDef>('hobbies');
+/** Cats' coats: how the three colours are laid over the body. */
+export interface CoatDef extends Customisable { pattern: 'plain' | 'tabby' | 'bicolour' | 'tortie' | 'points' | 'socks' }
+export const coats = new Registry<CoatDef>('coats');
+
 /** Slider value for a look, falling back to the def's default. */
 export const shapeOf = (def: Customisable, look: Look, id: string): number =>
   look.shape[id] ?? def.sliders?.find((s) => s.id === id)?.def ?? 0.5;

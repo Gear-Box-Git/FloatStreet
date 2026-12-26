@@ -51,6 +51,7 @@ export function newGame(seed = 20260101, name = 'Player'): GameState {
     version: SAVE_VERSION, seed, clock: { day: 5, minute: 9 * 60, speed: 1 }, shells: 1240, houses: {}, residents: {},
     player: { house: 'home', active: 'mara', name }, storage: {}, unlocks: {}, recipes: {}, quests: {}, facts: {}, prints: {},
     settings: { music: 0.6, sound: 0.8, voices: 0.8, quality: 'auto', ageing: false, leftHanded: false, bigText: false, reduceMotion: false, snap: true },
+    cats: {}, crafts: {},
   };
   for (const h of [starterHouse(), odaHouse()]) s.houses[h.id] = h;
   const live = (id: string, home: Id, x: number, z: number, y = 0, heading = 0) => {
