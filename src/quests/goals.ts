@@ -4,6 +4,8 @@ import type { ClothingLayer, GameState, House, Id, Look, Occasion, Outfit, Place
 import { boxOf, inBox, type Box } from '@/build/boxes';
 import { deriveLayout, itemBox, roomRect } from '@/build/layout';
 import { accessBoxes } from '@/build/wayUp';
+import { boxOf, overlaps } from '@/build/boxes';
+import { deriveLayout, itemBox, roomRect, stairBox } from '@/build/layout';
 import { cloneLook, clothing, items, rooms, type ItemCategory } from '@/data/defs';
 import { hexOf } from '@/data/palette';
 import { colourWord } from '@/sim/words';
@@ -88,6 +90,12 @@ export const noteClothes = (quest: string, who: Id, key = `wore.${who}`): Effect
 export const changedClothes = (s: Readonly<GameState>, quest: string, who: Id, key = `wore.${who}`): boolean => clothesSign(s, who) !== varsOf(s, quest)[key];
 export const clothesSign = (s: Readonly<GameState>, who: Id): string => Object.entries(outfitOf(s, who)).filter(([, p]) => p).map(([k, p]) => `${k}=${p!.def}/${lookSign(p!.look)}`).sort().join('|');
 
+type Outside = 'roof' | 'porch' | 'siding' | 'deck' | 'hull' | 'railing' | 'flag';
+const outsideSign = (h: House, part: Outside): string => `${part}:${part === 'hull' || part === 'flag' ? '' : h.exterior[part]}/${lookSign(h.exterior[`${part}Look`])}`;
+/** The same for the outside of a house: `changedOutside(s, ID, h, 'roof')` once the roof has a new shape or a new colour. */
+export const noteOutside = (quest: string, house: (s: Readonly<GameState>) => House | undefined = homeOf, key = 'outside'): Effect => remember(quest, key, (s) => { const h = house(s); return h ? (['roof', 'porch', 'siding', 'deck', 'hull', 'railing', 'flag'] as const).map((p) => outsideSign(h, p)).join('|') : ''; });
+export const changedOutside = (s: Readonly<GameState>, quest: string, h: House, part: Outside, key = 'outside'): boolean => !listed(s, quest, key).has(outsideSign(h, part));
+
 /* ---------- Rooms and furniture ---------- */
 export const roomsOfKind = (h: House, ...kinds: string[]): Room[] => Object.values(h.rooms).filter((r) => kinds.includes(rooms.find(r.def)?.kind ?? ''));
 export const inPlace = (h: House, place: Id | 'deck' | 'roof'): PlacedItem[] => all(h).filter((i) => placeOf(i) === place);
@@ -107,6 +115,22 @@ export const onTopOf = (h: House, it: PlacedItem): PlacedItem[] => all(h).filter
 export const placeWord = (h: House, place: string): string => (h.rooms[place] ? rooms.find(h.rooms[place].def)?.name.toLowerCase() ?? 'room' : place);
 /** The colours somebody picked for a piece, leaving out those it comes in. */
 export const chosenColours = (i: PlacedItem): string[] => { const was = items.find(i.def)?.look.c; return i.look.c.filter((c) => !was?.includes(c)); };
+/** Is there a square this big with nothing standing in it? Rugs do not count, because people dance on them. */
+export function clearFloor(h: House, room: Id, size = 3): boolean {
+  const r = roomRect(h.rooms[room]), level = h.rooms[room].level;
+  const taken = [...inPlace(h, room).filter((i) => !i.on && items.get(i.def).mount === 'floor').map((i) => itemBox(h, i)), ...deriveLayout(h).stairs.filter((f) => f.from === room || level === 1).map(stairBox)];
+  for (let x = r.x + 0.06; x + size <= r.x + r.w; x += 0.2) for (let z = r.z + 0.06; z + size <= r.z + r.d; z += 0.2) { const b = boxOf(x, z, size, size); if (!taken.some((t) => overlaps(t, b))) return true; }
+  return false;
+}
+/** Out on the deck, looking at the water and not at a wall. */
+export function facesWater(h: House, seat: PlacedItem): boolean {
+  if (seat.at.kind !== 'deck') return false;
+  const ground = Object.values(h.rooms).filter((r) => r.level === 0).map(roomRect);
+  for (let x = seat.x, z = seat.z; x > 0 && z > 0 && x < h.raft.w && z < h.raft.d; x += Math.sin(seat.rot) * 0.25, z += Math.cos(seat.rot) * 0.25) if (ground.some((r) => x > r.x && x < r.x + r.w && z > r.z && z < r.z + r.d)) return false;
+  return true;
+}
+/** The windows that show from one room, by the side of the house they look out of. */
+export const windowsOf = (h: House, room: Id): string[] => deriveLayout(h).walls.filter((w) => w.room === room && !w.other).flatMap((w) => w.openings.filter((o) => o.kind === 'window').map(() => w.side));
 
 /* ---------- Colours, prints and clothes ---------- */
 export const shares = (a: Look, b: Look): string | null => a.c.find((c) => b.c.includes(c)) ?? null;

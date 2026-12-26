@@ -1,7 +1,9 @@
 /** Buildings the street mends together. They tie up as houses that nobody lives in, so every building tool works on them. */
 import { makeRoom, addRoom } from '@/build/rooms';
-import type { Exterior, House, Id } from '@/core/types';
+import type { Exterior, GameState, House, Id } from '@/core/types';
 import { look } from '@/data/palette';
+import { navOf } from '@/sim/nav';
+import type { Effect } from './contracts';
 
 /** Years of weather, and nobody to argue with it. */
 const WORN: Exterior = {
@@ -24,3 +26,24 @@ export function derelict(plan: SitePlan): House {
   }
   return h;
 }
+export const siteOf = (id: Id) => (s: Readonly<GameState>): House => s.houses[id];
+/** Everybody walks over to the site, and the quest moves on. `notes` are taken once the building is there, so they can look at it. */
+export const toSite = (site: Id, who: Id[], step: string, ...notes: Effect[]): Effect[] => [{ do: 'site', site }, { do: 'gather', who, house: site }, ...notes, { do: 'step', step }];
+/**
+ * Cut to the site, with everybody on its deck. Building takes seconds and the walk along the jetty does not, so without
+ * this people praise the new roof while still standing on your deck. Anybody already over there is left alone.
+ */
+export const cutTo = (site: Id, who: Id[]): Effect => ({
+  do: 'run', fn: (game) => {
+    const s = game.store.state, h = s.houses[site], sim = game.services.find('sim');
+    if (!h || !sim) return;
+    const nav = navOf(h), stood = [...game.actors.values()].filter((a) => a.house === site).map((a) => ({ x: a.x, z: a.z }));
+    for (const id of new Set([...who, s.player.active])) {
+      if (!s.residents[id] || game.actors.get(id)?.house === site) continue;
+      const wheels = s.residents[id].aids.some((a) => a.def.includes('wheelchair')), land = nav.landing(wheels);
+      const spot = land && nav.nearest({ x: h.raft.w - 2.6, z: h.raft.d - 1.3, y: 0 }, wheels, 6, nav.areaOf(land, wheels), (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && Math.hypot(x - land.x, z - land.z) > 1 && stood.every((o) => Math.hypot(o.x - x, o.z - z) > 1));
+      if (spot) { sim.place(id, site, spot, Math.PI); stood.push(spot); }
+    }
+    if (who.length) game.services.find('world')?.focus(site);
+  },
+});
