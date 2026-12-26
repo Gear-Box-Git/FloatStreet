@@ -49,8 +49,8 @@ export function readChords(text: string, beats: number): Chord[] {
   });
 }
 
-/** Four notes of the chord near `centre`, moving as little as possible from the last chord. Low to high. */
-export function voice(chord: Chord, centre: number, last?: number[]): number[] {
+/** Four notes of the chord near `centre`, moving as little as possible from the last chord. Low to high. `still` is for held chords, where neighbours a semitone apart turn sour. */
+export function voice(chord: Chord, centre: number, last?: number[], still = false): number[] {
   const pcs = [...new Set(chord.tones.map((t) => (chord.root + t) % 12))].sort((a, b) => a - b);
   let best: number[] = [], cost = Infinity;
   for (let start = 0; start < pcs.length; start++) for (const octave of [-1, 0, 1]) {
@@ -62,6 +62,7 @@ export function voice(chord: Chord, centre: number, last?: number[]): number[] {
     }
     const mean = (v[0] + v[3]) / 2;
     const c = Math.abs(mean - centre) * 0.8 + (last ? v.reduce((s, x, i) => s + Math.abs(x - last[i]), 0) * 0.5 : 0);
+    if (still && (v[1] - v[0] === 1 || v[2] - v[1] === 1)) continue;
     if (c < cost) { cost = c; best = v; }
   }
   return best;

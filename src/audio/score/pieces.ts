@@ -6,7 +6,7 @@ import type { PartId } from './parts';
 export interface Pass { s: string; lead?: Partial<Record<InstrumentId, number>>; parts: (PartId | `${PartId}?`)[]; loud?: number; /** Only the first bars. */ bars?: number }
 export interface Piece {
   id: string; title: string; track: Track;
-  /** Home note, so chimes can be tuned to match. */
+  /** Home note, so chimes can be tuned to match. For a minor piece, its relative major. */
   key: string;
   beats: 3 | 4 | 6; /** Beats a minute (in six, the small beats). */ bpm: number;
   /** Where the second half of a beat falls: 0.5 is even, 0.62 lilts. */ swing?: number;
@@ -127,16 +127,17 @@ export const PIECES: Piece[] = [
       { s: 'A', lead: { guitar: 0 }, parts: ['chords-3', 'bass-3', 'hum'], loud: 0.8 },
     ] },
 
-  { id: 'deep-harbour', title: 'Deep Harbour', track: 'night', key: 'D', beats: 4, bpm: 58, level: 1.45, rest: [20, 38],
+  { id: 'deep-harbour', title: 'Deep Harbour', track: 'night', key: 'F', beats: 4, bpm: 58, level: 1.45, rest: [20, 38],
     sections: {
       A: { chords: 'Dm9 | Bbmaj7 | Fmaj7 | C6 | Dm9 | Bbmaj7 | Gm9 | A7sus A7', tune: 'A4:2 E5 | D5:3 r:1 | C5:2 A4:1 E4 | G4:3 r:1 | A4:2 F5 | D5:2 A4 | Bb4:2 D5:1 A4 | D5:2 C#5' },
+      End: { chords: 'Dm9 | Bbmaj7 | Fmaj7 | C6 | Dm9 | Bbmaj7 | Gm9 A7 | Dm9', tune: 'A4:2 E5 | D5:3 r:1 | C5:2 A4:1 E4 | G4:3 r:1 | A4:2 F5 | D5:2 A4 | Bb4:2 C#5 | A4:4' },
       B: { chords: 'Fmaj7 | Em7b5 A7 | Dm9 | G7sus | Bbmaj7 | Fmaj7/A | Gm9 | C7sus', tune: 'C5:2 E5 | G5:2 E5 | F5:3 E5:1 | D5:2 C5 | A4:2 D5 | C5:3 A4:1 | Bb4:2 A4:1 D5 | C5:4' },
     },
     form: [
       { s: 'A', bars: 4, parts: ['hum', 'still-4'], loud: 0.8 },
       { s: 'A', lead: { vibes: 0, piano: 1 }, parts: ['still-4', 'hum'] },
       { s: 'B', lead: { clarinet: 0, vibes: 0 }, parts: ['still-4', 'hum', 'bass-long'] },
-      { s: 'A', lead: { piano: 1, kalimba: 1 }, parts: ['still-4', 'pad', 'bass-long?'], loud: 0.85 },
+      { s: 'End', lead: { piano: 1, kalimba: 1 }, parts: ['still-4', 'pad', 'bass-long?'], loud: 0.85 },
     ] },
   { id: 'moored', title: 'Moored', track: 'night', key: 'D', beats: 3, bpm: 72, level: 1.2, rest: [20, 38],
     sections: {

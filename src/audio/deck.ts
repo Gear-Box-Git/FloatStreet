@@ -1,4 +1,4 @@
-import { loops, type Mixer } from './mixer';
+import { hold, loops, type Mixer } from './mixer';
 import type { Note, Performance } from './score/perform';
 import { INSTRUMENTS, nearestNote, type Instrument, type InstrumentId } from './synth/instruments';
 
@@ -39,7 +39,7 @@ export class Deck {
   /** Fade away and let go. Returns the start of the section it was in, to come back to. */
   stop(fade: number): number {
     const t = this.mixer.ctx.currentTime, at = this.position; this.stopped = true;
-    for (const g of [this.dry.gain, this.wet.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, fade / 4); }
+    for (const g of [this.dry.gain, this.wet.gain]) { hold(g, t); g.setTargetAtTime(0, t, fade / 4); }
     setTimeout(() => { this.dry.disconnect(); this.wet.disconnect(); }, (fade + 0.5) * 1500);
     return this.show.marks.findLast((m) => m <= at) ?? 0;
   }

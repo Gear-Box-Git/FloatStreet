@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
 import { audioSystem, soundOf } from '.';
+import { Bank } from './bank';
 import type { SoundId, Track } from './contracts';
 import { trackFor } from './director';
 import { bedLevels } from './harbour';
@@ -75,6 +76,31 @@ describe('score', () => {
   });
   it('keeps chord changes smooth', () => {
     for (const p of PIECES) for (const s of Object.values(p.sections)) { let last: number[] | undefined; for (const c of readChords(s.chords, p.beats)) { const v = voice(c, 62, last); if (last) expect(Math.max(...v.map((x, i) => Math.abs(x - last![i])))).toBeLessThanOrEqual(7); last = v; } }
+  });
+});
+
+describe('playing together', () => {
+  it('gives the bass a true fifth, except under a flat-five chord', () => {
+    for (const p of PIECES) for (let seed = 1; seed <= 12; seed++) {
+      const show = perform(p, seed), at: { t: number; pcs: number[] }[] = []; let base = 0; const beat = 60 / p.bpm;
+      for (const f of p.form) { const all = readChords(p.sections[f.s].chords, p.beats), bars = f.bars ?? p.sections[f.s].chords.split('|').length; for (const c of all) if (c.at < bars * p.beats) at.push({ t: (base + c.at) * beat, pcs: [...c.tones.map((t) => (c.root + t) % 12), (c.root + (c.tones.includes(6) ? 6 : 7)) % 12, c.bass] }); base += bars * p.beats; }
+      for (const n of show.notes) if (n.inst === 'bass' && n.t < show.length - p.beats * beat - 0.05) expect(at.findLast((c) => c.t <= n.t + 0.03)!.pcs, `${p.id} bass ${n.midi} at ${n.t.toFixed(1)}`).toContain(n.midi % 12);
+    }
+  });
+  it('comes to rest at home', () => {
+    for (const p of PIECES) { const last = readChords(p.sections[p.form.at(-1)!.s].chords, p.beats).at(-1)!; expect(['7', '7sus'].some((q) => last.name.endsWith(q)) && !last.name.includes('maj'), `${p.id} ends on ${last.name}`).toBe(false); }
+  });
+  it('keeps held chords free of rubbing neighbours', () => {
+    for (const p of PIECES) for (const s of Object.values(p.sections)) { let last: number[] | undefined; for (const c of readChords(s.chords, p.beats)) { last = voice(c, 62, last, true); expect(last.length, c.name).toBe(4); expect(last[1] - last[0]).toBeGreaterThan(1); expect(last[2] - last[1]).toBeGreaterThan(1); } }
+  });
+});
+
+describe('bank', () => {
+  it('makes what people are waiting for first', async () => {
+    const done: string[] = [], bank = new Bank(() => { throw new Error('no workers here'); });
+    const jobs = [bank.get({ kind: 'effect', id: 'cup', take: 0 }), bank.get({ kind: 'note', inst: 'block', midi: 60 }), bank.get({ kind: 'speech', line: planSpeech('voice-warm', 0.5, 'Ahoy') }), bank.get({ kind: 'effect', id: 'tap', take: 0 }, true)];
+    ['cup', 'note', 'speech', 'tap'].forEach((n, i) => void jobs[i].then(() => done.push(n))); await Promise.all(jobs);
+    expect(done).toEqual(['speech', 'tap', 'note', 'cup']);
   });
 });
 

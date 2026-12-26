@@ -42,7 +42,7 @@ export function perform(piece: Piece, seed: number): Performance {
       if (id in HELD) { held(id as keyof typeof HELD, chords, loud); continue; }
       const part: Part = PARTS[id as keyof typeof PARTS];
       for (let bar = 0; bar < bars; bar++) {
-        if (final && bar === bars - 1) { settle(part, chordAt(bar * beats), bar * beats, loud, id); continue; }
+        if (final && bar === bars - 1) { settle(part, chords.at(-1)!, bar * beats, loud, id); continue; }
         const steps = part.bars[(bar + (rand() < 0.2 ? 1 : 0)) % part.bars.length].split(' ');
         steps.forEach((s, i) => { if (s !== '.') play(id, part, s, bar * beats + i * part.step, loud, chords); });
       }
@@ -73,7 +73,7 @@ export function perform(piece: Piece, seed: number): Performance {
     const long = part.short ? Math.min(room, part.step * 2) * part.short : Math.min(room, part.inst === 'bass' ? 2 : 3);
     if ('RFOL'.includes(s)) {
       const root = above(chord.bass, part.floor ?? 31);
-      const fifth = chord.tones.includes(7) ? (chord.root + 7) % 12 : (chord.root + 6) % 12;
+      const fifth = (chord.root + (chord.tones.includes(6) ? 6 : 7)) % 12;
       // A chord that changes mid-bar still needs its own root first.
       const isNew = Math.abs(b - chord.at) < 1e-6;
       const midi = s === 'R' || isNew ? root : s === 'O' ? root + 12 : above(fifth, root - (s === 'L' ? 12 : 0));
@@ -84,7 +84,7 @@ export function perform(piece: Piece, seed: number): Performance {
     if (s === 'x' || s === 'y') { const ns = s === 'x' ? vo : vo.slice(1), rev = inBar % 1 !== 0; (rev ? [...ns].reverse() : ns).forEach((m, i) => add(at, long, part.inst, m, v * (s === 'y' ? 0.82 : 1), i * (part.strum ?? 0))); }
     else add(at, long, part.inst, vo[Number(s) - 1], v * 0.94);
   }
-  function voicing(id: string, chord: Chord, centre: number): number[] { const v = voice(chord, centre, last.get(id)); last.set(id, v); return v; }
+  function voicing(id: string, chord: Chord, centre: number, still = false): number[] { const v = voice(chord, centre, last.get(id), still); last.set(id, v); return v; }
   /** The last bar: land together and let it ring. */
   function settle(part: Part, chord: Chord, b: number, loud: number, id: string): void {
     if (part.centre === undefined && part.floor === undefined) { if (part.inst === 'kick' || part.inst === 'hand') add(base + b, 1, part.inst, 60, part.vel * loud * 0.8); return; }
@@ -99,7 +99,7 @@ export function perform(piece: Piece, seed: number): Performance {
         const colour = c.tones.slice(1).map((t) => (c.root + t) % 12), from = last.get(id)?.[0] ?? h.centre;
         const near = colour.map((pc) => { const m = above(pc, from - 6); return m; }).filter((m) => Math.abs(m - h.centre) < 9).sort((a, b2) => Math.abs(a - from) - Math.abs(b2 - from));
         const m = near[0] ?? above(colour[0], h.centre - 6); last.set(id, [m]); add(base + c.at, c.dur * 0.97, h.inst, m, h.vel * loud);
-      } else for (const m of voicing(id, c, h.centre).slice(0, 3)) add(base + c.at, c.dur, h.inst, m, h.vel * loud * 0.7);
+      } else for (const m of voicing(id, c, h.centre, true).slice(0, 3)) add(base + c.at, c.dur, h.inst, m, h.vel * loud * 0.7);
     }
   }
   notes.sort((a, b) => a.t - b.t);

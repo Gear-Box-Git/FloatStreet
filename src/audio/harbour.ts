@@ -33,7 +33,7 @@ export class Harbour {
   private walked = new Map<string, number>();
   private clock = 0;
   private tick = 0;
-  constructor(private game: Game, private mixer: Mixer, private murmur: (r: Resident, volume: number, pan: number, laugh: boolean) => void) {}
+  constructor(private game: Game, private mixer: Mixer, /** Returns how long it lasts. */ private murmur: (r: Resident, volume: number, pan: number, laugh: boolean) => number) {}
 
   async start(): Promise<void> {
     const levels = bedLevels(this.game.store.state.clock.minute);
@@ -64,6 +64,7 @@ export class Harbour {
     if (inside >= 1) return;
     const { game, mixer } = this;
     for (const a of game.actors.values()) {
+      if (a.house && !game.store.state.houses[a.house]) continue;
       const moving = a.speed > 0.15, act = moving ? undefined : DOING[a.anim], chat = !moving && game.mode.id !== 'talk' && (a.anim === 'talk' || a.anim === 'talk-big' || a.anim === 'argue' || a.anim === 'laugh');
       if (!moving && !act && !chat) continue;
       if (moving) {
@@ -72,12 +73,12 @@ export class Harbour {
         if (d >= stride) { const p = this.place(a); mixer.play(wheels ? 'wheel' : 'step-wood', { volume: p.volume * 0.55, pan: p.pan, pitch: r?.body.age === 'child' ? 1.25 : 1 }); }
         continue;
       }
-      const key = `${a.id}:${a.anim}`, due = this.due.get(key);
+      const key = `${a.id}:${chat ? 'chat' : a.anim}`, due = this.due.get(key);
       if (due === undefined) { this.due.set(key, this.clock + Math.random() * 0.8); continue; }
       if (this.clock < due) continue;
       const p = this.place(a), r = game.store.state.residents[a.id];
       if (act) { mixer.play(act[0], { volume: p.volume * act[3], pan: p.pan }); this.due.set(key, this.clock + between([act[1], act[2]])); }
-      else if (r) { if (p.volume > 0.12) this.murmur(r, p.volume * 0.4, p.pan, a.anim === 'laugh'); this.due.set(key, this.clock + between([2.6, 6])); }
+      else if (r) { const said = p.volume > 0.12 ? this.murmur(r, p.volume * 0.4, p.pan, a.anim === 'laugh') : 0; this.due.set(key, this.clock + said + between([1.4, 4.5])); }
     }
   }
   /** Loud and centred when the camera is close, faint at the edge of the screen. */

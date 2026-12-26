@@ -23,12 +23,13 @@ export class Mixer {
   private room: ConvolverNode;
   private buffers = new Map<string, { buffer: Promise<AudioBuffer>; ready?: AudioBuffer; note: boolean }>();
   private active = 0;
+  private ducks = new Set<{ until: number; depth: number }>();
   private lastPlayed = new Map<SoundId, number>();
   private lastTake = new Map<SoundId, number>();
   /** Semitones from C of the music now playing, so chimes agree with it. */
   key = 0;
 
-  constructor(readonly ctx: BaseAudioContext, private source: { get(o: Order): Promise<Sample> }) {
+  constructor(readonly ctx: BaseAudioContext, private source: { get(o: Order, urgent?: boolean): Promise<Sample> }) {
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -9, knee: 9, ratio: 8, attack: 0.004, release: 0.18 });
     this.out = new GainNode(ctx, { gain: 0.8 }); limiter.connect(this.out).connect(ctx.destination);
     this.room = new ConvolverNode(ctx, { disableNormalization: true });
@@ -48,22 +49,33 @@ export class Mixer {
   setVolumes(v: Volumes, now = false): void {
     const each: Record<BusId, number> = { music: v.music, sound: v.sound, voice: v.voices, ambience: v.sound };
     for (const id of Object.keys(MIX) as BusId[]) for (const g of [this.buses[id].dry.gain, this.buses[id].wet.gain]) {
-      const to = MIX[id] * Math.min(1, Math.max(0, each[id])) ** 1.5;
+      const to = MIX[id] * Math.min(1, Math.max(0, Number.isFinite(each[id]) ? each[id] : 0.7)) ** 1.5;
       if (now) g.setValueAtTime(to, this.ctx.currentTime); else g.setTargetAtTime(to, this.ctx.currentTime, 0.06);
     }
   }
-  /** Dip the music under a voice or a fanfare. */
-  duck(seconds: number, depth = 0.5): void {
-    const g = this.duckGain.gain, t = this.ctx.currentTime;
-    g.cancelScheduledValues(t); g.setTargetAtTime(depth, t, 0.09); g.setTargetAtTime(1, t + seconds, 0.45);
+  /** Dip the music under a voice or a fanfare. The deepest dip wins until it ends. Call the result to end it early. */
+  duck(seconds: number, depth = 0.5): () => void {
+    const d = { until: this.ctx.currentTime + seconds, depth }; this.ducks.add(d); this.settleDucks();
+    return () => { if (this.ducks.delete(d)) this.settleDucks(); };
+  }
+  private settleDucks(): void {
+    const g = this.duckGain.gain, t = this.ctx.currentTime; hold(g, t);
+    for (const d of this.ducks) if (d.until <= t) this.ducks.delete(d);
+    let from = t, last = Infinity;
+    // Step through the ends in order, dipping only as far as what is still sounding.
+    for (const end of [...[...this.ducks].map((d) => d.until).sort((a, b) => a - b), Infinity]) {
+      const depth = Math.min(1, ...[...this.ducks].filter((d) => d.until > from).map((d) => d.depth));
+      if (depth !== last) g.setTargetAtTime(depth, from, depth < last && from === t && depth < 1 ? 0.09 : 0.45);
+      last = depth; from = end;
+    }
   }
   /** 0 = out on the water, 1 = shut inside. */
   setIndoors(k: number): void { this.muffler.frequency.setTargetAtTime(15000 * (700 / 15000) ** k, this.ctx.currentTime, 0.5); }
 
-  buffer(order: Order): Promise<AudioBuffer> {
+  buffer(order: Order, urgent = false): Promise<AudioBuffer> {
     const key = JSON.stringify(order), found = this.buffers.get(key);
     if (found) { this.buffers.delete(key); this.buffers.set(key, found); return found.buffer; }
-    const entry: { buffer: Promise<AudioBuffer>; ready?: AudioBuffer; note: boolean } = { note: order.kind === 'note', buffer: this.source.get(order).then((s) => (entry.ready = toBuffer(this.ctx, s))) };
+    const entry: { buffer: Promise<AudioBuffer>; ready?: AudioBuffer; note: boolean } = { note: order.kind === 'note', buffer: this.source.get(order, urgent).then((s) => (entry.ready = toBuffer(this.ctx, s))) };
     entry.buffer.catch(() => this.buffers.delete(key));
     if (order.kind !== 'speech') this.buffers.set(key, entry);
     return entry.buffer;
@@ -84,7 +96,7 @@ export class Mixer {
     if (take === this.lastTake.get(id)) take = (take + 1) % e.takes;
     this.lastTake.set(id, take);
     const asked = this.ctx.currentTime, key = this.key > 6 ? this.key - 12 : this.key;
-    void this.buffer({ kind: 'effect', id, take }).then((buffer) => {
+    void this.buffer({ kind: 'effect', id, take }, true).then((buffer) => {
       if (o.at === undefined && this.ctx.currentTime - asked > 0.25) return;            // too late to make sense
       const semis = (e.tuned ? key : 0) + (e.drift ?? 0) * (Math.random() - 0.5);
       this.start(buffer, { bus: o.bus ?? 'sound', volume: o.volume ?? 1, rate: (o.pitch ?? 1) * 2 ** (semis / 12), pan: o.pan ?? 0, room: o.room ?? e.room, at: o.at });
@@ -96,8 +108,12 @@ export class Mixer {
     src.connect(gain).connect(pan).connect(this.buses[o.bus].dry); pan.connect(send).connect(this.buses[o.bus].wet);
     this.active++; src.onended = () => { this.active--; pan.disconnect(); send.disconnect(); };
     src.start(o.at ?? 0);
-    return { gain, stop: (fade) => { const t = ctx.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setTargetAtTime(0, t, Math.max(0.005, fade / 4)); src.stop(t + fade * 1.5); } };
+    return { gain, stop: (fade) => { const t = ctx.currentTime; hold(gain.gain, t); gain.gain.setTargetAtTime(0, t, Math.max(0.005, fade / 4)); src.stop(t + fade * 1.5); } };
   }
+}
+/** Forget what was planned but stay at the present level. Dropping a half-finished ramp would click. */
+export function hold(g: AudioParam, t: number): void {
+  if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else { const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); }
 }
 /** Loop points travel beside the buffer. */
 export const loops = new WeakMap<AudioBuffer, [number, number]>();
