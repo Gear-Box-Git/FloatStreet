@@ -43,7 +43,7 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
     return p;
   };
 
-  const person = (r: Resident, frame: (head: number) => Frame): ReturnType<Job['make']> => {
+  const person = (r: Resident, frame: (crown: number) => Frame): ReturnType<Job['make']> => {
     const service = characters();
     // The interface has its own drawn face for this moment, so say no and let it try again later.
     if (!service) throw new Error('Nobody to draw yet');
@@ -57,7 +57,7 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
     item: (def, look) => ask(`i|${def}|${JSON.stringify(look)}`, () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } })),
     room: (def) => ask(`r|${def}`, () => ({ object: roomSet(art, def), frame: { w: 400, h: 300, yaw: 38, pitch: 33, margin: 0.97 } })),
     portrait: (r) => ask(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`,
-      () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (head) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.2, head - 0.33, head + 0.13), margin: 1 }))),
+      () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (crown) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.23, crown - 0.42, crown + 0.06), margin: 1 }))),
     style: (kind, def, look) => ask(`s|${kind}|${def}|${JSON.stringify(look)}`, () => {
       if (kind === 'print') return art.printImage(def, look.c[0], look.c[1], 160);
       const own = thumbStyles.get(kind)?.(def, look, art);
@@ -68,7 +68,7 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
         const r: Resident = { ...MODEL, hair: hair?.kind === 'hair' ? { def, look } : { def: hairs.all().find((h) => h.kind === 'hair' && /crop|short/.test(h.id))?.id ?? def, look: { c: ['hairdark', 'hairdark', 'hairdark'], print: null, shape: {} } }, ...(hair?.kind === 'beard' ? { beard: { def, look } } : {}), aids: aid ? [{ def, look }] : [], outfits: { everyday: outfit } };
         return person(r, (H) => {
           const part = cloth?.layer ?? (aid ? 'dress' : 'hat');
-          const [x, a, b] = part === 'hat' || part === 'glasses' || part === 'scarf' ? [0.2, H - 0.3, H + 0.16] : part === 'top' || part === 'coat' ? [0.34, H * 0.42, H * 0.92] : part === 'legs' ? [0.28, 0, H * 0.62] : part === 'shoes' ? [0.18, 0, H * 0.16] : [0.42, 0, H + 0.1];
+          const [x, a, b] = part === 'hat' || part === 'glasses' || part === 'scarf' ? [0.22, H - 0.36, H + 0.08] : part === 'top' || part === 'coat' ? [0.34, H * 0.42, H * 0.92] : part === 'legs' ? [0.28, 0, H * 0.62] : part === 'shoes' ? [0.18, 0, H * 0.16] : [0.42, 0, H + 0.1];
           return { w: 320, h: 320, yaw: 18, pitch: part === 'shoes' ? 28 : 6, crop: box(x, a, b) };
         });
       }
