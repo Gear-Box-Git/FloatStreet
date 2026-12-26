@@ -1,0 +1,29 @@
+/* The friends card, the button under the settings cog, and anyone waiting at the gangway. */
+.ui .hud-friends { position: absolute; z-index: 3; top: calc(88px + var(--st)); right: calc(var(--edge) + var(--sr)); }
+.hud-friends.round { width: 51px; height: 51px; background: var(--paper); border-radius: 13px; }
+.ui .hud-friends.visiting { display: flex; align-items: center; gap: 10px; }
+.faces { display: flex; gap: 8px; } .face { flex: none; display: block; width: 58px; height: 58px; } .face .portrait { border-radius: 13px; } .face.away { opacity: .5; }
+.nobody { display: grid; place-items: center; background: var(--wash); }
+.upright .hud-friends, .short .hud-friends { top: calc(72px + var(--st)); } .upright .hud-friends.round, .short .hud-friends.round { width: 48px; height: 48px; border-radius: 11px; }
+/* A phone has room for the number or the faces, not both, beside the portraits of your own people. */
+.upright .hud-friends .faces, .short .hud-friends .faces { display: none; } .short .hud-friends { top: calc(68px + var(--st)); }
+
+.callers { display: grid; gap: 8px; } .caller { padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; } .caller p { flex: 1 1 200px; font-weight: 600; } .modal .caller { background: #fbeecb; box-shadow: none; }
+.callers.floating { position: absolute; z-index: 9; left: 50%; translate: -50% 0; top: calc(92px + var(--st)); width: min(560px, calc(100% - 2 * var(--edge))); } .callers.floating .caller { background: #fffffffa; animation: pop .2s ease-out; }
+.upright .callers.floating { top: calc(74px + var(--st)); } .short .callers.floating { top: calc(66px + var(--st)); }
+
+.ui .modal.friends { width: min(640px, calc(100vw - 32px)); } .upright .modal.friends .modal-in, .short .modal.friends .modal-in { padding: 16px 16px 18px; }
+.friends .foot { display: grid; gap: 10px; } .friends .line.foot { display: flex; } .friends .lead { font-size: 1.1em; }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .upright .ways { grid-template-columns: 1fr; }
+.ui .way { justify-content: flex-start; gap: 16px; padding: 16px 18px; min-height: 84px; border-radius: 15px; background: var(--wash); text-align: left; } .way b { font: 500 calc(20px * var(--f))/1.2 'Outfit Variable', sans-serif; } .way .icon { color: var(--teal); }
+.field { display: grid; gap: 6px; } .field > span { font-size: .92em; }
+.friends input, .friends textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: 13px; background: var(--wash); color: inherit; font: inherit; user-select: text; -webkit-user-select: text; } .friends input { height: 50px; font-size: 1.1em; }
+.friends textarea { resize: none; font: 600 14px/1.4 ui-monospace, monospace; word-break: break-all; display: block; } .friends textarea:focus-visible { outline: 3px solid #0f7c93; outline-offset: 2px; } .friends input:disabled, .friends textarea:disabled { opacity: .6; }
+.code { display: grid; gap: 10px; }
+.step { display: grid; gap: 10px; } .ui .step h3 { display: flex; align-items: center; gap: 10px; font-size: 1.05em; opacity: 1; } .step h3 i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--teal); color: #fff; font-style: normal; font-size: .9em; }
+.ui .chip.wide { width: 100%; height: 50px; } .ui .chip.coral:disabled { background: #b9c7c8; }
+.trouble { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px; background: #fbe3dc; font-weight: 600; line-height: 1.35; } .trouble .icon { color: var(--coral); }
+.beacon { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 13px; background: #fbeecb; } .beacon.off { background: var(--wash); }
+.friends .segments { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; min-height: 44px; } .upright .friends .segments { justify-self: stretch; }
+.ui .moored li { display: grid; gap: 10px; align-items: stretch; padding: 14px 16px 8px; border-radius: 15px; background: var(--wash); } .moored .chip { background: #fff; } .moored .chip.coral { background: var(--coral); } .moored .mini { width: 92px; flex: none; } .moored .name { font: 500 calc(21px * var(--f))/1.15 'Outfit Variable', sans-serif; }
+.ui .offer { padding: 9px 12px 9px 14px; border-radius: 13px; background: var(--wash); min-height: 60px; } .offer .chip { background: #fff; } .offer .chip.coral { background: var(--coral); } .offer .trio { margin-right: 12px; } .upright .offer { flex-wrap: wrap; }

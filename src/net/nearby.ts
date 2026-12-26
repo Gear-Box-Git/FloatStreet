@@ -55,12 +55,12 @@ export class Nearby implements NearbyService {
     if (!on) return void this.radio.stopLooking().catch(() => {});
     void this.allowed().then((ok) => (ok && this.looking ? this.radio!.look() : undefined)).catch((e) => { console.warn('Could not look for jetties nearby', e); this.looking = false; });
   }
+  /** May be said before the jetty is there, while the first invitation is still being written. */
   welcome(on: boolean): void { this.wanted = on; void this.sync(); }
   get welcoming(): boolean { return this.wanted; }
   /** Called whenever anything about the jetty changes: a full or closed one should not be on anybody's list. */
   async sync(): Promise<void> {
     const j = this.friends.jetty;
-    if (!j) this.wanted = false;
     const show = !!this.radio && this.wanted && !!j?.isHost && j.free > 0;
     if (show === this.shown) return;
     this.shown = show;

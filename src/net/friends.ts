@@ -117,7 +117,7 @@ export class Friends implements FriendsService {
       this.allAboard();
     }
     if (state === 'alone') {
-      this.jetty = null;
+      this.jetty = null; this.nearby.welcome(false);
       const helped = [...this.pals.values()].some((p) => p.weMayHelp || p.done.length || p.undone.length);
       this.bringBack(null);
       this.pals.clear(); this.gifts = []; this.leaving.clear(); this.sent = null; this.rev = 0; this.door = true;
