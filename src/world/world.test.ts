@@ -1,6 +1,7 @@
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, Ray, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { BERTHS, MAX_RAFT, WALKWAYS, berthOrigin, berthRect, mooring } from './berths';
+import { BERTHS, GANGWAY_W, HARBOUR, MAX_RAFT, WALKWAYS, berthOrigin, berthRect, isLocked, largest, mooring } from './berths';
+import { jettyRoute } from '@/sim/gangway';
 import type { GestureHandler, Hit } from './contracts';
 import { daylightAt, followMinute } from './daylight';
 import { Gestures, HOLD_MS } from './gestures';
@@ -11,11 +12,37 @@ import { Rig, fitBox } from './rig';
 const project = (rig: Rig, p: Vector3, w: number, h: number) => { const q = p.clone().project(rig.camera); return { x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h }; };
 
 describe('berths', () => {
-  const rects = Object.values(BERTHS).map((b) => berthRect(b, MAX_RAFT));
   const apart = (a: { x0: number; z0: number; x1: number; z1: number }, b: typeof a) => a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0;
-  it('has eight, and the largest rafts touch neither each other nor a jetty', () => {
-    expect(Object.keys(BERTHS)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8']);
-    rects.forEach((a, i) => { for (const b of rects.slice(i + 1)) expect(apart(a, b)).toBe(true); for (const w of WALKWAYS) expect(apart(a, w)).toBe(true); });
+  const all = Object.values(BERTHS), water = all.map((b) => berthRect(b, largest(b)));
+  it('keeps the first eight moorings where they were, and four sites with a mooring opposite each', () => {
+    expect(Object.keys(BERTHS).slice(0, 8)).toEqual(['b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8']);
+    expect(BERTHS.b1.jetty).toEqual({ x: 0, z: -1.3 }); expect([BERTHS.b6.x, BERTHS.b7.x, BERTHS.b8.x]).toEqual([-32, -13, 6]);
+    for (const [site, side] of [['p1', 'boathouse-side'], ['p2', 'light-side'], ['p3', 'barge-side'], ['p4', 'landing-side']]) {
+      expect(BERTHS[site].site).toBe(true); expect(BERTHS[side].jetty.z).toBe(BERTHS[site].jetty.z);
+      expect(isLocked(BERTHS[side], {})).toBe(true); expect(isLocked(BERTHS[side], { [`berth:${side}`]: true })).toBe(false);
+    }
+  });
+  it('lets the largest rafts lie everywhere without touching each other, a jetty or the way ashore', () => {
+    water.forEach((a, i) => {
+      water.slice(i + 1).forEach((b, j) => expect(apart(a, b), `${all[i].id} and ${all[i + 1 + j].id}`).toBe(true));
+      for (const w of WALKWAYS) expect(apart(a, w), `${all[i].id} and ${w.id}`).toBe(true);
+    });
+  });
+  it('is all inside the water the camera may wander over', () => {
+    for (const r of [...water, ...WALKWAYS]) { expect(r.x0).toBeGreaterThanOrEqual(HARBOUR.x0); expect(r.z0).toBeGreaterThanOrEqual(HARBOUR.z0); if (r.x1 < 24) expect(r.x1).toBeLessThanOrEqual(HARBOUR.x1); expect(r.z1).toBeLessThanOrEqual(HARBOUR.z1); }
+  });
+  it('can be walked and wheeled from any mooring to any other without leaving the planks', () => {
+    // A wheelchair needs 0.9 m clear, so half of that to each side must be planks too.
+    const half = 0.45, planks = [...WALKWAYS.map((w) => ({ x0: w.x0, z0: w.z0, x1: w.x1, z1: w.z1 })), ...all.map((b) => (b.edge === 's' ? { x0: b.x - GANGWAY_W / 2, x1: b.x + GANGWAY_W / 2, z0: b.z - 0.5, z1: b.jetty.z } : { x0: Math.min(b.x, b.jetty.x) - 0.5, x1: Math.max(b.x, b.jetty.x) + 0.5, z0: b.z - GANGWAY_W / 2, z1: b.z + GANGWAY_W / 2 }))];
+    const dry = (x: number, z: number) => planks.some((p) => x >= p.x0 - 1e-6 && x <= p.x1 + 1e-6 && z >= p.z0 - 1e-6 && z <= p.z1 + 1e-6);
+    for (const a of all) for (const b of all) if (a !== b) {
+      const way = jettyRoute(a, b);
+      expect(new Set(way.map((p) => p.y)).size).toBe(1);
+      way.slice(1).forEach((q, i) => {
+        const p = way[i], len = Math.hypot(q.x - p.x, q.z - p.z), nx = -(q.z - p.z) / len, nz = (q.x - p.x) / len;
+        for (let t = 0; t <= len; t += 0.4) for (const s of [-half, 0, half]) { const x = p.x + ((q.x - p.x) * t) / len + nx * s, z = p.z + ((q.z - p.z) * t) / len + nz * s; expect(dry(x, z), `${a.id} to ${b.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(true); }
+      });
+    }
   });
   it('moors every size of raft at the same gangway', () => {
     for (const b of Object.values(BERTHS)) for (const raft of [{ w: 8, d: 7 }, { w: 13, d: 12 }, MAX_RAFT]) {

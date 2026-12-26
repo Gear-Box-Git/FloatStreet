@@ -6,7 +6,7 @@
 import type { Box } from '@/build/boxes';
 import type { GameState, House, Id } from '@/core/types';
 import { clamp } from '@/core/util';
-import { BERTHS, type Raft } from '@/world/berths';
+import { BERTHS, MAX_SITE, type Raft } from '@/world/berths';
 import type { Pose } from './contracts';
 import { atBerth } from './plan';
 import { along, berthPose, boxAt, free, MARGIN, measured, route, type Route } from './route';
@@ -103,8 +103,10 @@ function trip(house: House, to: Id, rest: Box[], them: House | null): Trip {
   return { house: house.id, raft, from: house.berth, to, out: half(out, 0, first, 'out', raft, before), in: half(back, back.length - last, back.length, 'in', raft, after), tight };
 }
 
+/** What the harbour builds together stands in the water too, and so do the piles it starts from. */
+export const sites = (): Box[] => Object.values(BERTHS).filter((b) => b.site).map((b) => boxAt(berthPose(b.id, MAX_SITE), MAX_SITE));
 /** Everything that lies still on the water while these houses are out. */
-const others = (s: Readonly<GameState>, but: Id[]): Box[] => Object.values(s.houses).filter((h) => !but.includes(h.id) && BERTHS[h.berth]).map((h) => boxAt(berthPose(h.berth, h.raft), h.raft));
+const others = (s: Readonly<GameState>, but: Id[]): Box[] => [...sites(), ...Object.values(s.houses).filter((h) => !but.includes(h.id) && BERTHS[h.berth]).map((h) => boxAt(berthPose(h.berth, h.raft), h.raft))];
 
 export function planVoyage(s: Readonly<GameState>, house: Id, to: Id): Voyage {
   const me = s.houses[house], them = atBerth(s, to) ?? null, rest = others(s, them ? [house, them.id] : [house]);

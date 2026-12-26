@@ -1,12 +1,13 @@
 import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Plane, PlaneGeometry, RepeatWrapping, RGBAFormat, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
 import { rng } from '@/core/util';
 import type { Quality } from './contracts';
+import { indoors } from './house/view';
 import type { Daylight } from './daylight';
 import { SEA_RADIUS, SKY_GLSL, skyUniforms } from './sky';
 
-/** Most hulls the water shades and mirrors one by one. */
+/** Most hulls the water shades and mirrors one by one: the nearest ones, when there are more. */
 export const MAX_HULLS = 8;
-const MAX_WALKS = 3;
+const MAX_WALKS = 5;
 
 /**
  * One tile of water: slopes in red and green, height in blue, and thin wandering lines of light in
@@ -165,7 +166,7 @@ export class Water {
       ...UniformsUtils.clone(UniformsLib.lights), ...skyUniforms, uRipple: { value: rippleTile() }, uMirrorMap: { value: null }, uMirror: { value: new Matrix4() },
       uDeep: { value: new Color() }, uShallow: { value: new Color() }, uShore: { value: new Color() }, uLamp: { value: new Color('#ffce8a').multiplyScalar(2.2) }, uTime: { value: 0 }, uSunPower: { value: 1 },
       uHulls: { value: Array.from({ length: MAX_HULLS }, () => new Vector4(0, 1e5, 1, 1)) }, uHullTint: { value: Array.from({ length: MAX_HULLS }, () => new Vector4()) },
-      uWalks: { value: walks.slice(0, MAX_WALKS).map((w) => new Vector4((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2, (w.z1 - w.z0) / 2)) },
+      uWalks: { value: Array.from({ length: MAX_WALKS }, (_, i) => { const w = walks[i]; return w ? new Vector4((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2, (w.z1 - w.z0) / 2) : new Vector4(0, 1e5, 1, 1); }) },
     };
     const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, lights: true, defines: { MIRROR: 0 } });
     this.mesh = new Mesh(new PlaneGeometry(SEA_RADIUS * 2, SEA_RADIUS * 2).rotateX(-Math.PI / 2), material);
@@ -179,10 +180,17 @@ export class Water {
     this.scale = q === 'high' ? 0.5 : 0.3;
     if (mode === 1) { this.target?.dispose(); this.target = null; }
   }
-  setHulls(hulls: Hull[]): void {
+  private hulls: Hull[] = []; private shown = '';
+  setHulls(hulls: Hull[]): void { this.hulls = hulls; this.shown = ''; }
+  /** Keep the uniforms to the hulls nearest to where the camera looks. */
+  private pickHulls(camera: PerspectiveCamera): void {
+    const e = camera.matrixWorld.elements, t = Math.min(90, e[13] / Math.max(0.12, e[9])), x = e[12] - e[8] * t, z = e[14] - e[10] * t, key = `${Math.round(x / 6)},${Math.round(z / 6)}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    const far = (h: Hull) => Math.hypot((h.x0 + h.x1) / 2 - x, (h.z0 + h.z1) / 2 - z), list = this.hulls.length > MAX_HULLS ? [...this.hulls].sort((a, b) => far(a) - far(b)) : this.hulls;
     const u = this.mesh.material.uniforms;
     for (let i = 0; i < MAX_HULLS; i++) {
-      const h = hulls[i];
+      const h = list[i];
       if (h) { u.uHulls.value[i].set((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, (h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2); u.uHullTint.value[i].set(h.tint.r, h.tint.g, h.tint.b, h.tall); }
       else { u.uHulls.value[i].set(0, 1e5, 1, 1); u.uHullTint.value[i].set(0, 0, 0, 0); }
     }
@@ -192,6 +200,7 @@ export class Water {
 
   /** Draw the scene upside down into a small picture. Skipped on alternate frames below high quality. */
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number, everyFrame: boolean): void {
+    this.pickHulls(camera);
     if (this.mesh.material.defines.MIRROR !== 2) return;
     this.odd = !this.odd;
     if (!everyFrame && this.odd && this.target) return;
@@ -207,7 +216,7 @@ export class Water {
     eye.projectionMatrix.elements[8] *= -1;
     this.mesh.material.uniforms.uMirror.value.copy(HALF).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     clipBelow(eye, 0.02);
-    const hidden = this.unmirrored.filter((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
+    const hidden = [...this.unmirrored, ...indoors].filter((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
     const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const alpha = renderer.getClearAlpha(); renderer.getClearColor(kept); renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, eye);

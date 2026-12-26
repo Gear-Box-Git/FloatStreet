@@ -7,7 +7,7 @@ import type { GameState, House, Id } from '@/core/types';
 import { clamp } from '@/core/util';
 import { isForeign } from '@/net/doc';
 import { jettyRoute } from '@/sim/gangway';
-import { BERTHS, type Berth } from '@/world/berths';
+import { BERTHS, isLocked, type Berth } from '@/world/berths';
 import type { Mooring } from '../contracts';
 
 type State = Readonly<GameState>;
@@ -16,8 +16,8 @@ export const isFriendly = (berth: Id): boolean => /^f\d/.test(berth);
 /** Railings and rules ask which side a gangway is on. The world says so when there is one; tests have none. */
 export const fillEdges = (): void => { for (const b of Object.values(BERTHS)) gangwayEdges.set(b.id, b.edge); };
 
-const nameOf = (b: Berth): string => b.name ?? (isFriendly(b.id) ? 'The friends’ jetty' : `Berth ${b.id.replace(/\D/g, '')}`);
-export const isLockedBerth = (s: State, b: Berth): boolean => !!b.locked && !s.unlocks[`berth:${b.id}`];
+const nameOf = (b: Berth): string => isFriendly(b.id) && !b.name ? 'The friends’ jetty' : b.name;
+export const isLockedBerth = (s: State, b: Berth): boolean => isLocked(b, s.unlocks);
 export const atBerth = (s: State, berth: Id): House | undefined => Object.values(s.houses).find((h) => h.berth === berth);
 
 /* ---------- How far ---------- */
@@ -46,7 +46,8 @@ function across(): number {
 }
 /** 1 next door, 0 at the far side of the harbour, with no sudden steps in between. */
 export function closenessAt(metres: number): number {
-  const t = clamp((metres - NEXT_DOOR) / Math.max(1, across() - NEXT_DOOR));
+  // The first few minutes matter more than the last few, or half the harbour would count as close.
+  const t = clamp((metres - NEXT_DOOR) / Math.max(1, across() - NEXT_DOOR)) ** 0.7;
   return 1 - t * t * (3 - 2 * t);
 }
 /** Neighbours of a berth by foot, nearest first. `moving` says where houses would be after a tow. */
@@ -58,7 +59,7 @@ export function nearTo(s: State, berth: Id, moving: Record<Id, Id> = {}): { hous
 export function describe(s: State, b: Berth): Mooring {
   const h = atBerth(s, b.id), locked = isLockedBerth(s, b);
   return {
-    id: b.id, name: nameOf(b), about: b.about ?? (isFriendly(b.id) ? 'Tied up together for a while.' : ''), quiet: clamp(b.quiet ?? 0.5), house: h?.id ?? null, near: nearTo(s, b.id),
+    id: b.id, name: nameOf(b), about: b.about, quiet: clamp(b.quiet), house: h?.id ?? null, near: nearTo(s, b.id),
     state: h ? (h.id === s.player.house ? 'mine' : 'neighbour') : b.site || locked ? 'locked' : 'free',
     ...(!h && b.site ? { why: 'This water is kept for something the whole harbour is building.' } : !h && locked ? { why: b.locked } : {}),
   };

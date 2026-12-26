@@ -3,6 +3,7 @@ import type { ArtService, Drawn, Surface } from '@/art/contracts';
 import { hexOf } from '@/data/palette';
 import { PANE, PLAIN } from './finishes';
 import { cutY, IndoorMaterials, outdoorMaterial, SHADE } from './materials';
+import { layerFor, mergedMaterial } from './merged';
 
 export type V3 = [number, number, number];
 export type V2 = [number, number];
@@ -13,6 +14,14 @@ export interface Pick { kind: 'item' | 'floor' | 'wall' | 'opening' | 'deck' | '
 /** Feel of plain trim, packed as (metal, roughness, unused). */
 export const FEEL = { paint: [0, 0.6, 0], wood: [0, 0.58, 0], steel: [0.6, 0.4, 0], brass: [1, 0.24, 0], rubber: [0, 0.8, 0], gloss: [0, 0.3, 0] } satisfies Record<string, RGB>;
 const FEEL_OF: Partial<Record<Surface, RGB>> = { wood: FEEL.wood, metal: [0.75, 0.36, 0], chrome: [1, 0.16, 0], plastic: [0, 0.38, 0], ceramic: [0, 0.18, 0], rubber: FEEL.rubber };
+
+/**
+ * Art surfaces with no texture of their own (or one too faint to see), as (metal, roughness). They all
+ * draw with the plain trim, which saves half the draws of a furnished room. Same numbers as art/materials.
+ */
+const FLAT: Partial<Record<Surface, RGB>> = { paint: [0, 0.68, 0], metal: [0.35, 0.36, 0], chrome: [0.95, 0.16, 0], ceramic: [0, 0.14, 0], plastic: [0, 0.36, 0], rubber: [0, 0.85, 0], screen: [0, 0.12, 0], paper: [0, 0.9, 0] };
+/** Only when a whole house is one mesh: leaves lose their faint mottling and glass its see-through. */
+const FLAT_FAR: Partial<Record<Surface, RGB>> = { ...FLAT, leaf: [0, 0.42, 0], glass: [0, 0.06, 0], water: [0, 0.05, 0], skin: [0, 0.58, 0], hair: [0, 0.55, 0] };
 
 const tones = new Map<string, RGB>();
 /** Palette id to linear colour, lightened or darkened by `shade` (-1..1). */
@@ -38,9 +47,11 @@ class Grow {
   }
   push(...v: number[]): void { const at = this.room(v.length); this.data.set(v, at); }
 }
+/** The key of the one mesh that a merged piece is drawn as. */
+export const MERGED = 'merged';
 interface Range { pick: Pick; from: number; to: number; min: V3; max: V3; small: boolean; saved?: Uint32Array }
 class Buf {
-  pos = new Grow(); nor = new Grow(); uv = new Grow(); col = new Grow(); ink = new Grow(); cut = new Grow(); box = new Grow(); soft = new Grow();
+  pos = new Grow(); nor = new Grow(); uv = new Grow(); col = new Grow(); ink = new Grow(); cut = new Grow(); box = new Grow(); soft = new Grow(); layer = new Grow();
   index: number[] = []; ranges: Range[] = [];
   get count(): number { return this.pos.n / 3; }
 }
@@ -111,9 +122,15 @@ export class Mesher {
   readonly group = new Group();
   /** (group, floor height, vanish height, rides) for what is drawn next. See materials.ts. */
   cut: [number, number, number, number] = [0, 0, -1, 0];
-  constructor(private art: ArtService, private indoor: IndoorMaterials | null, private cuttable = false) {}
+  private layer = 0;
+  /** `merged` draws everything as one mesh, for things seen from outside. */
+  constructor(private art: ArtService, private indoor: IndoorMaterials | null, private cuttable = false, private merged = false) {}
 
-  private buf(key: string): Buf { let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); return b; }
+  private buf(key: string): Buf {
+    // Prints have a texture each, so they stay apart.
+    if (this.merged && key !== SHADE && (key.startsWith('h:') || key.endsWith('|'))) { this.layer = layerFor(key, this.art); key = MERGED; }
+    let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf())); return b;
+  }
 
   /** Everything drawn until the next call belongs to `p`. `small` things can be hit by a near miss. */
   pick(p: Pick | null, small = false): this {
@@ -135,6 +152,7 @@ export class Mesher {
     const i = b.count;
     b.pos.push(...p); b.nor.push(...n); b.uv.push(...uv); b.col.push(...col); b.ink.push(...ink);
     if (this.cuttable) b.cut.push(...this.cut);
+    if (this.merged) b.layer.push(this.layer);
     return i;
   }
   /** Flat polygon fan, anticlockwise seen from its front. */
@@ -214,12 +232,13 @@ export class Mesher {
 
   /** Add something the art area drew. */
   part(p: Drawn, m: Matrix4, o: PartOpts = {}): this {
-    const g = lean(p.geometry), pane = o.trim && p.surface === 'glass';
-    const key = pane ? `h:${PANE}` : o.trim && p.surface !== 'glow' ? `h:${PLAIN}` : `a:${p.surface}|${p.print ?? ''}`;
+    const g = lean(p.geometry), pane = o.trim && p.surface === 'glass', flat = !o.trim && !p.print ? (this.merged ? FLAT_FAR : FLAT)[p.surface] : undefined;
+    const key = pane ? `h:${PANE}` : flat || o.trim && p.surface !== 'glow' ? `h:${PLAIN}` : `a:${p.surface}|${p.print ?? ''}`;
     const b = this.buf(key), base = b.count, n = g.pos.length / 3, e = m.elements;
     const pos = b.pos.room(n * 3), nor = b.nor.room(n * 3), uv = b.uv.room(n * 2), col = b.col.room(n * 3), ink = b.ink.room(n * 3);
     b.uv.data.set(g.uv, uv); b.col.data.set(g.col, col); if (g.ink) b.ink.data.set(g.ink, ink);
-    const feel = FEEL_OF[p.surface] ?? FEEL.paint, cut = this.cuttable ? b.cut.room(n * 4) : 0;
+    if (this.merged) b.layer.data.fill(this.layer, b.layer.room(n), b.layer.n);
+    const feel = flat ?? FEEL_OF[p.surface] ?? FEEL.paint, cut = this.cuttable ? b.cut.room(n * 4) : 0;
     for (let i = 0; i < n; i++) {
       const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2], a = g.nor[i * 3], c = g.nor[i * 3 + 1], d = g.nor[i * 3 + 2];
       for (let k = 0; k < 3; k++) {
@@ -227,7 +246,7 @@ export class Mesher {
         b.nor.data[nor + i * 3 + k] = e[k] * a + e[4 + k] * c + e[8 + k] * d;
       }
       if (pane) { b.ink.data[ink + i * 3] = d > 0 ? 1 : 0; b.ink.data[ink + i * 3 + 1] = o.glow ?? 0.5; b.uv.data[uv + i * 2] = x; b.uv.data[uv + i * 2 + 1] = Math.min(1, Math.max(0, y)); }
-      else if (o.trim) b.ink.data.set(feel, ink + i * 3);
+      else if (o.trim || flat) b.ink.data.set(feel, ink + i * 3);
       if (this.cuttable) { b.cut.data[cut + i * 4] = this.cut[0]; b.cut.data[cut + i * 4 + 1] = this.cut[1]; b.cut.data[cut + i * 4 + 2] = o.foot ?? (o.leaf && g.wide[i] < o.leaf ? 1.15 : g.foot[i] + e[13] - this.cut[1]); }
     }
     for (const i of g.index) b.index.push(base + i);
@@ -262,17 +281,19 @@ export class Mesher {
       set('position', b.pos, 3); set('cut', b.cut, 4);
       if (key === SHADE) { set('box', b.box, 4); set('soft', b.soft, 2); } else {
         set('normal', b.nor, 3); set('uv', b.uv, 2); set('color', b.col, 3);
-        if (key.startsWith('h:') || !key.endsWith('|')) set('ink', b.ink, 3);
+        if (key.startsWith('h:') || key === MERGED || !key.endsWith('|')) set('ink', b.ink, 3);
+        if (this.merged) set('layer', b.layer, 1);
       }
       g.setIndex(new BufferAttribute(b.count > 65535 ? new Uint32Array(b.index) : new Uint16Array(b.index), 1));
       g.computeBoundingSphere();
-      const mesh = new Mesh(g, this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
+      const mesh = new Mesh(g, key === MERGED ? mergedMaterial() : this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
       const clear = key === SHADE || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
       mesh.castShadow = !clear; mesh.receiveShadow = key !== SHADE; mesh.name = key;
       if (key === SHADE) mesh.renderOrder = 1;
       if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
       // Fingers go through HouseView's own picker, which knows how far the walls are down.
       mesh.raycast = () => {};
+      if (key === MERGED) thinOut(mesh, b);
       this.meshes.set(key, mesh); this.group.add(mesh);
     }
     return this.group;
@@ -286,9 +307,11 @@ export class Mesher {
       const index = mesh.geometry.index!;
       for (const r of b.ranges) {
         if (r.pick.id !== id || r.pick.kind !== 'item' || hidden === !!r.saved) continue;
+        if (key === MERGED) { r.saved = hidden ? new Uint32Array() : undefined; continue; }
         if (hidden) { r.saved = Uint32Array.from(index.array.slice(r.from, r.to)); index.array.fill(0, r.from, r.to); } else { index.array.set(r.saved!, r.from); r.saved = undefined; }
         index.needsUpdate = true;
       }
+      if (key === MERGED) sortFine(mesh.geometry, b);
     }
   }
 
@@ -297,7 +320,7 @@ export class Mesher {
     const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3();
     for (const [key, buf] of this.bufs) {
       if (key === SHADE) continue;
-      const both = key.startsWith('a:leaf');
+      const both = key.startsWith('a:leaf') || key === MERGED;
       for (const r of buf.ranges) {
         if (r.saved) continue;
         const near = slab(ray, r.min, r.max, r.small ? 0.05 : 0.001);
@@ -317,6 +340,39 @@ export class Mesher {
     }
   }
   dispose(): void { for (const m of this.meshes.values()) m.geometry.dispose(); this.group.removeFromParent(); }
+}
+
+/** Cables, knobs, mouldings: too thin or too small to see across the water. */
+function isFine(b: Buf, i: number): boolean {
+  const p = b.pos.data, [u, v, w] = [b.index[i] * 3, b.index[i + 1] * 3, b.index[i + 2] * 3];
+  const ax = p[v] - p[u], ay = p[v + 1] - p[u + 1], az = p[v + 2] - p[u + 2], bx = p[w] - p[u], by = p[w + 1] - p[u + 1], bz = p[w + 2] - p[u + 2];
+  const long = Math.sqrt(Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2));
+  return long < 0.12 || Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / long < 0.02;
+}
+/** Put the fine triangles last, so a shorter draw leaves them out. Hidden things are left out altogether. */
+function sortFine(g: BufferGeometry, b: Buf): void {
+  const out = g.index!.array, gone = b.ranges.filter((r) => r.saved), fine: number[] = [];
+  let n = 0;
+  for (let i = 0; i < b.index.length; i += 3) {
+    if (gone.some((r) => i >= r.from && i < r.to)) continue;
+    if (isFine(b, i)) fine.push(i); else { out[n++] = b.index[i]; out[n++] = b.index[i + 1]; out[n++] = b.index[i + 2]; }
+  }
+  g.userData.bulk = n;
+  for (const i of fine) { out[n++] = b.index[i]; out[n++] = b.index[i + 1]; out[n++] = b.index[i + 2]; }
+  g.userData.all = n;
+  g.setDrawRange(0, n); g.index!.needsUpdate = true;
+}
+/** Past this many metres the fine parts are not drawn. The water's mirror and shadows never have them. */
+const FINE_TO = 52;
+const middle = new Vector3(), eyeAt = new Vector3();
+function thinOut(mesh: Mesh, b: Buf): void {
+  const g = mesh.geometry;
+  sortFine(g, b);
+  mesh.onBeforeRender = (_r, _s, camera) => {
+    const mirrored = (eyeAt.setFromMatrixPosition(camera.matrixWorld), eyeAt.y < 0), near = middle.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eyeAt) - g.boundingSphere!.radius * 0.6 < FINE_TO;
+    g.drawRange.count = mirrored || !near ? g.userData.bulk : g.userData.all;
+  };
+  mesh.onBeforeShadow = () => { g.drawRange.count = g.userData.bulk; };
 }
 
 function normalOf(p: V3[]): V3 | null {

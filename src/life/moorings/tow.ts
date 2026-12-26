@@ -95,7 +95,7 @@ export class Tow {
     this.letGo();
     const w = this.world, s = this.game.store.state;
     for (const id of [this.house, this.v.other?.house]) if (id) w?.adrift(id, null);
-    this.show?.clear(new Set(Object.values(s.houses).map((h) => h.berth)));
+    this.show?.clear();
     this.show?.rest(s.houses);
     if (w) w.rig.free = true;
     this.ended();

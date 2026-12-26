@@ -1,11 +1,12 @@
 /** The harbour tug and everything a tow needs drawn: lines, wakes, puffs of smoke and gangways going up and down. */
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RepeatWrapping, Vector3 } from 'three';
 import type { ArtService, Kit } from '@/art/contracts';
 import type { House, Id } from '@/core/types';
 import { rng } from '@/core/util';
 import { look } from '@/data/palette';
 import { BERTHS, JETTY_Y, WALKWAYS, berthOrigin } from './berths';
 import type { WorldService } from './contracts';
+import { plankway } from './harbour';
 
 type Vec = [number, number, number];
 type Spot = { x: number; z: number; rot: number };
@@ -206,12 +207,10 @@ interface Boat { group: Group; wake: Wake; churn: Wake; smoke: Smoke; was: Spot 
 /** Owns the ropes that hold every house, and brings out a tug when one of them moves. */
 export class TowShow {
   private ropes = new Ropes(64); private boats: Boat[] = []; private group = new Group(); private foam: CanvasTexture | null = null; private clock = 0;
-  private decks = new Map<Id, { gangway?: Object3D; buoys?: Object3D }>(); private seen: Readonly<Record<Id, House>> | null = null;
+  private planks = new Map<Id, Group>(); private seen: Readonly<Record<Id, House>> | null = null;
   constructor(private world: WorldService, private art: ArtService) {
     this.group.add(this.ropes.mesh); world.add(this.group);
-    world.scene.traverse((o) => { const g = o.userData.gangway as Id | undefined, b = o.userData.buoys as Id | undefined; if (g) this.deck(g).gangway = o; if (b) this.deck(b).buoys = o; });
   }
-  private deck(id: Id) { let d = this.decks.get(id); if (!d) this.decks.set(id, (d = {})); return d; }
 
   /** Nothing is moving: just the ropes, redrawn only when a house has come, gone or grown. */
   rest(houses: Readonly<Record<Id, House>>): void {
@@ -271,24 +270,31 @@ export class TowShow {
     const at = h.at ?? middleOf(h.house, h.berth), cc = Math.cos(at.rot), ss = Math.sin(at.rot), px = t.x - dx * 1.35, pz = t.z - dz * 1.35;
     for (const [x, z] of [h.line.a, h.line.b]) { const lx = x - w / 2, lz = z - d / 2; this.ropes.add(at.x + cc * lx + ss * lz, JETTY_Y + 0.19, at.z - ss * lx + cc * lz, px, 0.98, pz, h.line.sag, 0.032); }
   }
-  /** Hinge a gangway up from its jetty end. */
+  /** Hinge a gangway up from its jetty end. The harbour leaves these out while we have them. */
   private lift(berth: Id, up: number): void {
-    const d = this.decks.get(berth), b = BERTHS[berth];
-    if (!d?.gangway || !b) return;
-    d.gangway.visible = true; if (d.buoys) d.buoys.visible = false;
-    const dx = b.x - b.jetty.x, dz = b.z - b.jetty.z, len = Math.hypot(dx, dz) || 1, a = up * 1.36, m = d.gangway.matrix;
-    axis.set(-dz / len, 0, dx / len);
-    m.makeRotationAxis(axis, a); shift.makeTranslation(b.jetty.x, JETTY_Y, b.jetty.z); m.premultiply(shift); shift.makeTranslation(-b.jetty.x, -JETTY_Y, -b.jetty.z); m.multiply(shift);
-    d.gangway.matrixWorldNeedsUpdate = true;
+    const b = BERTHS[berth];
+    if (!b) return;
+    let g = this.planks.get(berth);
+    if (!g) {
+      const kit = this.art.kit(look('teal', 'white', 'coral'));
+      plankway(kit, b);
+      g = this.art.toObject(kit.finish().parts) as Group; g.matrixAutoUpdate = false;
+      this.group.add(g); this.planks.set(berth, g);
+      this.world.bare?.([...this.planks.keys()]);
+    }
+    const dx = b.x - b.jetty.x, dz = b.z - b.jetty.z, len = Math.hypot(dx, dz) || 1, m = g.matrix;
+    m.makeRotationAxis(axis.set(-dz / len, 0, dx / len), up * 1.36); shift.makeTranslation(b.jetty.x, JETTY_Y, b.jetty.z); m.premultiply(shift); shift.makeTranslation(-b.jetty.x, -JETTY_Y, -b.jetty.z); m.multiply(shift);
+    g.matrixWorldNeedsUpdate = true;
   }
   /** The tow is over: tugs away, planks and buoys as the harbour wants them. */
-  clear(taken: Set<Id>): void {
+  clear(): void {
     for (const b of this.boats) { b.group.visible = b.smoke.mesh.visible = false; b.wake.clear(); b.churn.clear(); b.was = null; }
-    for (const [id, d] of this.decks) { if (d.gangway) { d.gangway.matrix.identity(); d.gangway.matrixWorldNeedsUpdate = true; d.gangway.visible = taken.has(id); } if (d.buoys) d.buoys.visible = !taken.has(id); }
+    for (const g of this.planks.values()) { g.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); }); this.group.remove(g); }
+    if (this.planks.size) { this.planks.clear(); this.world.bare?.([]); }
     this.seen = null;
   }
   dispose(): void {
-    this.world.remove(this.group); this.ropes.dispose(); this.foam?.dispose();
+    this.clear(); this.world.remove(this.group); this.ropes.dispose(); this.foam?.dispose();
     for (const b of this.boats) { b.wake.dispose(); b.churn.dispose(); b.smoke.dispose(); b.group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); }); }
   }
 }

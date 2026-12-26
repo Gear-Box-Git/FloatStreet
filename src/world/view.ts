@@ -64,6 +64,7 @@ export class WorldView implements WorldService {
     this.syncHouses();
     this.home(0);
     this.keepContext();
+    this.offs.push(game.store.watch((q) => q.unlocks, (u) => this.harbour.setUnlocks(u)));
     this.offs.push(game.store.watch((q) => q.settings, () => this.applySettings(false)));
   }
 
@@ -169,6 +170,7 @@ export class WorldView implements WorldService {
       g.updateMatrixWorld();
     }
   }
+  bare(berths: readonly Id[]): void { this.harbour.setBare(berths); }
   adrift(id: Id, at: { x: number; z: number; rot: number } | null): void {
     const m = this.houses.get(id);
     if (m) { m.loose = at ? { ...at } : undefined; this.markHulls(); }
@@ -261,7 +263,7 @@ export class WorldView implements WorldService {
     this.sun.color.copy(d.sun); this.sun.intensity = d.sunPower;
     this.fill.color.copy(d.sky); this.fill.groundColor.copy(d.ground); this.fill.intensity = d.fill;
     this.renderer.toneMappingExposure = d.exposure;
-    this.sky.set(d); this.water.set(d); this.harbour.setNight(d.night);
+    this.sky.set(d); this.water.set(d); this.harbour.setNight(d.night, d, this.rig.camera);
     this.scene.environmentIntensity = d.env;
     this.envAge += dt;
     const turned = Math.abs(this.minute - this.envMinute);

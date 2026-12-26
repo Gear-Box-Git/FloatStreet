@@ -3,11 +3,21 @@ import { DECK_H } from '@/build/contracts';
 
 /**
  * The harbour's plan, as data. World metres: x right, z towards the default camera, water at y = 0.
- * Finger jetties run back to a wide quay. Most houses lie alongside a finger; the last three face
- * the quay, which is where Lantern Night happens.
+ * Finger jetties run back to a wide quay. Most houses lie alongside a finger; three face the quay,
+ * which is where Lantern Night happens. The long finger in the west is the quiet water: four places
+ * where the harbour builds something together, each with a mooring opposite that opens when it is done.
  */
 export interface Berth {
   id: string;
+  name: string;
+  /** One warm line about the spot. */
+  about: string;
+  /** 0 = in the thick of it, 1 = silence. */
+  quiet: number;
+  /** How it opens. Open once `unlocks['berth:<id>']` is set. */
+  locked?: string;
+  /** Water kept for something the harbour builds together. Nobody lives there. */
+  site?: true;
   /** Mooring point: where the gangway meets the edge of the raft. */
   x: number; z: number;
   /** Heading of the house, radians about y. */
@@ -16,15 +26,6 @@ export interface Berth {
   edge: Extract<Side, 'e' | 'w' | 's'>;
   /** Where the other end of the gangway meets the jetty. */
   jetty: { x: number; z: number };
-  name?: string;
-  /** One warm line about the spot. */
-  about?: string;
-  /** 0 = in the thick of it, 1 = silence. */
-  quiet?: number;
-  /** How to open it, for a berth that has to be earned: `unlocks['berth:<id>']`. */
-  locked?: string;
-  /** Kept for one of the harbour's own projects, so nobody moors here. */
-  site?: true;
 }
 export interface Raft { w: number; d: number }
 export interface Walkway { id: string; x0: number; z0: number; x1: number; z1: number }
@@ -38,31 +39,45 @@ export const GAP = 2.2;
 export const GANGWAY_BACK = 1.3;
 /** The largest raft a berth takes. */
 export const MAX_RAFT: Raft = { w: 16, d: 14 };
+/** The largest thing a project site takes. */
+export const MAX_SITE: Raft = { w: 12, d: 12 };
+export const largest = (b: Berth): Raft => (b.site ? MAX_SITE : MAX_RAFT);
+/** Is this mooring still waiting to be opened? */
+export const isLocked = (b: Berth, unlocks: Readonly<Record<string, true>>): boolean => !!b.locked && !unlocks[`berth:${b.id}`];
 
 export const WALKWAYS: Walkway[] = [
   { id: 'main', x0: 0, z0: -51, x1: 2.6, z1: 16 },
   { id: 'west', x0: -26.6, z0: -51, x1: -24, z1: -21 },
-  { id: 'quay', x0: -44, z0: -57, x1: 18, z1: -51 },
+  { id: 'quay', x0: -68.6, z0: -57, x1: 18, z1: -51 },
+  { id: 'quiet', x0: -68.6, z0: -51, x1: -66, z1: 12 },
 ];
 
-const left = (id: string, jettyX: number, front: number): Berth => ({ id, x: jettyX - GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'e', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
-const right = (id: string, jettyX: number, front: number): Berth => ({ id, x: jettyX + GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'w', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
-const facing = (id: string, x: number): Berth => ({ id, x, z: -57 - GAP, rot: 0, edge: 's', jetty: { x, z: -57 } });
+type Spot = Omit<Berth, 'id' | 'x' | 'z' | 'rot' | 'edge' | 'jetty'>;
+const left = (id: string, jettyX: number, front: number, spot: Spot): Berth => ({ id, ...spot, x: jettyX - GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'e', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
+const right = (id: string, jettyX: number, front: number, spot: Spot): Berth => ({ id, ...spot, x: jettyX + GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'w', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
+const facing = (id: string, x: number, spot: Spot): Berth => ({ id, ...spot, x, z: -57 - GAP, rot: 0, edge: 's', jetty: { x, z: -57 } });
+/** Front edges along the quiet finger, from the far end in. Room for the largest raft and a rowing boat between. */
+const FAR = [10.4, -5, -20.4, -35.8];
 
-const PLACES: Record<string, Pick<Berth, 'name' | 'about' | 'quiet'>> = {
-  b1: { name: 'Front Row', about: 'First past the post and first to hear everything.', quiet: 0.4 },
-  b2: { name: 'The Elbow', about: 'Tucked in the crook of the jetty, out of the wind.', quiet: 0.35 },
-  b3: { name: 'Sunny Side', about: 'Morning light on the deck and nobody across the water.', quiet: 0.55 },
-  b4: { name: 'Lamp Corner', about: 'Close to the quay, so the bulbs save you a candle.', quiet: 0.25 },
-  b5: { name: 'Far Reeds', about: 'The end of the west jetty. Mostly herons.', quiet: 0.9 },
-  b6: { name: 'Bell Corner', about: 'You hear the bell before you see it.', quiet: 0.6 },
-  b7: { name: 'Market Steps', about: 'Bread, gossip and string, all at your front door.', quiet: 0.05 },
-  b8: { name: 'Ferry Row', about: 'The ferry folk nod as they go by.', quiet: 0.2 },
-};
 export const BERTHS: Record<string, Berth> = Object.fromEntries([
-  left('b1', 0, 0), left('b2', 0, -20), right('b3', 2.6, -14), right('b4', 2.6, -34), left('b5', -26.6, -24),
-  facing('b6', -32), facing('b7', -13), facing('b8', 6),
-].map((b) => [b.id, { ...b, ...PLACES[b.id] }]));
+  left('b1', 0, 0, { name: 'Kittiwake berth', about: 'Everyone walks past, and most of them stop.', quiet: 0.45 }),
+  left('b2', 0, -20, { name: 'The storyteller’s berth', about: 'Out of the wind, in earshot of everything.', quiet: 0.35 }),
+  right('b3', 2.6, -14, { name: 'Sunrise side', about: 'First light on the breakfast table.', quiet: 0.5 }),
+  right('b4', 2.6, -34, { name: 'Bread corner', about: 'When Noor opens the oven, you will know.', quiet: 0.3 }),
+  left('b5', -26.6, -24, { name: 'Garden reach', about: 'Sun all day, and the smell of tomato leaves.', quiet: 0.6 }),
+  facing('b6', -32, { name: 'Ferry corner', about: 'The six o’clock ferry is your alarm clock.', quiet: 0.15 }),
+  facing('b7', -13, { name: 'Middle of the quay', about: 'If something is happening, it is happening here.', quiet: 0.05 }),
+  facing('b8', 6, { name: 'Old moorings', about: 'The oldest rings in the harbour. Mind the third plank.', quiet: 0.25 }),
+  // The quiet finger. Appended in pairs: the site, then the mooring across the planks from it.
+  left('p4', -68.6, FAR[3], { name: 'The landing', about: 'Where the ferry could put in for people who like the long way round.', quiet: 0.6, site: true }),
+  right('landing-side', -66, FAR[3], { name: 'Landing side', about: 'Near enough to wave at the ferry, far enough not to be asked to help.', quiet: 0.62, locked: 'Opens when the landing is built.' }),
+  left('p1', -68.6, FAR[2], { name: 'The boathouse', about: 'Four old piles and a lot of opinions about them.', quiet: 0.7, site: true }),
+  right('boathouse-side', -66, FAR[2], { name: 'Boathouse side', about: 'A bit of hammering by day. Owls after that.', quiet: 0.72, locked: 'Opens when the boathouse is built.' }),
+  left('p3', -68.6, FAR[1], { name: 'The book barge', about: 'Flat water, good light and nobody saying shush.', quiet: 0.85, site: true }),
+  right('barge-side', -66, FAR[1], { name: 'Barge side', about: 'Two steps from a new chapter.', quiet: 0.86, locked: 'Opens when the book barge is moored.' }),
+  left('p2', -68.6, FAR[0], { name: 'The harbour light', about: 'The last of the planks. After this it is all sea.', quiet: 0.95, site: true }),
+  right('light-side', -66, FAR[0], { name: 'Light side', about: 'Nothing out here but water, stars and a very polite seal.', quiet: 1, locked: 'Opens when the harbour light is lit.' }),
+].map((b) => [b.id, b]));
 
 /** Where the gangway steps on board, in house space, and which edge it crosses. */
 export function mooring(berth: Berth, raft: Raft): { x: number; z: number; edge: Berth['edge'] } {
@@ -81,4 +96,4 @@ export function berthRect(berth: Berth, raft: Raft): { x0: number; z0: number; x
   return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
 }
 /** Where the camera's subject may wander. */
-export const HARBOUR = { x0: -52, z0: -78, x1: 28, z1: 14 };
+export const HARBOUR = { x0: -84, z0: -78, x1: 28, z1: 16 };

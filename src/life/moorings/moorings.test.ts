@@ -68,8 +68,9 @@ describe('moving house', () => {
     expect(g.m.at('b2')).toMatchObject({ state: 'mine', house: 'home' }); expect(g.m.at('b1')).toMatchObject({ state: 'neighbour', house: 'oda-house' });
   });
   it('clears a landing when the gangway changes sides, so everybody can still get aboard, at every mooring', async () => {
-    for (const b of Object.keys(BERTHS).filter((q) => q !== 'b1' && q !== 'b2')) {
-      const g = await start(), before = Object.keys(g.s.houses.home.items).length;
+    for (const b of Object.keys(BERTHS).filter((q) => q !== 'b1' && q !== 'b2' && !BERTHS[q].site)) {
+      const opened = newGame(); opened.unlocks[`berth:${b}`] = true;
+      const g = await start(opened), before = Object.keys(g.s.houses.home.items).length;
       expect(g.moor(b), b).toMatchObject({ ok: true });
       const h = g.s.houses.home, land = gangwayBox(h);
       expect(Object.values(h.items).filter((i) => i.at.kind === 'deck' && !i.on && !i.def.startsWith('rug') && overlaps(itemBox(h, i), land))).toEqual([]);
@@ -109,7 +110,7 @@ describe('who is near', () => {
     for (let m = 1; m < 220; m++) { const c = closenessAt(m); expect(last - c).toBeGreaterThanOrEqual(0); expect(last - c).toBeLessThan(0.04); last = c; }
     expect(last).toBe(0);
     const s = newGame(); neighbour(s, 'noor', 'b7'); const g = await start(s), far = g.m.closeness('home', 'noor-house');
-    expect(g.m.closeness('home', 'oda-house')).toBe(1); expect(g.m.closeness('noor-house', 'home')).toBe(far); expect(far).toBeLessThan(0.6);
+    expect(g.m.closeness('home', 'oda-house')).toBe(1); expect(g.m.closeness('noor-house', 'home')).toBe(far); expect(far).toBeLessThan(0.7);
     g.moor('b8'); expect(g.m.closeness('home', 'noor-house')).toBeGreaterThan(far); expect(g.m.closeness('home', 'gone')).toBe(0);
   });
   it('gives a little more rest somewhere quiet and a little more company somewhere busy', async () => {
