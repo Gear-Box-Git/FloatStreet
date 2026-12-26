@@ -97,6 +97,9 @@ void main() {
   // The body of the water: deep teal, bluer with distance, lighter where a ripple lifts.
   float lift = clamp(0.5 + height * 0.8, 0.0, 1.0), bay = exp(-max(min(hull, side + 1.0), 0.0) * 0.16);
   vec3 body = mix(uDeep, uShallow, clamp(0.55 * (1.0 - far) + 0.5 * bay + (lift - 0.5) * 0.5, 0.0, 1.0));
+  // Seen from high up, as on the harbour map, you look into it rather than across it: clear and bright round the jetties.
+  float above = smoothstep(0.66, 0.84, V.y);
+  body = mix(body, uShallow * mix(vec3(0.95, 1.22, 1.12), vec3(1.0), uNight) * (0.92 + 0.3 * (lift - 0.5)), above * (0.3 + 0.62 * exp(-max(side - 3.0, 0.0) * 0.055)));
   body *= mix(0.6, 1.0, shade);
   body *= 1.0 - 0.3 * exp(-max(hull, 0.0) * 2.2) - 0.25 * exp(-max(side, 0.0) * 1.1);
 
@@ -147,7 +150,7 @@ void main() {
   colour += uSunCol * uSunPower * shade * pow(max(dot(N, H), 0.0), 420.0) * mix(1.1, 3.0, uNight);
 
   // Haze joins the sea to the foot of the hills.
-  colour = mix(colour, mix(uShore, uHorizon, 0.35), smoothstep(110.0, 640.0, dist) * 0.8);
+  colour = mix(colour, mix(uShore, uHorizon, 0.35), smoothstep(110.0, 640.0, dist) * 0.8 * (1.0 - above));
   gl_FragColor = vec4(colour, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -142,7 +142,7 @@ function foamPicture(): CanvasTexture {
 }
 
 /* ---------- Smoke ---------- */
-const PUFFS = 11;
+const PUFFS = 16;
 /** Soft round puffs that turn to face the camera, swell and thin out. */
 class Smoke {
   readonly mesh: InstancedMesh<PlaneGeometry, MeshBasicMaterial>;
@@ -152,19 +152,19 @@ class Smoke {
     const c = el.getContext('2d')!;
     // A few soft blobs together read as a curl of steam rather than a ball.
     for (const [x, y, r, a] of [[32, 34, 26, 0.75], [22, 28, 15, 0.5], [42, 27, 15, 0.5], [32, 20, 13, 0.4]]) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.6})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
-    this.mesh = new InstancedMesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({ map: new CanvasTexture(el), transparent: true, depthWrite: false }), PUFFS);
+    this.mesh = new InstancedMesh(new PlaneGeometry(2, 2), new MeshBasicMaterial({ map: new CanvasTexture(el), transparent: true, opacity: 0.72, depthWrite: false }), PUFFS);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
   update(dt: number, x: number, y: number, z: number, busy: number, face: Quaternion, night: number): void {
     this.next -= dt * (0.5 + busy);
-    if (this.next <= 0) { this.next = 0.34; const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
+    if (this.next <= 0) { this.next = 0.22; const p = this.puffs[this.at++ % PUFFS]; Object.assign(p, { x, y, z, age: 0, big: 0.8 + ((this.at * 7) % 5) * 0.12 }); }
     this.puffs.forEach((p, i) => {
       p.age += dt; p.y += dt * Math.max(0.2, 1 - p.age * 0.3); p.x += dt * 0.35; p.z += dt * 0.1;
       const t = p.age / 2.6, s = t >= 1 ? 0 : p.big * (0.3 + 0.75 * Math.sqrt(t)) * Math.min(1, (1 - t) * 2.2);
       this.mesh.setMatrixAt(i, this.m.compose(this.p.set(p.x, p.y, p.z), face, this.s.set(s, s, s)));
     });
     this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.material.color.copy(FOAM_DAY).lerp(FOAM_NIGHT, night * 0.9);
+    this.mesh.material.color.copy(FOAM_DAY).lerp(FOAM_NIGHT, night);
   }
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.map?.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
 }

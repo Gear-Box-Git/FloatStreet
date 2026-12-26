@@ -13,11 +13,15 @@ export function away(metres: number): string {
   const n = Math.max(1, Math.round(metres / 32));
   return n === 1 ? 'a minute away' : `${NUMBERS[n] ?? n} minutes away`;
 }
-/** "Oda next door, Noor two minutes away." */
+/** "Oda next door, Noor two minutes away." People the same way off are said in one breath. */
 export function neighbours(s: State, near: { house: Id; metres: number }[], most = 2): string {
-  const said = near.slice(0, most).map(({ house, metres }) => { const who = household(s, house).map((r) => r.name), h = s.houses[house]; return `${house === s.player.house ? 'you' : who.length ? listed(who) : h.name} ${away(metres)}`; });
-  if (!said.length) return 'Nobody within shouting distance.';
-  return `${said.join(', ').replace(/^./, (c) => c.toUpperCase())}.`;
+  const said = new Map<string, string[]>();
+  for (const { house, metres } of near.slice(0, most)) {
+    const who = household(s, house).map((r) => r.name), how = away(metres);
+    said.set(how, [...(said.get(how) ?? []), ...(house === s.player.house ? ['you'] : who.length ? who : [s.houses[house].name])]);
+  }
+  if (!said.size) return 'Nobody within shouting distance.';
+  return `${[...said].map(([how, who]) => `${listed(who)} ${how}`).join(', ').replace(/^./, (c) => c.toUpperCase())}.`;
 }
 
 export const QUIET = (q: number): string => (q >= 0.8 ? 'Very quiet' : q >= 0.6 ? 'Quiet' : q > 0.4 ? 'A bit of both' : q > 0.2 ? 'Lively' : 'In the thick of it');

@@ -1,0 +1,56 @@
+/* The harbour map: pins over the water, a card for one mooring, and the caption of a tow. */
+.hb-card { display: flex; flex-direction: column; gap: 13px; top: calc(var(--edge) + 76px + var(--st)); right: calc(var(--dock) + var(--sr)); width: calc(384px + 110px * (var(--f) - 1)); max-height: calc(100% - var(--edge) - 76px - var(--dock) - var(--st) - var(--sb)); padding: 20px var(--pad); }
+.left .hb-card { right: auto; left: calc(var(--dock) + var(--sl)); }
+.short .hb-card { top: calc(var(--edge) + 56px + var(--st)); width: min(47vw, 380px); max-height: calc(100% - var(--edge) - 56px - var(--dock) - var(--st) - var(--sb)); padding: 12px var(--pad); gap: 9px; }
+.upright .hb-card { top: auto; left: calc(var(--dock) + var(--sl)); right: calc(var(--dock) + var(--sr)); bottom: calc(var(--dock) + var(--sb)); width: auto; max-width: 720px; margin: 0 auto; height: 45vh; max-height: none; padding: 14px var(--pad); gap: 10px; }
+.upright.big .hb-card { height: 51vh; }
+.hb-head { display: flex; align-items: center; gap: 12px; } .hb-head h2 { font-size: calc(26px * var(--f)); overflow-wrap: anywhere; } .hb-head small { margin-top: 2px; }
+.upright .hb-head h2, .short .hb-head h2 { font-size: calc(21px * var(--f)); }
+.hb-pic { flex: none; width: 92px; padding: 5px 6px 3px; border-radius: 12px; background: #cfe6ea; } .upright .hb-pic, .short .hb-pic { width: 70px; padding: 4px; border-radius: 10px; } .hb-pic svg { width: 100%; display: block; }
+.hb-steps { display: flex; gap: 6px; align-self: flex-start; } .hb-steps .round { width: 44px; } .hb-steps .round::after { inset: 50% -2px auto; }
+.hb-body { display: flex; flex-direction: column; gap: 13px; flex: 0 1 auto; } .hb-body > * { flex: none; } .upright .hb-body { flex: 1; } .upright .hb-body, .short .hb-body { gap: 11px; }
+.hb-flag { display: flex; gap: 12px; align-items: flex-start; padding: 11px 13px; border-radius: 13px; background: var(--wash); } .hb-flag .flag { flex: none; margin-top: 3px; } .hb-flag small { opacity: .9; }
+.hb-people { display: grid; gap: 9px; } .hb-people li { display: flex; align-items: center; gap: 12px; } .hb-people .portrait { flex: none; width: 46px; height: 46px; border-radius: 12px; border-width: 2px; } .hb-people b { line-height: 1.15; display: block; }
+.hb-extras { display: grid; gap: 7px; } .hb-extras li, .hb-near, .hb-why { display: flex; gap: 11px; align-items: flex-start; font-weight: 600; } .hb-extras .icon, .hb-near .icon, .hb-why .icon { color: var(--teal); margin-top: 1px; }
+.ui .hb-place { display: flex; align-items: center; gap: 9px; font: 600 calc(19px * var(--f))/1.2 'Outfit Variable', sans-serif; opacity: 1; padding-top: 12px; border-top: 2px solid var(--wash); } .hb-place .icon { color: var(--teal); }
+.hb-place + .hb-about { margin-top: -7px; } .hb-about { font-weight: 600; line-height: 1.35; }
+.hb-why { padding: 11px 13px; border-radius: 13px; background: #fbefcf; }
+.hb-quiet { display: grid; gap: 6px; } .hb-quiet p { font-weight: 600; line-height: 1.35; } .hb-quiet b { font-weight: 800; }
+.hb-rail { display: flex; align-items: center; gap: 10px; color: var(--teal); } .hb-rail i { flex: 1; height: 9px; margin: 6px 8px; border-radius: 5px; background: linear-gradient(90deg, #f0b9a4, #d3e2e2 50%, #93b4cf); position: relative; } .hb-rail i b { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; background: #fff; border: 4px solid var(--teal); transition: left .35s; }
+.hb-acts { display: flex; flex-wrap: wrap; gap: 9px; } .hb-acts .note { flex-basis: 100%; }
+.ui .hb-go { flex: 1 1 auto; height: auto; min-height: 52px; padding: 6px 16px; border-radius: 14px; font-size: 1.06em; } .hb-go.coral { background: var(--coral); color: #fff; flex-grow: 2; } .hb-go.coral:disabled { background: #b9c7c8; } .upright .hb-go, .short .hb-go { min-height: 48px; border-radius: 12px; padding: 4px 12px; }
+.hb-moves { display: grid; gap: 9px; } .hb-moves li { display: flex; align-items: center; gap: 12px; } .hb-moves b { display: block; line-height: 1.2; }
+.hb-says { margin: 0; display: flex; gap: 13px; align-items: center; } .hb-says .portrait { flex: none; width: 56px; height: 56px; border-radius: 13px; } .hb-says p { flex: 1; padding: 11px 15px; border-radius: 15px 15px 15px 3px; background: var(--wash); font: 500 1.08em/1.3 'Outfit Variable', sans-serif; } .hb-says small { margin-top: 3px; font-family: 'Nunito Sans Variable', sans-serif; }
+
+/* ---------- The row at the foot ---------- */
+.hb-foot { position: absolute; z-index: 2; left: calc(var(--dock) + var(--sl)); bottom: calc(var(--dock) + var(--sb)); display: flex; flex-wrap: wrap; gap: 12px; max-width: calc(100% - 384px - 3 * var(--dock)); pointer-events: none; } .left .hb-foot { left: auto; right: calc(var(--dock) + var(--sr)); flex-direction: row-reverse; }
+.hb-view { padding: 5px; border-radius: 16px; } .hb-view .hb-steps { gap: 5px; } .hb-view .round { width: 46px; height: 46px; border-radius: 12px; } .hb-view .segments { background: none; padding: 0; gap: 4px; } .ui .hb-view .segments button { height: 46px; padding: 0 20px; border-radius: 12px; } .hb-view .segments [aria-checked=true] { background: var(--teal); color: #fff; box-shadow: none; }
+.upright .hb-foot { bottom: calc(45vh + var(--dock) + 10px + var(--sb)); max-width: calc(100% - 2 * var(--dock)); } .upright.big .hb-foot { bottom: calc(51vh + var(--dock) + 10px + var(--sb)); } .short .hb-foot { max-width: 48vw; }
+.upright .hb-view, .short .hb-view { padding: 0; border-radius: 13px; } .upright .hb-view .segments button, .short .hb-view .segments button { height: 48px; padding: 0 16px; }
+
+/* ---------- Pins ---------- */
+.hb-pins { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.ui .hb-pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px 0 9px; border-radius: 12px; background: #fffffff2; box-shadow: 0 2px 7px #0d2c3a38; font-size: .97em; white-space: nowrap; will-change: transform; }
+/* A stem down to the water, and a touch area taller than the label. */
+.hb-pin::before { content: ''; position: absolute; left: calc(50% + var(--lean, 0px)); top: 100%; width: 3px; height: var(--stem, 10px); margin-left: -1.5px; background: #fffffff2; border-radius: 0 0 2px 2px; } .hb-pin::after { content: ''; position: absolute; inset: -6px -5px -8px; }
+.hb-pin .flag { width: 29px; height: 19px; flex: none; }
+.hb-pin.mine { background: var(--teal); color: #fff; } .hb-pin.mine::before { background: var(--teal); }
+.hb-pin.free { height: 34px; padding: 0 11px 0 8px; gap: 5px; background: #e6f3f3e0; color: #17545c; font-size: .88em; box-shadow: 0 1px 4px #0d2c3a30; } .hb-pin.free::before { background: #e6f3f3e0; }
+.hb-pin.locked { height: 34px; width: auto; min-width: 34px; justify-content: center; padding: 0 8px; gap: 6px; background: #2b4a5dd9; color: #e8f1f2; font-size: .88em; box-shadow: none; } .hb-pin.locked::before { background: #2b4a5dd9; }
+.hb-pin.locked:not(.on) span { display: none; }
+.hb-pin.on { z-index: 2; outline: 3.5px solid var(--coral); outline-offset: -1px; } .hb-pin.on::before { background: var(--coral); } .hb-pin.free.on { background: #fff; }
+.upright .hb-pin, .short .hb-pin { height: 32px; padding: 0 5px; font-size: .85em; border-radius: 10px; } .upright .hb-pin.on, .short .hb-pin.on { padding: 0 10px 0 6px; } .upright .hb-pin:not(.on) span, .short .hb-pin:not(.on) span { display: none; } .upright .hb-pin .flag, .short .hb-pin .flag { width: 27px; height: 18px; } .upright .hb-pin:is(.free, .locked), .short .hb-pin:is(.free, .locked) { min-width: 28px; height: 28px; } .upright .hb-pin::after, .short .hb-pin::after { inset: -9px -8px -11px; }
+.hb-ghost { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; } .hb-ghost path { fill: #ffffff1f; stroke: #ffffffb8; stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; stroke-linecap: round; } .hb-ghost .on { fill: #ffffff40; stroke: #fff; stroke-width: 4; stroke-dasharray: 11 9; }
+
+/* ---------- The chart ---------- */
+.hb-pins.chart .hb-pin:is(.free, .locked)::before { display: none; }
+.hb-chart { position: absolute; inset: 0; width: 100%; height: 100%; background: #b3d6d9; animation: fade .25s; pointer-events: auto; }
+.hb-chart text { font: 600 2.5px 'Outfit Variable', sans-serif; fill: #17545c; text-anchor: middle; } .hb-deep { opacity: .5; } .hb-deep text { font-size: 2px; font-weight: 500; } .hb-names text { fill: #5f3c1e; font-size: 1.95px; letter-spacing: .16px; } .upright .hb-names { display: none; }
+.hb-water rect { fill: #ffffff59; stroke: #3d868e; stroke-width: .4; stroke-dasharray: 1.3 1; } .hb-water.locked rect { fill: #ffffff24; stroke: #6f9ea6; stroke-dasharray: .3 1; stroke-linecap: round; } .hb-water.site circle { fill: #8a6443; } .hb-water.on rect { fill: #ffffffb0; stroke: var(--coral); stroke-width: .8; stroke-dasharray: none; }
+.hb-rose { fill: none; stroke: #17545c; stroke-width: .3; opacity: .85; } .hb-rose text { stroke: none; font-size: 3px; }
+
+/* ---------- Under way ---------- */
+.hb-tow, .hb-veil, .ui .hb-skip { position: absolute; inset: 0; } .hb-tow { z-index: 5; } .hb-veil { background: #123b47; opacity: 0; }
+.ui .hb-skip { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 16px calc(var(--dock) + 8px + var(--sb)); } .ui .hb-skip:focus-visible { outline-offset: -8px; }
+.hb-skip .card { display: flex; align-items: center; gap: 15px; padding: 12px 22px 13px 18px; text-align: left; animation: rise .4s .5s both; } .hb-skip .icon { color: var(--teal); } .hb-skip b { display: block; font: 600 calc(20px * var(--f))/1.2 'Outfit Variable', sans-serif; } .upright .hb-skip b, .short .hb-skip b { font-size: calc(17px * var(--f)); }
+.calm .hb-chart, .calm .hb-skip .card { animation: none; } .calm .hb-rail i b { transition: none; }
