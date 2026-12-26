@@ -94,6 +94,10 @@ export const seatCount = (list: PlacedItem[]): number => list.filter(canSit).red
 /** Others in the same room or on the same deck, within reach. */
 export const near = (h: House, it: PlacedItem, reach = 2.3): PlacedItem[] => all(h).filter((i) => i.id !== it.id && placeOf(i) === placeOf(it) && apart(h, i, it) < reach);
 export const onTopOf = (h: House, it: PlacedItem): PlacedItem[] => all(h).filter((i) => i.on === it.id);
+/** What people call where something stands: "living room", "deck". */
+export const placeWord = (h: House, place: string): string => (h.rooms[place] ? rooms.find(h.rooms[place].def)?.name.toLowerCase() ?? 'room' : place);
+/** The colours somebody picked for a piece, leaving out those it comes in. */
+export const chosenColours = (i: PlacedItem): string[] => { const was = items.find(i.def)?.look.c; return i.look.c.filter((c) => !was?.includes(c)); };
 
 /* ---------- Colours, prints and clothes ---------- */
 export const shares = (a: Look, b: Look): string | null => a.c.find((c) => b.c.includes(c)) ?? null;
