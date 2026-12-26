@@ -78,6 +78,6 @@ export function buildPerson(r: Resident): Built {
   for (const [key, b] of t.bufs) if (b.tris.length) parts.push({ key: `art:${key}`, geometry: b.geometry() });
   // Busy outfits get thinned until they fit; the face, which people look at, keeps every point.
   const count = (p: Part) => p.geometry.index!.count / 3, big = parts.filter((p) => count(p) > 900 && !/hair|curl|eyes/.test(p.key)), all = parts.reduce((n, p) => n + count(p), 0), room = LIMIT + (r.aids.some((a) => a.def === 'aid-wheelchair') ? CHAIR : 0), over = all - room;
-  if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum))); }
+  if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum)), p.key === 'people:skin' ? (y, z) => y > m.chin[1] - 0.01 && z > m.chin[2] : undefined); }
   return { parts, m, rig };
 }

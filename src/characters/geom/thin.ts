@@ -5,11 +5,12 @@ import type { BufferGeometry } from 'three';
  * Points slide onto a neighbour, so colour, bones and pattern stay exact. Edges, seams and anything that
  * moves with an expression are left alone, and so are the places where limbs bend.
  */
-export function thin(g: BufferGeometry, target: number): void {
+export function thin(g: BufferGeometry, target: number, keepPoint?: (y: number, z: number) => boolean): void {
   const index = Uint32Array.from(g.index!.array), tags = g.userData.tags as Uint8Array, P = g.attributes.position.array, C = g.attributes.color.array, U = g.attributes.uv.array, J = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, n = P.length / 3, T = index.length / 3;
   let left = T; if (left <= target) return;
   const lock = new Uint8Array(n), alive = new Uint8Array(T).fill(1), at: number[][] = Array.from({ length: n }, () => []);
   for (const m of g.morphAttributes.position ?? []) for (let i = 0; i < n; i++) if (Math.abs(m.getX(i)) + Math.abs(m.getY(i)) + Math.abs(m.getZ(i)) > 2e-5) lock[i] = 1;
+  if (keepPoint) for (let i = 0; i < n; i++) if (keepPoint(P[i * 3 + 1], P[i * 3 + 2])) lock[i] = 1;
   const twin = new Map<string, number>(), edges = new Map<number, number>();
   for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 2e4)},${Math.round(P[i * 3 + 1] * 2e4)},${Math.round(P[i * 3 + 2] * 2e4)}`, j = twin.get(k); if (j === undefined) twin.set(k, i); else lock[i] = lock[j] = 1; }
   for (let t = 0; t < T; t++) for (let k = 0; k < 3; k++) { const a = index[t * 3 + k], b = index[t * 3 + ((k + 1) % 3)], e = Math.min(a, b) * n + Math.max(a, b); at[a].push(t); edges.set(e, (edges.get(e) ?? 0) + 1); }

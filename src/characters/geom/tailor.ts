@@ -58,8 +58,8 @@ export class Tailor {
     let b = this.bufs.get(key); if (!b) this.bufs.set(key, (b = new Buf()));
     b.tag = this.tag * 4 + (typeof ink.colour === 'number' ? ink.colour : 3); return b;
   }
-  rgb(ink: Ink): RGB { return rgb(typeof ink.colour === 'number' ? this.look.c[ink.colour] : ink.colour, ink.shade ?? 0); }
-  private inkOf(ink: Ink): RGB | undefined { return ink.print && this.look.print ? rgb(this.look.c[this.printSlot]) : undefined; }
+  rgb(ink: Ink): RGB { return vivid(rgb(typeof ink.colour === 'number' ? this.look.c[ink.colour] : ink.colour, ink.shade ?? 0)); }
+  private inkOf(ink: Ink): RGB | undefined { return ink.print && this.look.print ? vivid(rgb(this.look.c[this.printSlot])) : undefined; }
 
   /* ----- Reading the body ----- */
   /** Trunk row for a share. */
@@ -265,6 +265,8 @@ export interface GarmentCut {
 export const garments = new Registry<GarmentCut>('garments');
 
 /* ----- Cloth helpers ----- */
+/** Small bright things wash out in sunlight, so dye clothes a little deeper than walls. */
+const vivid = (c: RGB): RGB => { const l = c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07; return c.map((x) => Math.max(x * 0.4, Math.min(1, l + (x - l) * 1.3))) as RGB; };
 function hullRadius(pts: V3[]): (p: V3) => number {
   const q = pts.map((p) => [p[0], p[2] + 0.008] as [number, number]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
   const hull = [...half(q), ...half([...q].reverse())];

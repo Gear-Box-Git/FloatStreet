@@ -50,8 +50,8 @@ function seaView(): Mesh {
 }
 export function dressingScene(art: ArtService): Scene {
   const scene = new Scene(); scene.background = new Color('#7fa5a4'); scene.add(drawRoom(art), seaView());
-  const sun = new DirectionalLight('#fff0dc', 2.5); sun.position.set(-2.6, 4.2, 4.6); sun.target.position.set(0, 0.8, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 12 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 3;
-  const rim = new DirectionalLight('#cfe6ff', 0.9); rim.position.set(3, 2.6, -1); const glow = new PointLight('#fff3df', 1.6, 4, 1.6); glow.position.set(0, 1.5, 2 * WALL + 1.2); scene.add(sun, sun.target, rim, new HemisphereLight('#e2f1f6', '#b99a78', 0.85), glow);
+  const sun = new DirectionalLight('#fff0dc', 2.3); sun.position.set(-2.6, 4.2, 4.6); sun.target.position.set(0, 0.8, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 12 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 3;
+  const rim = new DirectionalLight('#cfe6ff', 0.9); rim.position.set(3, 2.6, -1); const glow = new PointLight('#fff3df', 1.6, 4, 1.6); glow.position.set(0, 1.5, 2 * WALL + 1.2); scene.add(sun, sun.target, rim, new HemisphereLight('#e2f1f6', '#b99a78', 0.65), glow);
   return scene;
 }
 
@@ -64,7 +64,7 @@ export class Dressing implements DressingRoom {
   private resident(): Resident | undefined { const s = this.game.store.state; return s.residents[this.game.mode.args.resident ?? s.player.active] ?? s.residents[s.player.active]; }
   private enter(): void {
     const { services } = this.game, world = services.find('world'), art = services.find('art'), r = this.resident(); if (!world || !art || !r) return;
-    if (!this.scene) { this.scene = dressingScene(art); const gen = new PMREMGenerator(world.renderer); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.42; gen.dispose(); }
+    if (!this.scene) { this.scene = dressingScene(art); const gen = new PMREMGenerator(world.renderer); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.3; gen.dispose(); }
     this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
   }
   private leave(): void { this.open = false; this.game.services.find('world')?.showStage(null); this.person?.dispose(); this.mirrored?.removeFromParent(); this.person = this.mirrored = null; this.who = null; this.key = ''; }
@@ -90,7 +90,7 @@ export class Dressing implements DressingRoom {
   private frame(dt: number): void {
     const world = this.game.services.get('world'), el = world.renderer.domElement, w = el.clientWidth || 1280, h = el.clientHeight || 800, H = this.person!.headHeight + 0.05, chair = this.game.store.state.residents[this.who!]?.aids.some((a) => a.def === 'aid-wheelchair');
     // The camera rig knows which part of the screen the panels cover.
-    const i = (world.rig as { insets?: { top: number; right: number; bottom: number; left: number } }).insets ?? { top: 0, right: 0, bottom: 0, left: 0 }, fw = Math.max(120, w - i.left - i.right), fh = Math.max(120, h - i.top - i.bottom);
+    const seen = (world.rig as { insets?: { top: number; right: number; bottom: number; left: number } }).insets ?? { top: 0, right: 0, bottom: 0, left: 0 }, i = { ...seen, top: seen.top + (h > w ? h * 0.05 : 0) }, fw = Math.max(120, w - i.left - i.right), fh = Math.max(120, h - i.top - i.bottom);
     const [y, tall, wide] = { whole: [H * 0.52, H * 1.16, chair ? 1.1 : 0.95], face: [H - 0.17, 0.62, 0.5], top: [H * 0.72, H * 0.62, 0.8], feet: [0.2, 0.62, 0.7] }[this.on], tan = Math.tan((FOV * Math.PI) / 360) * 2, dist = Math.max((tall / tan) * (h / fh), (wide / tan) * (h / fw)), lift = this.on === 'feet' ? 0.5 : this.on === 'whole' ? 0.16 : 0.03;
     const eye = new Vector3(0, y + dist * lift * 0.55, dist), k = this.fresh ? 1 : 1 - Math.exp(-dt * 6); this.fresh = false; this.eye.lerp(eye, k); this.aim.lerp(new Vector3(0, y, 0), k);
     const c = this.camera; c.position.copy(this.eye); c.lookAt(this.aim); c.aspect = w / h; c.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h); c.updateMatrixWorld();

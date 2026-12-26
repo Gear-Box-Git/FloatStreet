@@ -6,7 +6,7 @@ import { yq } from './tops';
 
 const last = <T>(a: T[]): T => a[a.length - 1];
 clothing.add(
-  { id: 'dress-tiered', name: 'Tiered dress', layer: 'dress', hides: ['top', 'legs'], parts: ['Cloth', 'Print', 'Belt'], look: look('sun', 'amber', 'walnut', 'ditsy'), printable: true, price: 65, tags: ['party', 'everyday'],
+  { id: 'dress-tiered', name: 'Tiered dress', layer: 'dress', hides: ['top', 'legs'], parts: ['Cloth', 'Print', 'Belt'], look: look('sun', 'amber', 'walnut', 'floral'), printable: true, price: 65, tags: ['party', 'everyday'],
     sliders: [{ id: 'length', name: 'Length', def: 0.63, low: 'Short', high: 'Long' }, { id: 'ruffle', name: 'Ruffles', def: 0.5, low: 'Smooth', high: 'Full' }] },
   { id: 'dress-slip', name: 'Slip dress', layer: 'dress', hides: ['top', 'legs'], parts: ['Cloth', 'Print', 'Straps'], look: look('red', 'wine', 'red'), printable: true, price: 48, tags: ['party', 'everyday'],
     sliders: [{ id: 'length', name: 'Length', def: 0.6, low: 'Short', high: 'Long' }, { id: 'flare', name: 'Flare', def: 0.2, low: 'Straight', high: 'Swishy' }] },

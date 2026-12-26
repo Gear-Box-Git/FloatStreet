@@ -7,10 +7,11 @@ import type { Part } from './person';
  */
 export function simplify(parts: Part[], headY: number): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], n: number[] = [], idx: number[] = [], seen = new Set<string>(), cells = new Map<string, number>();
-  for (const { geometry: g } of parts) {
+  parts.forEach(({ geometry: g, key }, part) => {
+    const skin = key === 'people:skin' ? 0 : part; // cloth and skin keep their own colours
     const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, I = g.attributes.skinIndex, W = g.attributes.skinWeight, map = new Int32Array(P.count);
     for (let i = 0; i < P.count; i++) {
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), s = y > headY ? 0.03 : 0.045, k = `${Math.round(x / s)},${Math.round(y / s)},${Math.round(z / s)},${Math.round(N.getZ(i))}`;
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), s = y > headY ? 0.03 : 0.045, k = `${Math.round(x / s)},${Math.round(y / s)},${Math.round(z / s)},${Math.round(N.getZ(i))},${skin},${C.getX(i) > 0.35 ? 1 : 0}${C.getZ(i) > 0.3 ? 1 : 0}`;
       let j = cells.get(k);
       if (j === undefined) { j = n.length; cells.set(k, j); n.push(0); pos.push(0, 0, 0); nor.push(0, 0, 0); col.push(0, 0, 0); for (let q = 0; q < 4; q++) { si.push(I.getComponent(i, q)); sw.push(W.getComponent(i, q)); } }
       n[j]++; pos[j * 3] += x; pos[j * 3 + 1] += y; pos[j * 3 + 2] += z;
@@ -18,7 +19,7 @@ export function simplify(parts: Part[], headY: number): BufferGeometry {
       map[i] = j;
     }
     const ix = g.index!; for (let t = 0; t < ix.count; t += 3) { const a = map[ix.getX(t)], b = map[ix.getX(t + 1)], c = map[ix.getX(t + 2)]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((p, q) => p - q).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); }
-  }
+  });
   n.forEach((k, j) => { const l = Math.hypot(nor[j * 3], nor[j * 3 + 1], nor[j * 3 + 2]) || 1; for (let q = 0; q < 3; q++) { pos[j * 3 + q] /= k; col[j * 3 + q] /= k; nor[j * 3 + q] /= l; } });
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(n.length * 2), 2));
   g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(si), 4)); g.setAttribute('skinWeight', new BufferAttribute(new Float32Array(sw), 4)); g.setIndex(idx); g.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6);

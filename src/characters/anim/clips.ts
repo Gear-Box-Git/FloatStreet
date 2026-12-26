@@ -53,7 +53,7 @@ function base(p: Poser, c: Ctx): void {
 
 /** Feet move back exactly as fast as the body moves forwards, so nobody skates. */
 function stride(p: Poser, c: Ctx): void {
-  const { m } = c, k = m.k, leg = m.hip[1], v = Math.max(0.12, Math.abs(c.speed)), bounce = c.walk === 'walk-bouncy' || c.child ? 1.5 : c.walk === 'walk-stroll' || c.elder ? 0.6 : 1, cycle = strideLength(m, v, c.elder), f = c.way / cycle, duty = num(0.64, 0.5, step(1.4, 3, v)), run = step(1.8, 2.8, v), A = (duty * cycle) / 2, amp = Math.min(1, v / 1.1), age = c.elder ? 0.16 : 0;
+  const { m } = c, k = m.k, leg = m.hip[1], v = Math.max(0.12, Math.abs(c.speed)), bounce = c.walk === 'walk-bouncy' || c.child ? 1.5 : c.walk === 'walk-stroll' || c.elder ? 0.6 : 1, cycle = strideLength(m, v, c.elder), f = c.way / cycle, duty = num(0.64, 0.5, step(1.4, 3, v)), run = step(1.8, 2.8, v), A = (duty * cycle) / 2, amp = Math.min(1, v / 1.1), age = c.elder ? 0.07 : 0;
   breathe(p, c, 0.6);
   const ph = f * TAU; p.hips.set(sin(ph) * 0.017 * k, leg - (0.02 + 0.018 * amp + age * 0.08) * k + Math.cos(ph * 2 - 0.5) * 0.012 * bounce * amp * k - run * 0.03, 0);
   p.turn('hips', 0.03 + run * 0.08 + age * 0.3, -Math.cos(ph) * 0.13 * amp, sin(ph) * 0.035); p.back(0.03 + age + run * 0.12, Math.cos(ph) * 0.24 * amp, -sin(ph) * 0.05); p.head(-0.03 - age * 0.8 - run * 0.1, -Math.cos(ph) * 0.09 * amp);

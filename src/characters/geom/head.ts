@@ -128,7 +128,7 @@ const mould = (p: V3, list: Push[]): V3 => {
 
 const EB = { c0: 3, c1: 10, r0: 0, r1: 0 }, MB = { c: 6 };
 /** Row heights as skull row numbers. The eye and mouth gaps sit between the marked rows. */
-const ROWS = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.85, /* nose */ 7.15, 7.4, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17];
+const ROWS = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.9, /* nose */ 7.17, 7.42, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17];
 const MR0 = 7, MR1 = 11, ER0 = 18, ER1 = 24;
 
 export interface HeadPart { /** Body-space points, same order for every expression. */ p: V3[]; w: W[]; c: RGB[]; faces: number[][]; /** Set for faces a full head of hair hides. */ scalp: boolean[] }
@@ -278,7 +278,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
       const row: number[] = [];
       for (let i = 0; i < n; i++) {
         const a = ang[i], cs = Math.cos(a), sn = Math.sin(a), over = sn >= 0; let x = cs * half * wx; const t = Math.min(1, Math.abs(x) / half), side = Math.sqrt(Math.max(0, 1 - t * t));
-        const bow = over ? (0.6 * side + 0.26 * bell(Math.abs(x) - 0.6, 1.0) - 0.08 * bell(x, 0.45)) : 0.92 * side ** 0.8;
+        const bow = over ? (0.56 * side + 0.22 * bell(Math.abs(x) - 0.6, 1.0) - 0.08 * bell(x, 0.45)) : 0.92 * side ** 0.8;
         const part = (grin * (over ? 0.32 : 0.42) + oo * (over ? 0.34 : 0.4)) * side; let y = line(x) + (over ? 1 : -1) * (bow * hy * full * (1 - grin * 0.22) + (j >= 2 ? part : part * 0.75));
         if (j === 0) { x = num(rim[i][0], x, 0.62); y = num(rim[i][1], y, 0.62); }
         const f = H.face(x, y), pout = (puff > 0 ? puff * full * (0.3 + 0.7 * side) : puff) + oo * 0.45 * (j > 0 && j < 5 ? 1 : 0.4) - (1 - side) * 0.12 * (j > 0 ? 1 : 0);
