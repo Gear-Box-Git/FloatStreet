@@ -6,7 +6,8 @@ import type { Resident } from '@/core/types';
 import { look } from '@/data/palette';
 import type { DressingRoom } from './contracts';
 import { outfitOf } from './geom/person';
-import { looksKey, Person } from './view';
+import { Person } from './view';
+import { looksKey, ready } from './workshop';
 
 const WALL = -1.45, GLASS = { w: 0.92, y0: 0.12, y1: 2.2 }, FOV = 26;
 type Focus = Parameters<DressingRoom['focus']>[0];
@@ -76,10 +77,11 @@ export class Dressing implements DressingRoom {
     this.mirrored?.removeFromParent(); this.mirrored = this.person.reflection(); this.mirrored.matrixAutoUpdate = false; this.mirrored.matrix.makeScale(1, 1, -1).setPosition(0, 0, 2 * WALL); this.scene!.add(this.mirrored);
     this.cost = (performance.now() - t0) / 1000; this.rest = this.cost * 1.5; if (!first && pieces !== this.pieces) this.react = 2.4; this.key = key; this.pieces = pieces;
   }
+  private stale(r: Resident): boolean { const key = looksKey(r); return key !== this.key && ready(r, key); }
   private update(dt: number): void {
     const world = this.game.services.find('world'), r = this.resident(), p = this.person; if (!world || !r || !p) return;
     // Sliders can ask for new clothes faster than they can be sewn; leave the finger some room.
-    this.rest -= dt; if (this.rest <= 0 && looksKey(r) !== this.key || r.id !== this.who) this.change(r);
+    this.rest -= dt; if (r.id !== this.who || this.rest <= 0 && this.stale(r)) this.change(r);
     world.renderer.toneMappingExposure = 1.0; const now = this.person!;
     if (this.react > 0) {
       // A glance down at the new thing, then a smile for the mirror.

@@ -1,12 +1,13 @@
 import type { Actor, Game } from '@/core/game';
-import type { Id } from '@/core/types';
+import type { Id, Resident } from '@/core/types';
 import { PLINTH, STOREY } from '@/build/contracts';
 import { items } from '@/data/defs';
 import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '@/world/layers';
 import type { CharacterService } from './contracts';
-import { looksKey, Person } from './view';
+import { Person, sameLooks } from './view';
+import { prepare, ready } from './workshop';
 
-interface Live { person: Person; house: Id | null | undefined; x: number; y: number; z: number; heading: number; key: string }
+interface Live { person: Person; house: Id | null | undefined; x: number; y: number; z: number; heading: number; looks: Resident }
 const turnTo = (a: number, b: number, k: number) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
 
 /** Puts everyone who is out and about on screen and keeps them moving with the sim. */
@@ -16,18 +17,22 @@ export class Cast implements CharacterService {
     // People move their lips while a line of theirs is on screen.
     this.stop.push(game.bus.on('resident.says', (e) => { this.talkUntil.set(e.resident, this.clock + Math.min(6, 0.8 + e.text.length * 0.055)); const v = this.live.get(e.resident)?.person; if (v && e.mood) v.setMood(e.mood as Parameters<Person['setMood']>[0]); }));
   }
+  waiting = false;
+  prepare = prepare;
   create(r: Parameters<CharacterService['create']>[0]): Person { return new Person(this.game.services.get('art'), r); }
   view(id: string): Person | undefined { return this.live.get(id)?.person; }
 
   update(dt: number): void {
     const { game } = this, world = game.services.find('world'), art = game.services.find('art'); this.clock += dt; if (!world || !art) return;
-    const residents = game.store.state.residents; let budget = 1;
+    const residents = game.store.state.residents; let budget = 1; this.waiting = false;
     for (const [id, l] of this.live) if (!game.actors.has(id) || !residents[id]) { l.person.dispose(); this.live.delete(id); }
     for (const [id, a] of game.actors) {
       const r = residents[id]; if (!r) continue; let l = this.live.get(id);
       // Building someone takes a few frames' worth of work, so newcomers arrive one at a time.
-      if (!l) { if (budget-- <= 0) continue; l = { person: this.create(r), house: undefined, x: a.x, y: a.y, z: a.z, heading: a.heading, key: '' }; l.person.standIn({ eye: EYE_ONLY, others: [MIRROR_ONLY, SHADOW_ONLY] }); this.live.set(id, l); }
-      this.follow(l, a, dt); l.person.setResident(r);
+      if (!l) { if (!ready(r) || budget-- <= 0) { this.waiting = true; continue; } l = { person: this.create(r), house: undefined, x: a.x, y: a.y, z: a.z, heading: a.heading, looks: r }; l.person.standIn({ eye: EYE_ONLY, others: [MIRROR_ONLY, SHADOW_ONLY] }); this.live.set(id, l); }
+      this.follow(l, a, dt);
+      // New clothes go on once they are sewn; until then the old ones stay.
+      if (l.looks !== r && (sameLooks(l.looks, r) || ready(r))) { l.person.setResident(r); l.looks = r; }
     }
   }
   private follow(l: Live, a: Actor, dt: number): void {
@@ -56,4 +61,3 @@ export class Cast implements CharacterService {
   }
   dispose(): void { this.stop.forEach((f) => f()); for (const l of this.live.values()) l.person.dispose(); this.live.clear(); }
 }
-export { looksKey };
