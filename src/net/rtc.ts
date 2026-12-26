@@ -1,0 +1,89 @@
+import { CodeError, pack, readSdp, unpack, writeSdp } from './code';
+import type { Link } from './link';
+
+/**
+ * Free public address lookups, used only for a friend on another network. They see that a device
+ * asked, and nothing about the game. No relay: that would need a paid server.
+ */
+const LOOKUP: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const GATHER_MS = { near: 1500, far: 5000 };
+const CONNECT_MS = 30_000;
+const NO_ROUTE = 'The two devices could not reach each other. Being on the same Wi-Fi usually fixes it.';
+
+export const canConnect = (): boolean => typeof RTCPeerConnection !== 'undefined';
+
+class RtcLink implements Link {
+  onFrame: ((f: string) => void) | null = null;
+  onClose: (() => void) | null = null;
+  private done = false;
+  constructor(private pc: RTCPeerConnection, private ch: RTCDataChannel) {
+    ch.onmessage = (e) => { if (typeof e.data === 'string') this.onFrame?.(e.data); };
+    ch.onclose = () => this.close();
+    // `disconnected` often mends itself within seconds; `failed` never does.
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.close(); };
+  }
+  get open(): boolean { return !this.done && this.ch.readyState === 'open'; }
+  get backlog(): number { return this.ch.bufferedAmount; }
+  send(f: string): void { try { this.ch.send(f); } catch { this.close(); } }
+  close(): void {
+    if (this.done) return;
+    this.done = true;
+    // Let a goodbye that is still queued get out first.
+    const end = () => { this.ch.close(); this.pc.close(); };
+    if (this.ch.readyState === 'open' && this.ch.bufferedAmount) setTimeout(end, 300); else end();
+    this.onClose?.();
+  }
+}
+
+function begin(far: boolean): { pc: RTCPeerConnection; ch: RTCDataChannel; link: Promise<Link>; watch(): void; cancel(): void } {
+  const pc = new RTCPeerConnection({ iceServers: far ? LOOKUP : [] });
+  // Both sides declare the same channel, so neither waits to be told about it.
+  const ch = pc.createDataChannel('jetty', { negotiated: true, id: 1, ordered: true });
+  let fail: (e: Error) => void = () => {}, timer: ReturnType<typeof setTimeout> | undefined;
+  const link = new Promise<Link>((resolve, reject) => {
+    fail = (e) => { clearTimeout(timer); pc.close(); reject(e); };
+    ch.onopen = () => { clearTimeout(timer); resolve(new RtcLink(pc, ch)); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') fail(new CodeError(NO_ROUTE)); };
+  });
+  link.catch(() => {});
+  return { pc, ch, link, watch() { timer = setTimeout(() => fail(new CodeError(NO_ROUTE)), CONNECT_MS); }, cancel() { if (ch.readyState !== 'open') fail(new CodeError('Cancelled.')); } };
+}
+function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); } };
+  });
+}
+
+export interface Invitation { code: string; accept(reply: string): Promise<Link>; cancel(): void }
+export async function makeInvitation(far: boolean): Promise<Invitation> {
+  const c = begin(far), pair = Math.floor(Math.random() * 65536);
+  try {
+    await c.pc.setLocalDescription(await c.pc.createOffer());
+    await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
+    const code = pack(readSdp(c.pc.localDescription!.sdp, 'offer', pair));
+    let used = false;
+    return {
+      code, cancel: c.cancel,
+      async accept(reply) {
+        const t = unpack(reply);
+        if (t.kind !== 'answer') throw new CodeError('That is an invitation. Paste the reply your friend sent back.');
+        if (t.pair !== pair) throw new CodeError('That reply belongs to a different invitation.');
+        if (!used) { used = true; c.watch(); await c.pc.setRemoteDescription({ type: 'answer', sdp: writeSdp(t) }); }
+        return c.link;
+      },
+    };
+  } catch (e) { c.cancel(); throw e; }
+}
+export async function answerInvitation(code: string, far: boolean): Promise<{ reply: string; link: Promise<Link>; cancel(): void }> {
+  const t = unpack(code);
+  if (t.kind !== 'offer') throw new CodeError('That is a reply. Paste it on the device that made the invitation.');
+  const c = begin(far);
+  try {
+    await c.pc.setRemoteDescription({ type: 'offer', sdp: writeSdp(t) });
+    await c.pc.setLocalDescription(await c.pc.createAnswer());
+    await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
+    return { reply: pack(readSdp(c.pc.localDescription!.sdp, 'answer', t.pair)), link: c.link, cancel: c.cancel };
+  } catch (e) { c.cancel(); throw e; }
+}

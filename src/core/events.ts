@@ -7,7 +7,7 @@ import type { Id } from './types';
  */
 export interface EventMap {
   /** A command succeeded. */
-  'command': { type: string; args: unknown };
+  'command': { type: string; args: unknown; /** Undo key, when it was part of a drag. */ merge?: string };
   'ui.tap': { kind: 'button' | 'select' | 'back' | 'confirm' | 'error' };
   'toast': { text: string; icon?: string };
   'mode.changed': { from: string; to: string };

@@ -30,6 +30,12 @@ export function defineCommand<K extends CommandType>(type: K, opts: { undo?: boo
   definitions.set(type, { undo: opts.undo ?? false, run: run as Handler<never> });
 }
 
+/** Run one command's handler inside another, on the same draft. For wrappers such as a friend's help. */
+export function runWithin<K extends CommandType>(s: GameState, type: K, args: CommandMap[K]): unknown {
+  const def = definitions.get(type);
+  return def ? (def.run as Handler<CommandMap[K]>)(s, args) : reject('That cannot be done here.');
+}
+
 defineCommand('sim.write', {}, (s, a) => a.apply(s));
 
 export interface Change { type: string; patches: Patch[] }
@@ -64,7 +70,7 @@ export class Store {
       if (def.undo) this.remember({ type, redo: patches, undo: inverse, merge: opts.merge, at: Date.now() });
       this.notify({ type, patches });
     }
-    if (type !== 'sim.write') this.bus?.emit('command', { type, args });
+    if (type !== 'sim.write') this.bus?.emit('command', { type, args, ...(opts.merge ? { merge: opts.merge } : {}) });
     return { ok: true, value };
   }
 
@@ -91,7 +97,8 @@ export class Store {
   private travel(from: Step[], to: Step[], way: 'undo' | 'redo'): boolean {
     const step = from.pop();
     if (!step) return false;
-    this.current = applyPatches(this.current, step[way]) as GameState;
+    // A friend or a quest may have taken away what this step touched. Then there is nothing to go back to.
+    try { this.current = applyPatches(this.current, step[way]) as GameState; } catch { this.notify({ type: 'history', patches: [] }); return false; }
     to.push(step);
     this.notify({ type: way, patches: step[way] });
     return true;
