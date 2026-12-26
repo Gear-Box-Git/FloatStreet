@@ -197,11 +197,13 @@ scenes.add({
     const a = game.actors.get('oda');
     // A new ramp can also fence her in.
     if (a?.house !== HOUSE || navOf(now()).roomAt(a.x, a.z) || !sim.path(now(), a, goal, WHEELS)) sim.place('oda', HOUSE, land, Math.PI);
-    const by = navOf(now()).nearest({ x: land.x - 1.2, z: land.z + 0.2, y: 0 }, false, 3, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1);
-    void (game.actors.get(me)?.house === HOUSE || !by ? null : sim.place(me, HOUSE, by, -Math.PI / 2));
+    const by = navOf(now()).nearest({ x: land.x - 0.6, z: land.z - 1.8, y: 0 }, false, 1.6, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1.4) ?? navOf(now()).nearest({ x: land.x - 1.2, z: land.z + 0.2, y: 0 }, false, 3, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1);
     const act = game.actors.get(me);
+    // The same ramp may stand between whoever drew it and the door.
+    if (by && (act?.house !== HOUSE || !sim.path(now(), act, goal, { wheels: false }))) sim.place(me, HOUSE, by, -Math.PI / 2);
     says('oda', SAID[way]?.[0] ?? SAID.ramp[0]);
     await wait(2.2);
+    follow(game, 'oda');
     const there = await sim.goTo('oda', HOUSE, goal);
     if (!there) return;
     says('oda', SAID[way]?.[1] ?? SAID.ramp[1], 'happy');
@@ -218,6 +220,12 @@ scenes.add({
     for (const [id, q] of game.actors) if (q.held === 'scene') sim.hold(id, null);
   },
 });
+/** Then go in with her, close enough to see her face. */
+function follow(game: Game, who: string): void {
+  const world = game.services.find('world');
+  if (!world || game.store.state.settings.reduceMotion) return;
+  world.rig.follow(() => { const a = game.actors.get(who); if (!a?.house) return null; const p = world.toWorld(a.house, a.x, a.y + 0.7, a.z); return [p.x, p.y, p.z]; }, [4.6, 2.2, 3.6], { pitch: 0.5, yaw: 0.3 });
+}
 /** Show the whole raft, opened up, so the way in and the room beyond are both in view. */
 function showHouse(game: Game): void {
   const world = game.services.find('world'), { raft } = oda(game.store.state);

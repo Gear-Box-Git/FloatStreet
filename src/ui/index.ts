@@ -3,6 +3,7 @@ import type { System } from '@/core/game';
 import { App } from './app';
 import { connect, mode, questTick, tick } from './ctx';
 import { followTrips, layout, layoutFor } from './stage';
+import { listenForGifts } from './gift';
 import { listenForSpeech } from './screens/live';
 import { listenForToasts } from './toasts';
 import { goBack } from './ctx';
@@ -16,7 +17,7 @@ export const uiSystem: System = {
   init(game) {
     const root = typeof document === 'undefined' ? null : document.getElementById('ui');
     if (!root) return;
-    off = [connect(game), listenForToasts(), listenForSpeech(), followTrips()];
+    off = [connect(game), listenForToasts(), listenForSpeech(), followTrips(), listenForGifts()];
     const size = () => { layout.value = layoutFor(innerWidth, innerHeight); };
     // An open dialog hears Escape itself; everything else goes through the same stack as Android's back button.
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) goBack(); };

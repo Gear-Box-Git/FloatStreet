@@ -87,7 +87,7 @@ export const quests = new Registry<QuestDef>('quests');
 export interface QuestService {
   offer(id: string): void; begin(id: string): void;
   /** Quest card for the HUD: the pinned quest. */
-  pinned(): { id: string; title: string; task: string; progress: number; hint?: string; dots: { done: number; total: number }; /** What a tap on the card will do, if anything. */ action?: { text: string; icon: IconName } } | null;
+  pinned(): { id: string; title: string; task: string; progress: number; hint?: string; dots: { done: number; total: number }; /** What a tap on the card will do, if anything. */ action?: { text: string; icon: IconName }; /** A scene is being acted out, so the interface can step back. */ acting?: boolean } | null;
   /** Current conversation, or null. UI draws it. */
   talk(): { quest: string | null; with: Id; line: Line; choices: Choice[]; more: boolean } | null;
   startTalk(withWho: Id): boolean;
@@ -100,6 +100,8 @@ export interface QuestService {
 declare module '@/core/services' { interface ServiceMap { quests: QuestService } }
 declare module '@/core/events' {
   interface EventMap {
+    /** A favour is finished, and this is the thank you. */
+    'quest.gift': { from: Id; text: string };
     /** Somebody has set off next door for a talk, or is about to step aboard there. The camera goes along. */
     'quest.trip': { resident: Id; to: Id; house: Id; part: 'leaving' | 'arriving' };
   }

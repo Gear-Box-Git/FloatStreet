@@ -7,6 +7,7 @@ import type { QuestService } from '@/quests/contracts';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
+import { Gift, gift } from '../gift';
 import { Guide, guideRing, guideTip } from '../guide';
 import { Icon } from '../icons';
 import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
@@ -28,7 +29,7 @@ export function Live() {
   } }), []);
   useEffect(() => () => { spot.value = null; card.value = null; }, []);
   const quest = game.services.find('quests')?.pinned(), family = Object.values(s.residents).filter((r) => r.home === s.player.house);
-  const away = viewing.value && viewing.value !== s.player.house;
+  const acting = !!quest?.acting, away = !acting && viewing.value && viewing.value !== s.player.house;
   const pick = (id: Id) => { if (s.player.active === id) { card.value = card.value === id ? null : id; return; } act('player.active', { resident: id }); if (card.value) card.value = id; framePerson(id); };
   return <>
     <header class="hud-top" ref={top}>
@@ -40,9 +41,9 @@ export function Live() {
       <div class="crew" role="group" aria-label={`People at ${h.name}`}>{family.map((r) => { const f = moodFlag(r), on = r.id === s.player.active; return <button type="button" key={r.id} class="who" aria-pressed={on} aria-label={`${r.name}, ${FLAGS[f].label}${on ? '. Tap again for more' : ''}`} onClick={() => { tap('select'); pick(r.id); }}><Portrait r={r} /><FlagTag flag={f} /></button>; })}</div>
       {card.value && s.residents[card.value] ? <PersonCard id={card.value} /> : quest && <QuestCard quest={quest} />}
     </div>
-    {away && guideTip() === null && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
-    <Guide />
-    <nav class={`hud-main ${guideRing() === 'main' ? 'ring' : ''}`} ref={bottom} aria-label="Main">
+    {away && guideTip() === null && !gift.value && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
+    {gift.value ? <Gift /> : <Guide />}
+    <nav class={`hud-main ${acting ? 'aside' : ''} ${guideRing() === 'main' ? 'ring' : ''}`} ref={bottom} aria-label="Main">
       <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build')}>Build</Btn>
       <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate')}>Decorate</Btn>
       <Btn class="main card" icon="tee" size={32} onClick={() => game.setMode('dress', { resident: s.player.active })}>Dress</Btn>

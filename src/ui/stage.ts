@@ -57,7 +57,7 @@ export function lookAtTalk(me: Id, other: Id): () => void {
   const a = whereIs(me), b = whereIs(other), turn = Math.PI * 2;
   // Side on, so both faces show, but never round behind the tall walls at the back and left.
   let yaw = 0.3;
-  if (a && b) { const across = Math.atan2(b.z - a.z, a.x - b.x), near = [across, across + Math.PI].map((y) => ((y - 0.3 + Math.PI * 5) % turn) - Math.PI + 0.3).sort((p, q) => Math.abs(p - 0.3) - Math.abs(q - 0.3))[0]; yaw = Math.max(-0.45, Math.min(1.2, near)); }
+  if (a && b) { const across = Math.atan2(b.z - a.z, a.x - b.x), near = [across, across + Math.PI].map((y) => ((y - 0.3 + Math.PI * 5) % turn) - Math.PI + 0.3).sort((p, q) => Math.abs(p - 0.3) - Math.abs(q - 0.3))[0]; yaw = Math.max(-0.45, Math.min(0.95, near)); }
   framePeople([me, other], { pitch: 0.17, room: layout.value === 'upright' ? 0.7 : 1.2, yaw });
   return () => { const back = resting; void rig.go({ ...was, ...back }, seconds() && 0.8).then(() => { if (resting === back) resting = null; }); };
 }

@@ -31,6 +31,8 @@ export interface CameraRig {
   go(shot: Partial<CameraShot>, seconds?: number): Promise<void>;
   /** Frame a box in the part of the screen the interface leaves free. */
   frame(centre: [number, number, number], size: [number, number, number], opts?: { yaw?: number; pitch?: number; seconds?: number }): Promise<void>;
+  /** Keep a moving thing framed until the next `go`, `frame` or finger. */
+  follow(at: () => [number, number, number] | null, size: [number, number, number], opts?: { yaw?: number; pitch?: number }): void;
   readonly shot: CameraShot;
   /** Pixels covered by panels, so framing keeps the subject visible. */
   setInsets(i: { top: number; right: number; bottom: number; left: number }): void;

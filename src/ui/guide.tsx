@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import type { Id } from '@/core/types';
 import { Btn, Portrait } from './bits';
 import { game, questTick, state } from './ctx';
+import { gift } from './gift';
 import { frameHouse, frameFlag } from './stage';
 
 /**
@@ -23,6 +24,7 @@ const setGuide = (step: number) => void game.store.dispatch('sim.write', { apply
 export function guideTip(): number | null {
   const s = state.value, at = s.facts.guide, oda = s.quests[FIRST]?.status;
   if (typeof at !== 'number' || at >= TIPS.length) return null;
+  if (gift.value) return null;
   if (oda === 'done') return 3;
   if (oda === 'active' || at > 2) return null;
   return at === 2 && !oda ? null : at;
@@ -36,7 +38,7 @@ export function Guide() {
   // Turn to the flag being talked about, and back again if they would rather not.
   useEffect(() => { if (at === 2) frameFlag('oda-house'); }, [at]);
   if (!tip || at === null || onTheWay() || !s.residents[tip.who]) return null;
-  const onward = () => { if (at === 2) quests?.follow(); else setGuide(at === 3 ? TIPS.length : at + 1); };
+  const onward = () => { if (at === 2) quests?.follow(); else setGuide(at === 3 ? TIPS.length : at + 1); if (at === 3) frameHouse(s.player.house); };
   const skip = () => { setGuide(TIPS.length); if (at === 2) frameHouse(s.player.house); };
   return <section class="guide card" aria-label="Getting started" aria-live="polite">
     <Portrait r={s.residents[tip.who]} />

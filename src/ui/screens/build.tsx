@@ -170,9 +170,9 @@ function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
     { icon: 'corner', name: 'Turn', run: () => b?.ramp('turn'), off: legs < 2 }, { icon: 'wider', name: 'Wider', run: () => b?.ramp('wider') },
     { icon: 'narrower', name: 'Narrower', run: () => b?.ramp('narrower') }, { icon: 'fence', name: 'Handrail', run: () => b?.ramp('rail'), on: way?.rail },
   ];
-  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons.' : undefined}>
+  return <Helper title={`${placeName(h)} ${kind}`} icon={kind} house={hid} done="Done" target={target} tip={kind === 'ramp' ? 'Pull the round handles, or use the buttons.' : 'Drag it along to the door, or use the buttons.'}>
     {kind === 'ramp' ? <div class="controls">{buttons.map((c) => <Btn key={c.name} icon={c.icon} size={28} class="control" disabled={c.off || !way} aria-pressed={c.on} onClick={c.run}>{c.name}</Btn>)}</div>
-      : <p class="note">Drag the hoist to where it suits the door. It lifts a chair and its owner to the top step, with no slope at all.</p>}
+      : <div class="controls">{([['back', 'Left', 'left'], ['next', 'Right', 'right'], ['wider', 'Wider', 'wider'], ['narrower', 'Narrower', 'narrower']] as const).map(([icon, name, does]) => <Btn key={name} icon={icon} size={28} class="control" disabled={!way} onClick={() => b?.ramp(does)}>{name}</Btn>)}</div>}
   </Helper>;
 }
 

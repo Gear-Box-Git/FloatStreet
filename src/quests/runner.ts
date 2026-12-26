@@ -5,7 +5,7 @@ import { quests, scenes, type Choice, type Effect, type Line, type QuestDef, typ
 
 type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string; node: TalkNode; line: number; /** Things to do once the talk is over. */ later: Effect[] };
 const HOLD = 'talk';
-const TOOLS: Record<string, { text: string; icon: string }> = { build: { text: 'Start building', icon: 'hammer' }, decorate: { text: 'Start decorating', icon: 'armchair' }, dress: { text: 'Open the wardrobe', icon: 'tee' } };
+const TOOLS: Record<string, { text: string; icon: string }> = { build: { text: 'Carry on building', icon: 'hammer' }, decorate: { text: 'Carry on decorating', icon: 'armchair' }, dress: { text: 'Open the wardrobe', icon: 'tee' } };
 const DONE_HINT = 'That works. Finish whenever you like the look of it.';
 /** Game minutes of peace between one favour and the next. */
 const PEACE = 240;
@@ -73,7 +73,7 @@ export class Runner implements QuestService {
     for (const [id, q] of this.active()) {
       if (typeof q.vars.scene === 'string') return this.playScene(id, q.vars.scene);
       const t = this.step(id)?.talk;
-      if (t?.auto) return void this.open(id, t.with, t.start);
+      if (t?.auto) { this.together(this.s.player.active, t.with); return void this.open(id, t.with, t.start); }
     }
   }
   private active(): [string, QuestState][] { return Object.entries(this.s.quests).filter(([id, q]) => q.status === 'active' && quests.has(id)); }
@@ -128,7 +128,7 @@ export class Runner implements QuestService {
     const def = quests.get(id);
     if (!this.game.store.dispatch('quest.finish', { quest: id }).ok) return;
     for (const e of def.rewards) if (e.do === 'run') e.fn(this.game);
-    this.game.bus.emit('toast', { text: def.rewardText, icon: 'shell' });
+    this.game.bus.emit('quest.gift', { from: def.giver, text: def.rewardText });
     this.announce(id);
   }
 
@@ -136,6 +136,7 @@ export class Runner implements QuestService {
   private playScene(quest: string, id: string): void {
     const def = scenes.find(id), mine = { quest, id, over: false, age: 0 };
     this.scene = mine;
+    this.changed();
     if (!def || !this.game.services.find('sim')) return this.endScene(mine);
     const tools: SceneTools = {
       game: this.game,
@@ -210,12 +211,15 @@ export class Runner implements QuestService {
     const w = this.walking;
     this.walking = null;
     if (!w) return;
-    const topic = this.topicFor(w.with), sim = this.game.services.find('sim');
+    const topic = this.topicFor(w.with);
     if (!topic) return;
     // If the walk was cut short, put them side by side rather than let them shout across the harbour.
-    const a = this.game.actors.get(w.me), b = this.game.actors.get(w.with);
-    if (sim && b?.house && (!a || a.house !== b.house || Math.hypot(a.x - b.x, a.z - b.z) > 2.4)) this.beside(w.me, w.with);
+    this.together(w.me, w.with);
     this.open(topic.quest, w.with, topic.start);
+  }
+  private together(me: Id, who: Id): void {
+    const a = this.game.actors.get(me), b = this.game.actors.get(who);
+    if (this.game.services.find('sim') && b?.house && (!a || a.house !== b.house || Math.hypot(a.x - b.x, a.z - b.z) > 2.4)) this.beside(me, who);
   }
   private beside(me: Id, who: Id): void {
     const sim = this.game.services.get('sim'), b = this.game.actors.get(who)!, house = this.s.houses[b.house!];
@@ -322,8 +326,8 @@ export class Runner implements QuestService {
     const task = q.status === 'offered' ? def.summary : typeof step.task === 'function' ? step.task(this.s) : step.task;
     const hint = this.walking?.quest === id ? 'On the way over' : is?.done ? DONE_HINT : is?.hint;
     const tool = q.status === 'active' ? step.tool?.(this.s) : undefined, who = step.talk && this.s.residents[step.talk.with]?.name;
-    const action = this.scene || step.talk?.auto ? null : this.walking?.quest === id ? { text: 'Hurry along', icon: 'fast' } : tool ? TOOLS[tool.mode] ?? null : who ? { text: `Talk to ${who}`, icon: 'chat' } : null;
-    return { id, title: def.title, task, ...(action ? { action } : {}), progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
+    const acting = this.scene?.quest === id, action = acting ? { text: 'Skip ahead', icon: 'fast' } : step.talk?.auto ? null : this.walking?.quest === id ? { text: 'Hurry along', icon: 'fast' } : tool ? TOOLS[tool.mode] ?? null : who ? { text: `Talk to ${who}`, icon: 'chat' } : null;
+    return { id, title: def.title, task, ...(action ? { action } : {}), ...(acting ? { acting } : {}), progress: Math.min(1, (done + (is?.done ? 1 : is?.progress ?? 0)) / total), ...(hint ? { hint } : {}), dots: { done, total } };
   }
   private afterwards(): ReturnType<QuestService['pinned']> {
     const now = this.s.clock.day * 1440 + this.s.clock.minute, last = this.s.facts['quests.last'];
@@ -334,6 +338,7 @@ export class Runner implements QuestService {
   follow(): boolean {
     const id = this.pinnedId(), step = id ? this.step(id) : undefined;
     if (!id || !step || this.now) return false;
+    if (this.scene) { this.endScene(this.scene); return true; }
     const tool = this.s.quests[id].status === 'active' ? step.tool?.(this.s) : undefined;
     if (tool) { this.game.setMode(tool.mode, tool.args); return true; }
     return step.talk ? this.startTalk(step.talk.with) : false;
