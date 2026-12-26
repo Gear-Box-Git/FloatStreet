@@ -28,6 +28,8 @@ export interface Company extends CompanyService {
   row(resident: Id): { with: Id; why: string } | null;
   /** Send someone round to make it up, for themselves or on somebody else's behalf. */
   mend(from: Id, to: Id): Promise<boolean>;
+  /** What the house is like for it: where it would be, and what might be short. */
+  hint(kind: Occasion, guests: Id[]): string;
 }
 
 declare module '@/core/store' {

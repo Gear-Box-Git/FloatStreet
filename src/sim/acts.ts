@@ -38,12 +38,13 @@ export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Us
   return { stand, at: sits ? { ...at, y: floor + (use.anim === 'sleep' ? use.spot.y ?? 0 : 0) } : stand, face: turn, sits };
 }
 
-export interface UseOptions { minutes?: number; anim?: string; doing?: string; /** Said while walking there. */ going?: string; until?: () => boolean; gives?: Use['gives'] }
+export interface UseOptions { minutes?: number; anim?: string; doing?: string; /** Said while walking there. */ going?: string; /** Nobody may stop them for a chat until it is done. */ busy?: boolean; until?: () => boolean; gives?: Use['gives'] }
 export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions = {}): Script {
   const house = houseOf(c, m.actor.house), placed = house?.items[item], use = itemDefs.find(placed?.def ?? '')?.uses?.find((u) => u.id === useId);
   if (!house || !placed || !use || taken(c, m, item, placed.def, use)) return false;
   const key = slotKey(item, useId), me = resident(c, m.id)!;
   c.slots.set(key, m.id);
+  if (o.busy) m.light = false;
   try {
     let nav = navFor(c, m)!, box = nav.boxes.get(item), st = box && stationFor(c, m, nav, box, use);
     if (!st) return false;
@@ -57,7 +58,7 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     const anim = o.anim ?? use.anim;
     Object.assign(m.actor, { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) });
     m.gain = { ...(o.gives ?? use.gives) };
-    m.light = anim !== 'sleep'; m.asleep = anim === 'sleep';
+    m.light = !o.busy && anim !== 'sleep'; m.asleep = anim === 'sleep';
     for (const [a, extra] of m.fx.flatMap((f) => Object.entries(f.likes ?? {}))) if (a === anim) m.gain.purpose = (m.gain.purpose ?? 0) + extra / 2;
     const end = c.now() + (o.minutes ?? use.minutes);
     while (o.until ? !o.until() : c.now() < end) {
@@ -73,6 +74,7 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     return true;
   } finally {
     if (c.slots.get(key) === m.id) c.slots.delete(key);
+    if (o.busy) m.light = true;
     m.gain = {}; m.asleep = false; m.actor.using = null;
   }
 }

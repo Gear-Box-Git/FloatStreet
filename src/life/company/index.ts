@@ -16,6 +16,7 @@ import type { LifePart } from '..';
 import type { Gathering, Occasion } from '../contracts';
 import './commands';
 import type { Company, Note, Plan } from './contracts';
+import { venueOf } from './venue';
 import { among, COUNT, Gatherings, LASTS, noteIn, STARTS } from './gatherings';
 import { LATER, LATER_OWN, NAMES, NO, pickOwn, YES, YES_ANY } from './words';
 
@@ -111,6 +112,19 @@ class Host implements Company {
     const day = when.day === s.clock.day ? 'today' : when.day === s.clock.day + 1 ? 'tomorrow' : `on ${dayName(when.day)}`;
     return { ok: true, says: `${NAMES[kind].name}, ${day} at ${tideName(when.from)}. ${among(coming.map((id) => this.name(id)))} ${coming.length > 1 ? 'are' : 'is'} coming.` };
   }
+  hint(kind: Occasion, guests: Id[]): string {
+    const s = this.s, h = s.houses[s.player.house], all = [...this.events.family(h.id).map((r) => r.id), ...guests], wheels = all.filter((id) => s.residents[id]?.aids.some((a) => a.def.includes('wheelchair'))), v = venueOf(h, wheels.length > 0), n = all.length, words = COUNT[n] ?? String(n), stand = Math.max(0, n - wheels.length);
+    const barred = wheels.find((id) => guests.includes(id)), closed = barred && !v.nav.landing(true);
+    if (closed) return `${this.name(barred)} would need a way up from the jetty that takes wheels.`;
+    if (kind === 'supper' || kind === 'tea') {
+      if (v.shut && barred) return `${this.name(barred)} couldn’t get to the table, so it would be out on deck. That’s no hardship.`;
+      const seats = kind === 'tea' ? v.chairs + v.soft : v.chairs;
+      if (!seats) return kind === 'supper' ? 'There’s no table with chairs yet. They’d eat standing up, like gulls.' : 'There’s nowhere to sit yet. They’d stand about like penguins, quite happily.';
+      return seats >= stand ? `That makes ${words}, and there’s a seat for everybody.` : `That makes ${words}, and there ${seats === 1 ? 'is one seat' : `are ${COUNT[seats] ?? seats} seats`}. People will manage. People love managing.`;
+    }
+    if (v.floor.spots.length < 4) return 'It’s a tight fit just now. Moving a table would help, or everyone breathing in.';
+    return `That makes ${words}. There’s most room ${v.floor.room ? `in the ${v.floor.name}` : 'out on deck'}, so it’ll be there.`;
+  }
   cancel(id: Id): void {
     const c = this.c, g = this.plans().find((p) => p.id === id);
     if (!g) return;
@@ -146,7 +160,7 @@ habits.add({
   minute: (c) => { if (host?.c === c) host.events.minute(); },
 });
 
-export { COUNT, LASTS, NAMES, STARTS };
+export { among, COUNT, LASTS, NAMES, STARTS };
 export const part: LifePart = {
   id: 'company', order: 40,
   init(game) {

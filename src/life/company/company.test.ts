@@ -51,7 +51,7 @@ describe('having people round', () => {
   it('copes with the house being changed in the middle, and nobody is left on a chair that has gone', async () => {
     const p = await open(); p.edit((s) => { s.clock.minute = 930; });
     company(p).host('supper', ['finn', 'noor', 'theo'], { day: 5, from: 1150 });
-    await until(p, 5, 1200); expect([...p.game.actors.values()].filter((a) => a.anim === 'eat').length).toBeGreaterThan(2);
+    await until(p, 5, 1202); expect([...p.game.actors.values()].filter((a) => a.anim === 'eat').length).toBeGreaterThan(2);
     p.house('home', (h) => { for (const i of Object.values(h.items)) if (/dining/.test(i.def)) delete h.items[i.id]; });
     await until(p, 5, 1225); expect([...p.game.actors.values()].filter((a) => a.house === 'home' && a.anim === 'eat').length).toBeGreaterThan(2);
     expect([...p.game.actors.values()].every((a) => !a.using || !!p.s.houses[a.house!]?.items[a.using.item])).toBe(true);

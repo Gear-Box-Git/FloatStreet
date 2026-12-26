@@ -76,6 +76,9 @@ const I: Record<string, preact.ComponentChildren> = {
   glasses: <><circle cx="6.8" cy="13.6" r="3.8" /><circle cx="17.2" cy="13.6" r="3.8" /><path d="M10.6 12.8c.9-.7 1.9-.7 2.8 0M3 12.6l1.8-6M21 12.6l-1.8-6" /></>,
   scarf: <path d="M6.4 4.6c3.4 2.2 7.8 2.2 11.2 0l1.2 4c-4 2.8-9.6 2.8-13.6 0zM13 10.6l4.8 8.6-3.6 1.8-4-10.2" />,
   hair: <path d="M5.6 20.4c-2.4-5-2.6-9.4-.8-12.4C6.2 5.2 8.8 3.6 12 3.6s5.8 1.6 7.2 4.4c1.8 3 1.6 7.4-.8 12.4M7.8 12c3 0 5.8-1.2 7.2-3.6.4 1.8 1 2.8 1.8 3.6" />,
+  music: <><path d="M9 17.6V5.4l10.4-2v12.2M9 9.2l10.4-2" /><circle cx="6.4" cy="17.8" r="2.6" /><circle cx="16.8" cy="15.8" r="2.6" /></>,
+  bunting: <path d="M2.6 5.2c6 3.4 12.8 3.4 18.8 0M4.6 6.4l1.8 6 3-4.8M10 7.7l2 6.3 2-6.3M14.6 7.6l3 4.8 1.8-6M5 19.6h14" />,
+  guests: <><circle cx="8.4" cy="8.4" r="3.4" /><path d="M2.4 19.6a6 6 0 0 1 12 0M15.4 5.2a3.4 3.4 0 0 1 0 6.4M17.4 14.2a6 6 0 0 1 4.2 5.4" /></>,
 };
 /** Other areas may name icons in their own words. */
 const ALIAS: Record<string, string> = { build: 'hammer', decorate: 'armchair', dress: 'tee', harbour: 'map', store: 'box', paint: 'brush', duplicate: 'copy', check: 'tick', shells: 'shell', talk: 'chat', bye: 'back', move: 'armchair', night: 'moon', cake: 'mug', tea: 'mug', fish: 'ball', gift: 'box', quest: 'flag' };

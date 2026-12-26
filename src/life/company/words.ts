@@ -64,6 +64,10 @@ export const FAREWELL: Lines = {
   pip: ['That was the BEST one.', 'I’m not tired. I’m just lying down standing up.'], oda: ['I’ll see myself down. No pushing.', 'Same again soon, dear. Louder.'],
 };
 export const FAREWELL_ANY = ['That was lovely. Thank you.', 'I should go. I don’t want to, but I should.', 'Lovely evening. Lovely chairs.'];
+export const CALL = {
+  tea: ['Tea’s up. Sit, sit.', 'It’s poured. Who’s having the big cup?', 'Tea. And something flat that was meant to rise.'],
+  supper: ['It’s ready. It’s hot. It’s mostly on the plates.', 'Supper. Sit before it does something else.', 'Come and eat. Bring your own elbows.', 'It’s on the table. Most of it’s on the table.'],
+};
 export const TABLE = ['Pass the salt. No, the other salt.', 'Who made this? I’d like to marry it.', 'Is there more, or was that the more?', 'Elbows. Mine, I mean. They’re in the butter.', 'I’ll have what I’m already having.', 'Nobody talk to me for one minute.', 'To the cook.', 'I’m saving room. I’m not sure for what. More of this.'];
 export const HUMMING = ['♪ Oh, the ferry was late and the kettle was on ♪', '♪ and my love had a hat like a lemon meringue ♪', '♪ dee dum, something something, the sea ♪', '♪ and she never came back for her umbrella ♪', '♪ so roll me home, but not too fast ♪', '♪ I’ve forgotten this bit, but it’s sad ♪', '♪ and we all fell in, and we all got out ♪', '♪ one more time, with the elbows ♪'];
 

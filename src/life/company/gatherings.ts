@@ -20,7 +20,7 @@ import { onFoot } from '@/sim/places';
 import { goRound, meet, worksDuring } from '@/sim/street';
 import type { Occasion } from '../contracts';
 import type { Note, Plan } from './contracts';
-import { ARRIVE, ARRIVE_ANY, CAKES, DISHES, FAREWELL, FAREWELL_ANY, HUMMING, NAMES, NO, ODD, pickOwn, STORIES, TABLE, WELCOME } from './words';
+import { ARRIVE, ARRIVE_ANY, CAKES, CALL, DISHES, FAREWELL, FAREWELL_ANY, HUMMING, NAMES, NO, ODD, pickOwn, STORIES, TABLE, WELCOME } from './words';
 import { venueOf, type Venue } from './venue';
 
 const KEY = 'gather.', NOTE = 'gather.note';
@@ -30,6 +30,9 @@ export const STARTS: Record<Occasion, number[]> = { tea: [570, 660, 810, 960], s
 /** The household starts getting ready this long before. */
 const READY = 75;
 const WALK = 1.35;
+const EATS = new Set<Occasion>(['tea', 'supper', 'party']);
+/** When the cooking starts, in minutes from the hour people were asked for. */
+const DUE = (kind: Occasion): number => (kind === 'supper' ? -66 : -40);
 
 type Phase = 'before' | 'arrive' | 'table' | 'main' | 'after' | 'over';
 /** What need not be saved, because it can be worked out again. */
@@ -123,14 +126,24 @@ export class Gatherings {
       if (g.state === 'over') { if (e > long + 90 || (e > long + 4 && !this.guests(g).length)) { c.game.store.dispatch('gathering.drop', { id: g.id }); this.live.delete(g.id); this.changed(); } continue; }
       if (g.house !== this.s.player.house) { c.game.store.dispatch('gathering.drop', { id: g.id }); this.changed(); continue; }
       if (e >= -100 && !l.checked) { l.checked = true; g = this.askAgain(g); }
+      // Nobody spoils their appetite.
+      if (g.kind === 'supper' && e > -110) for (const id of [...g.coming, ...this.family(g.house).map((r) => r.id)]) { const m = c.minds.get(id); if (m) m.done.supper = g.day; }
       this.send(g, l, e);
+      // Somebody has to put the book down in the end.
+      if (EATS.has(g.kind) && !g.dish && !l.cooking && e > DUE(g.kind) + 14 && e < 0) {
+        const m = this.cookFor(g, (o) => !o.chat && !o.asleep);
+        if (m) { l.cooking = m.id; const g2 = g; c.start(m, (function* (this: Gatherings): Script { yield* standUp(c, m); return yield* this.cook(m, g2, l); }).call(this)); }
+      }
       // Nobody should be asleep or in the bath when the first guest knocks.
       if (e >= -5 && e < long) for (const m of this.hosts(g)) if (m.kind !== 'order' && !m.actor.held && l.cooking !== m.id && (m.asleep || (m.actor.using && e < 2 && !l.ready.has(`up:${m.id}`)))) { l.ready.add(`up:${m.id}`); c.start(m, standUp(c, m)); }
       if (g.state === 'planned' && e >= 0) {
         g = this.keep(g.id, (p) => { p.state = 'on'; }) ?? g;
         c.game.bus.emit('gathering.start', { id: g.id, kind: g.kind });
       }
-      if (g.state === 'on' && this.phase(g) === 'table') this.tableTalk(g, l);
+      if (g.state === 'on' && this.phase(g) === 'table') {
+        if (!l.ready.has('called')) this.call(g, l);
+        this.tableTalk(g, l);
+      }
       if (e >= long) this.finish(g);
     }
   }
@@ -152,8 +165,9 @@ export class Gatherings {
       const from = m?.actor.house ? jettyEnd(houseOf(c, m.actor.house)!) : m ? m.actor : houseOf(c, resident(c, id)?.home ?? null) ? jettyEnd(houseOf(c, resident(c, id)!.home)!) : quayEnd(id);
       // Down their own stairs, along the jetty and up ours; wheels take the long way round.
       const own = m?.actor.house ? (m.wheels ? 17 : 9) : 0;
-      if (e < i * 4 - 8 - own - onFoot(from, jettyEnd(h)) / WALK) continue;
-      if (m && (m.kind === 'order' || m.actor.held || m.chat)) continue;
+      const late = e - (i * 4 - 8 - own - onFoot(from, jettyEnd(h)) / WALK);
+      // They finish what they were saying first, but not everything they were going to say.
+      if (late < 0 || (m && (m.kind === 'order' || m.actor.held || (m.chat && late < 5)))) continue;
       if (!m) { if (c.absent(id) || !meet(c, id)) continue; m = c.appear(id, quayEnd(id)) ?? undefined; }
       if (!m) continue;
       l.sent.add(id);
@@ -210,15 +224,15 @@ export class Gatherings {
     return null;
   }
 
+  /** The best cook in the house who could start now. */
+  private cookFor(g: Plan, free: (m: Mind) => boolean = () => true): Mind | undefined {
+    const c = this.c;
+    return this.hosts(g).filter((o) => !o.actor.held && o.kind !== 'order' && free(o)).sort((a, b) => cooks(resident(c, b.id)!) - cooks(resident(c, a.id)!) || (a.id < b.id ? -1 : 1))[0];
+  }
   /** Before anyone comes: somebody cooks, somebody sees to the table, and somebody sweeps where it was already clean. */
   private prepare(m: Mind, g: Plan, l: Live, e: number): Script | null {
-    const c = this.c, v = this.venue(g), eats = g.kind === 'supper' || g.kind === 'tea' || g.kind === 'party';
-    if (eats && !g.dish && (!l.cooking || !c.minds.has(l.cooking))) {
-      const best = this.hosts(g).filter((o) => !o.actor.held && o.kind !== 'order').sort((a, b) => cooks(resident(c, b.id)!) - cooks(resident(c, a.id)!) || (a.id < b.id ? -1 : 1))[0];
-      const due = g.kind === 'supper' ? -66 : -40;
-      // The best cook if they are free. If they are deep in a book, whoever is not.
-      if (e > due && (best === m || (e > due + 8 && resident(c, m.id)!.body.age !== 'child'))) { l.cooking = m.id; return this.cook(m, g, l); }
-    }
+    const c = this.c, v = this.venue(g);
+    if (EATS.has(g.kind) && !g.dish && (!l.cooking || !c.minds.has(l.cooking)) && e > DUE(g.kind) && (this.cookFor(g) === m || (e > DUE(g.kind) + 8 && resident(c, m.id)!.body.age !== 'child'))) { l.cooking = m.id; return this.cook(m, g, l); }
     if (e < -30 || e >= 0) return null;
     if (!l.ready.has('table') && (g.kind === 'supper' || g.kind === 'tea')) {
       const lay = usesHere(c, m, (u) => u.id === 'lay')[0];
@@ -234,7 +248,7 @@ export class Gatherings {
     let done = false;
     try {
       for (const u of usesHere(c, m, (x) => x.anim === 'cook').sort((a, b) => Number(b.use.id === 'cook') - Number(a.use.id === 'cook'))) {
-        if (yield* useItem(c, m, u.it.id, u.use.id, { minutes: g.kind === 'supper' ? 34 : 18, doing: g.kind === 'supper' ? `Cooking for ${COUNT[n] ?? n}` : `Baking ${/^a |^toast/.test(dish) ? dish : `some ${dish}`}`, gives: { purpose: 22, company: 6 } })) { done = true; break; }
+        if (yield* useItem(c, m, u.it.id, u.use.id, { busy: true, minutes: g.kind === 'supper' ? 34 : 18, doing: g.kind === 'supper' ? `Cooking for ${COUNT[n] ?? n}` : `Baking ${/^a |^toast/.test(dish) ? dish : `some ${dish}`}`, gives: { purpose: 22, company: 6 } })) { done = true; break; }
       }
       return done;
     } finally {
@@ -250,7 +264,7 @@ export class Gatherings {
     m.gain = { company: 20 };
     c.says(m.id, c.rand() < 0.75 ? this.any(pickOwn(ARRIVE, m.id, ARRIVE_ANY)) : greetingFor(c, m.id), 'happy');
     // Clear of the gangway first, for whoever is behind.
-    const p = v && nav && freeSpot(c, m, { x: nav.gangway.x + (v.floor.x - nav.gangway.x) * 0.55, z: nav.gangway.z + (v.floor.z - nav.gangway.z) * 0.55, y: 0 }, 2.4, (x, z) => !nav.wayAt(x, z) && Math.hypot(x - nav.gangway.x, z - nav.gangway.z) > 1.3);
+    const to = v && this.heart(g, v), p = to && nav && freeSpot(c, m, { x: nav.gangway.x + (to.x - nav.gangway.x) * 0.55, z: nav.gangway.z + (to.z - nav.gangway.z) * 0.55, y: 0 }, 2.4, (x, z) => !nav.wayAt(x, z) && Math.hypot(x - nav.gangway.x, z - nav.gangway.z) > 1.3);
     if (p) yield* walkTo(c, m, p);
     const host = this.hosts(g).filter((o) => !o.chat && !o.asleep && !o.actor.held && o.kind === 'auto').sort((a, b) => far(a, m) - far(b, m))[0];
     if (host) {
@@ -303,6 +317,8 @@ export class Gatherings {
   /* ---------- Things people do there ---------- */
   /** Talk to somebody new, or stand about with something warm. */
   private *mingle(m: Mind, g: Plan, l: Live): Script {
+    // A wave may have held them up since this was decided, and supper called meanwhile.
+    if (this.now(g) === 'table') return true;
     const c = this.c, s = this.s, around = this.present(g).filter((o) => o !== m && !o.chat && !o.asleep && !o.actor.held && o.kind === 'auto' && o.light);
     // A quarrel between two guests does not often last past the second slice.
     const row = rowsOf(s, m.id)[0], foe = row && around.find((o) => o.id === row.a || o.id === row.b);
@@ -316,13 +332,23 @@ export class Gatherings {
     if (!v || !nav) return false;
     const seat = c.rand() < 0.4 ? usesHere(c, m, (u, it) => u.anim === 'sit-relax' && items.find(it.def)?.category === 'seating' && this.reaches(m, it.at.kind === 'room' ? it.at.id : null))[0] : undefined;
     if (seat && !m.wheels) { yield* useItem(c, m, seat.it.id, seat.use.id, { until: ((end: number, was: Phase) => () => c.now() > end || this.now(g) !== was)(c.now() + 14, this.phase(g)), going: 'Off to sit down with a cup', doing: 'Sitting down with a full cup', gives: { rest: 12, company: 14 } }); return true; }
-    const p = freeSpot(c, m, { x: v.floor.x + (c.rand() - 0.5) * 3, z: v.floor.z + (c.rand() - 0.5) * 2.4, y: v.floor.y }, 2, (x, z) => !nav.wayAt(x, z));
+    const by = this.heart(g, v), p = freeSpot(c, m, { x: by.x + (c.rand() - 0.5) * 3.4, z: by.z + (c.rand() - 0.5) * 2.8, y: by.y }, 2, (x, z) => !nav.wayAt(x, z));
     if (p) yield* walkTo(c, m, p);
     const o = around[Math.floor(c.rand() * around.length)];
     yield* face(m, o ? angleTo(m.actor, o.actor) : angleTo(m.actor, v.floor));
     m.actor.anim = 'drink'; m.actor.doing = this.any(['Holding a warm mug with both hands', 'Admiring the biscuits', 'Between conversations', 'Listening to three things at once']); m.gain = { company: 16, rest: 5 };
     try { yield* wait(5 + c.rand() * 5); } finally { m.gain = {}; m.actor.anim = 'idle'; }
     return true;
+  }
+  /** Where people gather: round the table if there is food coming, and on the open floor otherwise. */
+  private heart(g: Plan, v: Venue): { x: number; z: number; y: number } {
+    if ((g.kind !== 'supper' && g.kind !== 'tea') || !v.table) return v.floor;
+    return this.board(g, v) ?? v.floor;
+  }
+  /** The largest table in the room where they eat. */
+  private board(g: Plan, v: Venue) {
+    const h = v.table ? houseOf(this.c, g.house) : undefined;
+    return h && Object.values(h.items).filter((i) => items.find(i.def)?.category === 'tables' && i.at.kind === 'room' && i.at.id === v.table).map((i) => v.nav.boxes.get(i.id)).filter((b) => b !== undefined).sort((a, b) => b.w * b.d - a.w * a.d)[0];
   }
   private reaches(m: Mind, room: Id | null): boolean {
     const nav = navFor(this.c, m), here = nav?.nearest(m.perch ?? m.actor, m.wheels, 1.2);
@@ -334,17 +360,26 @@ export class Gatherings {
     if (!v) return false;
     if (v.table === null && v.shut && !g.out) this.keep(g.id, (p) => { p.out = true; });
     const chairs = tableSeats(c, m).filter(({ it }) => items.find(it.def)?.category === 'seating' && (it.at.kind === 'room' ? it.at.id : null) === v.table && this.reaches(m, v.table));
-    const soft = tea || !chairs.length ? usesHere(c, m, (u, it) => u.anim === 'sit-relax' && items.find(it.def)?.category === 'seating' && this.reaches(m, it.at.kind === 'room' ? it.at.id : null) && (v.table !== null || (it.at.kind === 'room' ? it.at.id : null) === v.floor.room)) : [];
+    const soft = tea || !chairs.length ? usesHere(c, m, (u, it) => u.anim === 'sit-relax' && items.find(it.def)?.category === 'seating' && this.reaches(m, it.at.kind === 'room' ? it.at.id : null) && (v.table !== null || !v.shut || (it.at.kind === 'room' ? it.at.id : null) === v.floor.room)) : [];
     // A wheelchair brings its own seat, so leave the chairs for those who need one.
     if (!m.wheels) for (const s of (tea ? [...chairs.slice(0, 2), ...soft, ...chairs.slice(2)] : [...chairs, ...soft]).slice(0, 10)) if (!taken(c, m, s.it.id, s.it.def, s.use) && (yield* useItem(c, m, s.it.id, s.use.id, { until: on, anim: tea ? 'drink' : 'eat', going: tea ? 'Finding a seat, cup first' : 'Finding a place at the table', doing, gives }))) return true;
     // No chair left: a place by the table, plate in hand.
-    const h = houseOf(c, g.house)!, table = v.table ? Object.values(h.items).filter((i) => items.find(i.def)?.category === 'tables' && i.at.kind === 'room' && i.at.id === v.table).map((i) => v.nav.boxes.get(i.id)).filter((b) => b !== undefined).sort((a, b) => b.w * b.d - a.w * a.d)[0] : undefined;
-    const by = table ?? v.floor, turn = c.rand() * Math.PI * 2, p = freeSpot(c, m, { x: by.x + Math.sin(turn) * 1.2, z: by.z + Math.cos(turn) * 1.2, y: table ? table.y : v.floor.y }, 2.6, (x, z) => { const d = Math.hypot(x - by.x, z - by.z); return d > 0.8 && !v.nav.wayAt(x, z); });
+    const table = this.board(g, v);
+    const by = table ?? v.floor, turn = c.rand() * Math.PI * 2, p = freeSpot(c, m, { x: by.x + Math.sin(turn) * 1.2, z: by.z + Math.cos(turn) * 1.2, y: table ? table.y : v.floor.y }, 2.6, (x, z) => { const d = Math.hypot(x - by.x, z - by.z); return d > 0.8 && !v.nav.wayAt(x, z) && (!!table || !!v.floor.room || !v.nav.roomAt(x, z)); });
+    m.actor.doing = v.shut ? 'Carrying a plate out to the deck' : 'Looking for a place to put a plate';
     if (p) yield* walkTo(c, m, p);
     yield* face(m, angleTo(m.actor, by));
     m.gain = { ...gives, rest: 8 }; m.light = false; m.actor.doing = m.wheels ? doing : tea ? doing : `${doing}, standing up`;
     try { while (!on()) { m.actor.anim = tea ? 'drink' : 'eat'; yield* wait(4, () => { if (!m.chat && m.actor.anim === 'idle') m.actor.anim = tea ? 'drink' : 'eat'; }); } } finally { m.gain = {}; m.light = true; m.actor.anim = 'idle'; }
     return true;
+  }
+  /** "It's ready." The only sentence that can end a conversation. */
+  private call(g: Plan, l: Live): void {
+    const c = this.c, by = (g.cook && this.hosts(g).find((m) => m.id === g.cook)) || this.hosts(g)[0];
+    l.ready.add('called');
+    if (!by) return;
+    c.says(by.id, this.any(CALL[g.kind === 'tea' ? 'tea' : 'supper']), 'happy');
+    for (const m of this.present(g)) if (m.chat && m.kind === 'auto' && !m.actor.held) c.interrupt(m);
   }
   /** Talk goes round the table without anybody getting up. */
   private tableTalk(g: Plan, l: Live): void {
@@ -496,9 +531,9 @@ export class Gatherings {
     const title = `${dayName(g.day)}, ${tideName(g.from)}`, wrap = (text: string, went: number) => ({ went, note: { id: g.id, kind: g.kind, day: g.day, title, text, seen: false } });
     if (!came.length || !v) return wrap(`Nobody could get away in the end, so it was ${NAMES[g.kind].of} for the household. There was a great deal of cake. It was, quietly, very nice.`, 0.4);
     const dark = g.to > 1190, seated = g.kind === 'supper' ? v.chairs : v.chairs + v.soft, needSeats = Math.max(1, n - [...came, ...this.family(g.house).map((r) => r.id)].filter((id) => c0(this.c, id)).length);
-    const parts: { v: number; good: string; bad: string; weight: number }[] = [];
+    const parts: { v: number; good: string; bad: string; weight: number; short?: boolean }[] = [];
     const eats = g.kind !== 'story' && g.kind !== 'music';
-    if (g.kind !== 'party') parts.push({ v: Math.min(1, seated / needSeats), weight: 2, good: 'Everybody had somewhere to sit, and some people had two places.', bad: `There ${seated === 1 ? 'was one chair' : seated ? `were ${COUNT[seated] ?? seated} chairs` : 'were no chairs'} between ${COUNT[n] ?? n} of them, so sitting became a thing you took turns at, like whist.` });
+    if (g.kind !== 'party') parts.push({ v: Math.min(1, seated / needSeats), short: seated < needSeats, weight: 2, good: 'Everybody had somewhere to sit, and some people had two places.', bad: `There ${seated === 1 ? 'was one chair' : seated ? `were ${COUNT[seated] ?? seated} chairs` : 'were no chairs'} between ${COUNT[n] ?? n} of them, so sitting became a thing you took turns at, like whist.` });
     if (eats) parts.push({ v: g.cook ? 1 : 0.35, weight: 2, good: g.cook && g.dish ? `${name(g.cook)} made ${g.dish.replace(`${name(g.cook)}’s `, 'the ')}, and there was none left to argue about.` : '', bad: 'Nobody got as far as the cooker, so it was sandwiches, and the sandwiches were praised.' });
     if (g.kind === 'party' || g.kind === 'music') parts.push({ v: Math.min(1, v.floor.spots.length / (n * 1.6)), weight: 2, good: `There was room to dance on the ${v.floor.name}, so people did, including some who had said they wouldn’t.`, bad: `The ${v.floor.name} was a tight fit, so everybody danced the same dance, because they had to.` });
     if (dark) parts.push({ v: Math.min(1, v.lamps / 3), weight: 1.2, good: 'With the lamps lit, the whole house looked like somewhere you would row towards.', bad: 'It got dark and nobody wanted to be the one to say so. A lamp or two would not go amiss. Nor would the moon, which came.' });
@@ -507,13 +542,13 @@ export class Gatherings {
     const mood = came.reduce((t, id) => t + (s.residents[id].needs.company + s.residents[id].needs.rest) / 200, 0) / came.length, weight = parts.reduce((t, p) => t + p.weight, 0) + 1.5;
     const went = Math.max(0.3, Math.min(1, (parts.reduce((t, p) => t + p.v * p.weight, 0) + mood * 1.5) / weight));
     const names = came.map(name), open = { tea: `${among(names)} came for tea and stayed for the second pot.`, supper: `${among(names)} came to supper, and the talk went round faster than the salt.`, party: `${among(names)} came to the party, and so did some of the noise from the next jetty.`, story: `${among(names)} came to listen.`, music: `${among(names)} came for the music, and mostly they were it.` }[g.kind];
-    const said: string[] = [open], good = parts.filter((p) => p.v >= 0.75 && p.good).sort((a, b) => b.weight - a.weight), bad = parts.filter((p) => p.v < 0.6 && p.bad).sort((a, b) => a.v - b.v);
+    const said: string[] = [open], good = parts.filter((p) => p.v >= 0.75 && !p.short && p.good).sort((a, b) => b.weight - a.weight), bad = parts.filter((p) => (p.v < 0.6 || p.short) && p.bad).sort((a, b) => a.v - b.v);
     const story = g.tales.find((t) => t.startsWith('story:'))?.split(':'), song = g.tales.find((t) => t.startsWith('song:'))?.split(':');
     if (story) said.push(`${name(story[1])} told ${story[2]}.`); if (song) said.push(`${name(song[1])} sang, and nobody hid.`);
     if (good[0]) said.push(good[0].good); if (bad[0]) said.push(bad[0].bad); else if (good[1] && said.length < 4) said.push(good[1].good);
     const peace = g.tales.find((t) => t.startsWith('made-up:'))?.split(':');
     if (peace) said.push(`${name(peace[1])} and ${name(peace[2])} made it up by the coats.`);
-    const a = came[rnd('a', came.length)], rest = [...came, ...this.family(g.house).map((r) => r.id)].filter((id) => id !== a), b = rest[rnd('b', rest.length)] ?? a, odd = ODD[g.kind].filter((o) => !(g.tales.length && /goat/.test(o) && story?.[2]?.includes('goat')));
+    const heard = came.filter((id) => id !== story?.[1]), a = heard[rnd('a', heard.length)] ?? came[0], rest = [...came, ...this.family(g.house).map((r) => r.id)].filter((id) => id !== a), b = rest[rnd('b', rest.length)] ?? a, odd = ODD[g.kind].filter((o) => !(g.tales.length && /goat/.test(o) && story?.[2]?.includes('goat')));
     said.push(odd[rnd('odd', odd.length)].replaceAll('{a}', name(a)).replaceAll('{b}', name(b)));
     return wrap(said.join(' '), went);
   }
