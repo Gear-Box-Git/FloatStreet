@@ -3,6 +3,7 @@ import type { Game } from '@/core/game';
 import type { ClothingLayer, GameState, House, Id, Look, Occasion, Outfit, PlacedItem, Resident, Room, WornPiece } from '@/core/types';
 import { deriveLayout, itemBox } from '@/build/layout';
 import { cloneLook, clothing, items, rooms, type ItemCategory } from '@/data/defs';
+import { hexOf } from '@/data/palette';
 import { colourWord } from '@/sim/words';
 import type { Effect, GoalStatus } from './contracts';
 
@@ -25,6 +26,8 @@ export function nearWindow(h: House, it: PlacedItem, reach: number): boolean {
   }));
 }
 export const worn = (s: Readonly<GameState>, who: Id, layer: ClothingLayer): WornPiece | undefined => { const r = s.residents[who]; return r?.outfits[r.wearing]?.[layer] ?? r?.outfits.everyday?.[layer]; };
+/** Just what can be seen on them, so a coat that has been taken off does not count. `outfitOf` fills gaps from their everyday clothes. */
+export const dressed = (s: Readonly<GameState>, who: Id): Outfit => { const r = s.residents[who]; return r?.outfits[r.wearing] ?? r?.outfits.everyday ?? {}; };
 /** Everything they have on. */
 export const outfitOf = (s: Readonly<GameState>, who: Id) => { const r = s.residents[who]; return r ? { ...r.outfits.everyday, ...r.outfits[r.wearing] } : {}; };
 export { colourWord };
@@ -89,10 +92,14 @@ export const inPlace = (h: House, place: Id | 'deck' | 'roof'): PlacedItem[] => 
 export const hasTag = (i: PlacedItem, ...tags: string[]): boolean => { const d = items.find(i.def); return !!d?.tags?.some((t) => tags.includes(t)); };
 /** Somewhere a grown person could spend the night. */
 export const isBed = (i: PlacedItem): boolean => isA(i, 'beds') && !!items.find(i.def)?.uses?.some((u) => u.anim === 'sleep');
+/** The same, and long enough for their feet. A cot is a bed too. */
+export const isGrownBed = (i: PlacedItem): boolean => isBed(i) && !hasTag(i, 'child');
 /** How many people could sit on these. */
 export const seatCount = (list: PlacedItem[]): number => list.filter(canSit).reduce((n, i) => n + (/sofa/.test(i.def) ? 3 : /bench|loveseat|settee/.test(i.def) ? 2 : 1), 0);
 /** Others in the same room or on the same deck, within reach. */
 export const near = (h: House, it: PlacedItem, reach = 2.3): PlacedItem[] => all(h).filter((i) => i.id !== it.id && placeOf(i) === placeOf(it) && apart(h, i, it) < reach);
+/** Turned towards it, more or less. */
+export const faces = (h: House, a: PlacedItem, b: PlacedItem): boolean => { const [p, q] = [itemBox(h, a), itemBox(h, b)], far = Math.hypot(q.x - p.x, q.z - p.z) || 1; return ((q.x - p.x) * Math.sin(p.rot) + (q.z - p.z) * Math.cos(p.rot)) / far > 0.7; };
 export const onTopOf = (h: House, it: PlacedItem): PlacedItem[] => all(h).filter((i) => i.on === it.id);
 
 /* ---------- Colours, prints and clothes ---------- */
@@ -106,6 +113,14 @@ export function theme(looks: Look[]): { colour: string; count: number } {
 }
 const BRIGHT = new Set('coral marigold red orange sun lemon lagoon rose violet lilac blue peach amber salmon mint sky'.split(' '));
 export const isBright = (l: Look): boolean => l.c.some((c) => BRIGHT.has(c) || c.startsWith('#'));
+const channels = (colour: string): number[] => [1, 3, 5].map((i) => parseInt(hexOf(colour).slice(i, i + 2), 16) / 255);
+/** 0 is a coal hole at night, 1 is a clean sheet. */
+export const lightness = (colour: string): number => { const [r, g, b] = channels(colour); return r * 0.299 + g * 0.587 + b * 0.114; };
+/** A colour you could hear from across the harbour. Stricter than `isBright`, and works for hand-mixed colours. */
+export const isLoud = (colour: string): boolean => {
+  const c = channels(colour), hi = Math.max(...c), lo = Math.min(...c), mid = (hi + lo) / 2;
+  return hi > lo && (hi - lo) / (1 - Math.abs(2 * mid - 1)) >= 0.5 && mid > 0.3 && mid < 0.73;
+};
 /** What someone has laid out for an occasion, or nothing if they would go in everyday clothes. */
 export const outfitFor = (s: Readonly<GameState>, who: Id, when: Occasion): Outfit | undefined => s.residents[who]?.outfits[when];
 /** Put clothes on somebody as part of the story. Any piece of that layer will do if the named one has gone. */
@@ -114,6 +129,10 @@ export const putOn = (who: Id, layer: ClothingLayer, def: string, look: Look): E
     const id = clothing.has(def) ? def : clothing.all().find((c) => c.layer === layer)?.id;
     if (id) game.store.dispatch('sim.write', { apply: (s) => { const r = s.residents[who]; if (r) (r.outfits[r.wearing] ??= { ...r.outfits.everyday })[layer] = { def: id, look: cloneLook(look) }; } });
   },
+});
+/** Change someone into their clothes for an occasion, so the dressing screen opens on the right ones. */
+export const dressFor = (who: Id, when: Occasion): Effect => ({
+  do: 'run', fn: (game) => void game.store.dispatch('sim.write', { apply: (s) => { const r = s.residents[who]; if (r) { r.outfits[when] ??= JSON.parse(JSON.stringify(r.outfits.everyday ?? {})) as Outfit; r.wearing = when; } } }),
 });
 export const takeOff = (who: Id, layer: ClothingLayer): Effect => ({ do: 'run', fn: (game) => void game.store.dispatch('sim.write', { apply: (s) => { for (const o of Object.values(s.residents[who]?.outfits ?? {})) if (o) delete o[layer]; } }) });
 /** Put something in the storage chest, unless it is there or out in the house already. */
