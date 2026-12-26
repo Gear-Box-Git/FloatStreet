@@ -7,7 +7,7 @@ piece({
   id: 'easel', name: 'Easel', category: 'fun', mount: 'floor', price: 42,
   parts: ['Easel', 'Picture', 'Paint'], look: look('oak', 'lagoon', 'coral'), ...sized(canvas),
   sliders: [{ id: 'height', name: 'Height', def: 0.5 }, { id: 'canvas', name: 'Canvas', def: 0.5, low: 'Postcard', high: 'Grand' }],
-  uses: [{ id: 'paint', label: 'Paint the harbour', anim: 'work-hands', spot: { x: 0.05, z: 0.72 }, face: Math.PI, gives: { purpose: 20 }, minutes: 90 }], tags: ['art'],
+  uses: [{ id: 'paint', label: 'Paint the harbour', anim: 'paint', spot: { x: 0.05, z: 0.72 }, face: Math.PI, gives: { purpose: 20 }, minutes: 90 }], tags: ['art'],
 }, (k) => {
   const { w, h } = canvas(k.look.shape), wood = { surface: 'wood', colour: 0, sides: 8 } as const, cw = w - 0.06, ch = cw * 0.8, y = 0.72 + ch / 2, a = -0.14, z = (Y: number) => 0.2 + (Y - 0.7) * Math.tan(a);
   for (const s of [-1, 1]) k.tube([[s * 0.29, 0, 0.29], [s * 0.05, h - 0.03, z(h) - 0.02]], 0.017, wood);

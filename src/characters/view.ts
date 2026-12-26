@@ -104,7 +104,7 @@ export class Person implements CharacterView {
     if (!this.level) for (const x of this.meshes) if (x.morphTargetInfluences) f.weights.forEach((y, i) => { x.morphTargetInfluences![i] = y; });
     for (const h of this.held) {
       p.world(`hand${h.side}`, v, q); const s = h.side === 'L' ? 1 : -1; v.add(w.set(-s * 0.03, -m.hand * 0.52, 0.012).applyQuaternion(q)); h.o.position.copy(v); h.o.rotation.set(0, 0, 0);
-      if (h.id === 'book') { h.o.position.x = 0; h.o.position.y += 0.03; h.o.rotation.x = 0.72; } else if (h.id === 'box') h.o.position.x = 0; else if (h.id === 'mug') h.o.rotation.set(-1.1 * step(m.chin[1] + p.hips.y - m.hip[1] - 0.16, m.chin[1] + p.hips.y - m.hip[1] - 0.02, v.y), Math.PI, 0); else if (h.id === 'spanner') h.o.quaternion.copy(q); else if (h.id === 'can') h.o.rotation.x = 0.5 * Math.max(0, Math.sin(this.t * 1.5)); else if (h.id === 'bowl') h.o.position.y += 0.02;
+      if (h.id === 'book') { h.o.position.x = 0; h.o.position.y += 0.03; h.o.rotation.x = 0.72; } else if (h.id === 'box' || h.id === 'squeezebox' || h.id === 'knitting') h.o.position.x = 0; else if (h.id === 'mug') h.o.rotation.set(-1.1 * step(m.chin[1] + p.hips.y - m.hip[1] - 0.16, m.chin[1] + p.hips.y - m.hip[1] - 0.02, v.y), Math.PI, 0); else if (h.id === 'spanner') h.o.quaternion.copy(q); else if (h.id === 'can') h.o.rotation.x = 0.5 * Math.max(0, Math.sin(this.t * 1.5)); else if (h.id === 'bowl') h.o.position.y += 0.02;
       if (h.id === 'cane') { const lift = v.y - (CANE + 0.02) * m.k; if (lift < 0.12) h.o.position.y = Math.max(v.y - 0.02, CANE * m.k); }
     }
   }
