@@ -1,0 +1,71 @@
+import type { BufferGeometry } from 'three';
+import type { ClothingLayer, Outfit, Resident } from '@/core/types';
+import { clothing, hairs, type Customisable } from '@/data/defs';
+import { buildBody, type BodySurf } from './body';
+import { Buf, rgb, tint, type RGB } from './buf';
+import { Barber, hairStyles } from './barber';
+import { buildEyes, buildHead, EXPRESSIONS, headSurf, type HeadPart } from './head';
+import { makeRig, measure, type Measures, type Rig } from './rig';
+import { garments, Tailor } from './tailor';
+
+/** Turns a resident into meshes. No screen needed, so tests can check fit and budgets. */
+export const TAGS = ['skin', 'hair', 'beard', 'hat', 'scarf', 'top', 'coat', 'legs', 'shoes', 'glasses', 'dress', 'aid'] as const;
+export type Tag = (typeof TAGS)[number];
+export interface Part { /** `people:skin` or `art:fabric|stripe`. */ key: string; geometry: BufferGeometry }
+export interface Built { parts: Part[]; m: Measures; rig: Rig }
+
+const defaults = (d?: Customisable) => Object.fromEntries((d?.sliders ?? []).map((s) => [s.id, s.def]));
+export const outfitOf = (r: Resident): Outfit => r.outfits[r.wearing] ?? r.outfits.everyday ?? {};
+/** Layers that show, outermost first, so what they cover can be left out. */
+const ORDER: ClothingLayer[] = ['scarf', 'coat', 'dress', 'top', 'legs', 'shoes', 'hat', 'glasses'];
+const LEVEL: Record<ClothingLayer, number> = { scarf: 0, coat: 0.016, dress: 0, top: 0.004, legs: 0, shoes: 0, hat: 0, glasses: 0 };
+
+interface Bare { bs: BodySurf; heads: HeadPart[]; m: Measures; rig: Rig }
+const bare = new Map<string, Bare>();
+/** Bodies are kept for a while: changing a shirt should not sculpt a face again. */
+function bareBody(r: Resident): Bare {
+  const key = JSON.stringify([r.body, r.hair.look.c[0]]), hit = bare.get(key); if (hit) return hit;
+  const m = measure(r.body), rig = makeRig(m), bs = buildBody(m, rig), skin = { base: rgb(r.body.skin), hair: rgb(r.hair.look.c[0]), brow: tint(rgb(r.hair.look.c[0], -0.25), rgb(r.body.skin, -0.6), 0.2) };
+  const heads = [{}, ...EXPRESSIONS.map((e) => ({ [e]: 1 }))].map((x) => buildHead(r.body, m, bs, x, skin)), b = { bs, heads, m, rig };
+  bare.set(key, b); if (bare.size > 14) bare.delete(bare.keys().next().value!);
+  return b;
+}
+
+export function buildPerson(r: Resident): Built {
+  const { bs, heads, m, rig } = bareBody(r), skin = rgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
+  const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
+  for (const layer of ORDER) {
+    const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
+    const def = clothing.get(p.def); t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' && out.top?.def === 'top-jumper' ? 0.008 : 0)); garments.get(p.def).cut(t); t.end();
+  }
+
+  /* Skin: everything cloth does not already hide. */
+  const s = new Buf(), nailC = tint(skin, [Math.min(1, skin[0] * 1.35 + 0.1), skin[1] * 1.2 + 0.05, skin[2] * 1.2 + 0.05], 0.55), palm: RGB = tint(skin, [0.72, 0.42, 0.3], 0.42), low = m.shoulder[1] - (m.upper + m.fore) * 0.2; void low;
+  const hiddenV = new Uint8Array(bs.p.length), mark = (rows: number[][], at: number[], part: Parameters<Tailor['hidden']>[0]) => rows.forEach((row, i) => row.forEach((id, c) => { if (id >= 0 && c < row.length - 1 && t.hidden(part, part === 'torso' ? i : at[i], c)) hiddenV[id] = 1; }));
+  mark(bs.torso.rows, bs.torso.at, 'torso'); for (const i of [0, 1] as const) { mark(bs.arms[i].rows.slice(1), bs.arms[i].at.slice(1), i ? 'armR' : 'armL'); mark(bs.legs[i].rows.slice(1), bs.legs[i].at.slice(1), i ? 'legR' : 'legL'); }
+  if (out.shoes) bs.feet.flat(2).forEach((i) => { hiddenV[i] = 1; });
+  if (out.legs || out.dress) bs.crotch.flat().forEach((i) => { hiddenV[i] = 1; });
+  const handSet = new Set(bs.hands.flat(2)), start = bs.arms.map((a) => a.rows[a.rows.length - 1]);
+  bs.p.forEach((p, i) => {
+    let c = skin; if (bs.nails.has(i)) c = nailC;
+    else if (handSet.has(i) && !start.some((r) => r.includes(i))) c = tint(skin, palm, Math.max(0, -bs.n[i][0] * Math.sign(p[0]) * 0.75 - bs.n[i][1] * 0.35));
+    s.v(p, c, bs.w[i]);
+  });
+  for (const q of bs.quads) if (!q.every((i) => hiddenV[i])) s.quad(q[0], q[1], q[2], q[3]);
+  const h0 = heads[0], n = s.verts.length, full = hat === 'hide' || !!hairStyles.find(r.hair.def), veil = hat === 'hide';
+  h0.p.forEach((p, i) => s.v(p, h0.c[i], h0.w[i]));
+  h0.faces.forEach((f, i) => { if (full && h0.scalp[i]) return; if (veil && f.every((j) => (h0.p[j][2] - m.chin[2]) / head.scale < 2.2)) return; if (f.length === 3) s.tri(f[0] + n, f[1] + n, f[2] + n); else s.quad(f[0] + n, f[1] + n, f[2] + n, f[3] + n); });
+  EXPRESSIONS.forEach((e, k) => heads[k + 1].p.forEach((p, i) => { const q = h0.p[i]; s.morph(e, i + n, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]); }));
+  parts.push({ key: 'people:skin', geometry: s.geometry([...EXPRESSIONS]) });
+  const eyes = new Buf(); buildEyes(eyes, r.body, m); parts.push({ key: 'people:eyes', geometry: eyes.geometry() });
+
+  /* Hair */
+  const hair = new Buf(), curl = new Buf();
+  for (const [h, tag] of [[hat === 'hide' ? null : r.hair, 'hair'], [r.beard, 'beard']] as const) {
+    if (!h || !hairStyles.has(h.def)) continue;
+    const b = new Barber(head, h.look, defaults(hairs.find(h.def)), skin, TAGS.indexOf(tag), tag === 'hair' && hat && hat !== 'hide' ? hat : null); hairStyles.get(h.def).grow(b); hair.append(b.straight); curl.append(b.curly);
+  }
+  if (hair.tris.length) parts.push({ key: 'people:hair', geometry: hair.geometry() }); if (curl.tris.length) parts.push({ key: 'people:curl', geometry: curl.geometry() });
+  for (const [key, b] of t.bufs) if (b.tris.length) parts.push({ key: `art:${key}`, geometry: b.geometry() });
+  return { parts, m, rig };
+}
