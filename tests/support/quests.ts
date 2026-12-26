@@ -50,6 +50,9 @@ export function readyFor(quest: string): GameState {
   return s;
 }
 
+/** Presents from earlier quests that this way makes use of. */
+export const owns = (...keys: string[]) => (s: GameState): void => { for (const k of keys) s.unlocks[k] = true; };
+
 /** Plays each way, then checks that every answer was given and that every line somebody wrote can be heard. */
 export function playQuest(quest: string, ways: Ways, before?: (s: GameState) => void): void {
   const q = quests.get(quest), seen = new Set<string>();

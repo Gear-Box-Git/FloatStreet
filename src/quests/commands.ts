@@ -62,6 +62,7 @@ defineCommand('quest.offer', {}, (s, a) => {
   const def = quests.find(a.quest);
   if (!def || s.quests[a.quest]) return reject('Already offered.');
   s.quests[a.quest] = { status: 'offered', step: def.steps[0].id, answer: null, vars: {}, startedDay: s.clock.day };
+  s.facts['quests.offered'] = s.clock.day * 1440 + s.clock.minute;
   for (const v of def.visitors ?? []) s.facts[`visit.${v}`] = s.player.house;
 });
 defineCommand('quest.begin', {}, (s, a) => {
@@ -70,7 +71,10 @@ defineCommand('quest.begin', {}, (s, a) => {
   const q = (s.quests[a.quest] ??= { status: 'offered', step: def.steps[0].id, answer: null, vars: {}, startedDay: s.clock.day });
   if (q.status !== 'offered') return reject('Already begun.');
   q.status = 'active'; q.startedDay = s.clock.day;
+  // Whatever was begun last is what they are doing.
+  s.facts['quests.pin'] = a.quest;
 });
+defineCommand('quest.pin', {}, (s, a) => { if (!s.quests[a.quest] || s.quests[a.quest].status === 'done') return reject('That one is finished.'); s.facts['quests.pin'] = a.quest; });
 defineCommand('quest.answer', {}, (s, a) => {
   const q = s.quests[a.quest], def = quests.find(a.quest);
   if (!q || !def?.answers.some((x) => x.id === a.answer)) return reject('That is not one of the answers.');

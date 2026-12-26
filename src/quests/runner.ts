@@ -6,6 +6,9 @@ type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string
 const HOLD = 'talk';
 /** Game minutes of peace between one favour and the next. */
 const PEACE = 240;
+const FIRST = 'oda-front-step';
+/** Parts of a story are days apart, so when one is ready it goes ahead of the favours. */
+const RANK = { story: 0, project: 1, favour: 2 } as const;
 
 /** Runs every quest from its data. The save holds where each one has got to, so nothing here needs saving. */
 export class Runner implements QuestService {
@@ -13,7 +16,7 @@ export class Runner implements QuestService {
   private walking: { quest: string; with: Id; me: Id; for: number } | null = null;
   private listeners = new Set<() => void>();
   private off: (() => void)[] = [];
-  private stale = true; private since = 0; private life = 0; private cheered = '';
+  private stale = true; private since = 0; private life = 0; private cheered = new Set<string>();
   private scene: { quest: string; id: string; over: boolean; age: number } | null = null;
   private waits: { left: number; done: () => void }[] = [];
   private status = new Map<string, { done: boolean; progress?: number; hint?: string }>();
@@ -42,12 +45,20 @@ export class Runner implements QuestService {
     this.game.bus.emit('quest.changed', { quest: id, step: q.step, status: q.status });
     this.changed();
   }
-  /** One new favour at a time, after a rest. An offer that is left alone never goes away, but a second may join it. */
+  /**
+   * One of each kind at a time, so there is a favour to do between the parts of a story, with a rest
+   * between offers. An offer that is left alone never goes away, but after two days another may join it.
+   */
   private offerNext(): void {
-    const s = this.s, open = Object.entries(s.quests).filter(([, q]) => q.status !== 'done'), now = s.clock.day * 1440 + s.clock.minute;
-    if (open.some(([, q]) => q.status === 'active') || open.length >= 3 || open.some(([, q]) => s.clock.day - q.startedDay < 2)) return;
-    if (now - Number(s.facts['quests.last'] ?? -9999) < PEACE || s.clock.minute < 480 || s.clock.minute > 1140) return;
-    const next = quests.all().filter((d) => !s.quests[d.id] && (!d.when || d.when(s))).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))[0];
+    const s = this.s, now = s.clock.day * 1440 + s.clock.minute, open = Object.entries(s.quests).flatMap(([id, q]) => (q.status !== 'done' && quests.has(id) ? [{ q, def: quests.get(id) }] : []));
+    // Oda first. Everybody else can see she needs it.
+    if (open.length >= 3 || open.some(({ q, def }) => def.id === FIRST && q.status === 'active')) return;
+    if (now - Math.max(Number(s.facts['quests.last'] ?? -9999), Number(s.facts['quests.offered'] ?? -9999)) < PEACE || s.clock.minute < 480 || s.clock.minute > 1140) return;
+    const busy = new Set(open.filter(({ q }) => q.status === 'active' || s.clock.day - q.startedDay < 2).map(({ def }) => def.kind));
+    // Nobody can wait on two decks at once.
+    const engaged = new Set(open.flatMap(({ def }) => def.visitors ?? []));
+    const next = quests.all().filter((d) => !s.quests[d.id] && !busy.has(d.kind) && !d.visitors?.some((v) => engaged.has(v)) && (!d.when || d.when(s)))
+      .sort((a, b) => RANK[a.kind] - RANK[b.kind] || (a.order ?? 99) - (b.order ?? 99))[0];
     if (next) this.offer(next.id);
   }
 
@@ -90,7 +101,7 @@ export class Runner implements QuestService {
       const mode = this.game.mode.id;
       if (mode !== 'live' && mode !== 'harbour') {
         // Never whisk the player away from something they are still making.
-        if (this.cheered !== `${id}.${step.id}`) { this.cheered = `${id}.${step.id}`; this.game.bus.emit('toast', { text: 'That works. Carry on, or tap the tick when you like it.', icon: 'tick' }); }
+        if (!this.cheered.has(`${id}.${step.id}`)) { this.cheered.add(`${id}.${step.id}`); this.game.bus.emit('toast', { text: 'That works. Carry on, or tap the tick when you like it.', icon: 'tick' }); }
         continue;
       }
       this.status.delete(id);
@@ -286,8 +297,20 @@ export class Runner implements QuestService {
   }
 
   /* ---------- The card ---------- */
+  pin(id: string): void { if (this.game.store.dispatch('quest.pin', { quest: id }).ok) this.changed(); }
+  log(): ReturnType<QuestService['log']> {
+    const pinned = this.pinnedId(), all = Object.entries(this.s.quests).filter(([id]) => quests.has(id)), entry = ([id, q]: [string, QuestState]) => {
+      const def = quests.get(id), step = this.step(id)!, answer = def.answers.find((a) => a.id === q.answer);
+      return {
+        id, title: def.title, kind: def.kind, giver: def.giver, pinned: id === pinned, started: q.status === 'active', ...(def.series ? { series: def.series } : {}),
+        text: q.status === 'offered' ? def.summary : q.status === 'active' ? (typeof step.task === 'function' ? step.task(this.s) : step.task) : answer?.legacy ?? '', ...(q.status === 'done' && answer ? { answer: answer.label } : {}),
+      };
+    };
+    return { open: all.filter(([, q]) => q.status !== 'done').map(entry), done: all.filter(([, q]) => q.status === 'done').sort((a, b) => (b[1].doneDay ?? 0) - (a[1].doneDay ?? 0)).map(entry) };
+  }
   private pinnedId(): string | null {
-    const open = Object.entries(this.s.quests).filter(([id, q]) => q.status !== 'done' && quests.has(id));
+    const open = Object.entries(this.s.quests).filter(([id, q]) => q.status !== 'done' && quests.has(id)), chosen = this.s.facts['quests.pin'];
+    if (open.some(([id]) => id === chosen)) return String(chosen);
     return (open.filter(([, q]) => q.status === 'active').at(-1) ?? open.at(-1))?.[0] ?? null;
   }
   pinned(): ReturnType<QuestService['pinned']> {

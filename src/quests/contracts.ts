@@ -96,7 +96,19 @@ export interface QuestDef {
 }
 export const quests = new Registry<QuestDef>('quests');
 
+/** A line in the player's book of favours. */
+export interface QuestEntry {
+  id: string; title: string; kind: QuestDef['kind']; giver: Id; series?: QuestDef['series']; pinned: boolean; started: boolean;
+  /** What to do next, or, once it is over, what stayed different. */
+  text: string;
+  /** What the player did about it. */
+  answer?: string;
+}
 export interface QuestService {
+  /** Everything going on, and everything that has been, newest first. */
+  log(): { open: QuestEntry[]; done: QuestEntry[] };
+  /** Follow this one on the card. */
+  pin(id: string): void;
   offer(id: string): void; begin(id: string): void;
   /** Quest card for the HUD: the pinned quest. */
   pinned(): { id: string; title: string; task: string; progress: number; hint?: string; dots: { done: number; total: number } } | null;
@@ -131,6 +143,7 @@ declare module '@/core/store' {
   interface CommandMap {
     'quest.offer': { quest: string };
     'quest.begin': { quest: string };
+    'quest.pin': { quest: string };
     'quest.answer': { quest: string; answer: string };
     /** The parts of a step's effects that change the save, all at once. `key` stops gifts being given twice. */
     'quest.apply': { quest: string; key: string; effects: Effect[] };

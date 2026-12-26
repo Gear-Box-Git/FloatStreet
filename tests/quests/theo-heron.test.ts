@@ -1,11 +1,11 @@
-import { playQuest } from '../support/quests';
+import { playQuest, owns } from '../support/quests';
 import { look } from '@/data/palette';
 import { outside, wears } from './hands-a';
 
 playQuest('theo-heron', {
   boat: [
     { say: ['boat'], make: (p) => outside(p, { hullLook: look('orange', 'white', 'soot') }), also: ['looked at the orange', 'clashed'] },
-    { say: ['boat'], make: (p) => outside(p, { railing: 'rail-picket', railingLook: look('red') }), also: 'the red railing' },
+    { say: ['boat'], before: owns('railing:rail-picket'), make: (p) => outside(p, { railing: 'rail-picket', railingLook: look('red') }), also: 'the red railing' },
     { say: ['boat'], make: (p) => outside(p, { flagLook: look('lagoon', 'white', 'white') }), also: 'that turquoise flag' },
   ],
   dress: [

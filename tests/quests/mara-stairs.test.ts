@@ -1,4 +1,4 @@
-import { playQuest } from '../support/quests';
+import { playQuest, owns } from '../support/quests';
 import { act, outside, upstairs, within } from './_hands';
 import { makeRoom, addRoom } from '@/build/rooms';
 
@@ -12,7 +12,7 @@ playQuest('mara-stairs', {
     { say: ['up'], before: (s) => addRoom(s.houses.home, makeRoom('study', { x: 1, z: 5, level: 1 }, false, 'attic')), make: (p) => act(p, 'room.move', { house: 'home', room: 'attic', x: 2, z: 5, rot: 0, level: 1, raised: false }), also: 'gutter' },
   ],
   roof: [
-    { say: ['roof'], make: within(250, (p) => outside(p, { roof: 'roof-barn' })), also: 'how it likes it' },
+    { say: ['roof'], before: owns('roof:roof-barn'), make: within(250, (p) => outside(p, { roof: 'roof-barn' })), also: 'how it likes it' },
     { say: ['roof'], make: within(250, (p) => outside(p, { roof: 'roof-hip' })), also: 'calm horse' },
   ],
   ellis: [

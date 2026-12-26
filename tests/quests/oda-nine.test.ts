@@ -1,4 +1,4 @@
-import { playQuest } from '../support/quests';
+import { playQuest, owns } from '../support/quests';
 import { add, outside, plain, within } from './_hands';
 import type { Play } from '../support/play';
 
@@ -11,7 +11,7 @@ playQuest('oda-nine', {
   ],
   picnic: [
     { say: ['picnic'], make: within(0, (p) => { rugs(p); add(p, 'tree-pot', 'deck', 1, 8, { house }); }), also: ['coral rug', 'By name'] },
-    { say: ['picnic'], make: within(0, (p) => { rugs(p); outside(p, { porch: 'porch-gable' }, house); }), also: 'It didn’t dare' },
+    { say: ['picnic'], before: owns('porch:porch-gable'), make: within(0, (p) => { rugs(p); outside(p, { porch: 'porch-gable' }, house); }), also: 'It didn’t dare' },
   ],
   sittings: [{ say: ['sittings'], also: ['all three, then', 'sat on them'] }],
 });
