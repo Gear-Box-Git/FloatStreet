@@ -65,6 +65,15 @@ if (!habits.has('work')) habits.add({
   },
 });
 
+let scenery: import('./scenery').Scenery | null = null, asked: Game | null = null;
+/** Put the hut, the nets and the launch out, once there is a harbour to stand them in. */
+function dress(game: Game): void {
+  const world = game.services.find('world'), art = game.services.find('art');
+  if (asked === game || !world || !art) return;
+  asked = game;
+  import('./scenery').then((m) => { if (asked === game) scenery = new m.Scenery(world, art); }, (e) => console.error('The quay is missing a few things.', e));
+}
+
 export const part: LifePart = {
   id: 'life.work', order: 20,
   init(game) {
@@ -83,6 +92,10 @@ export const part: LifePart = {
     };
     game.services.provide('work', service);
   },
-  update(_dt, game) { if (live?.game === game) live.shifts.frame(live.ctx); },
-  dispose() { off.forEach((f) => f()); off = []; live = null; },
+  update(dt, game) {
+    if (live?.game !== game) return;
+    live.shifts.frame(live.ctx); dress(game);
+    scenery?.frame(dt, live.shifts.boat.phase === 'gone' ? null : live.shifts.boat.at);
+  },
+  dispose() { scenery?.dispose(); scenery = null; asked = null; off.forEach((f) => f()); off = []; live = null; },
 };

@@ -6,6 +6,7 @@ import type { Id } from '@/core/types';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
+import { openPanel } from '../extend';
 import { Icon } from '../icons';
 import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
 import { frameHouse, framePerson, layout, useCover, viewing, whereIs } from '../stage';
@@ -62,12 +63,13 @@ function Clock() {
 
 function PersonCard({ id }: { id: Id }) {
   void slowTick.value;
-  const r = state.value.residents[id], f = moodFlag(r), doing = game.actors.get(id)?.doing, ref = useDismiss(() => { card.value = null; }, true, '.crew');
+  const r = state.value.residents[id], f = moodFlag(r), doing = game.actors.get(id)?.doing ?? game.services.find('sim')?.absent(id)?.doing, ref = useDismiss(() => { card.value = null; }, true, '.crew');
   return <section class="person card" ref={ref} aria-label={`About ${r.name}`}>
     <h2>{r.name}<FlagTag flag={f} /></h2><p>{doing || FLAGS[f].label.replace(/^./, (c) => c.toUpperCase())}</p>
     {NEED_IDS.map((n) => { const v = r.needs[n], w = needWords(n, v); return <div class="need" key={n}><span><b>{w.name}</b>{w.word}</span><div class={`progress ${v < 35 ? 'low' : ''}`} role="img" aria-label={`${w.name}: ${w.word}`}><i style={{ width: `${Math.max(4, v)}%` }} /></div></div>; })}
     {r.quirks.length > 0 && <div class="quirks">{r.quirks.map((q) => { const k = quirkOf(q); return <span key={q} title={k.text}>{k.name}</span>; })}</div>}
     <Btn class="chip" icon="tee" size={20} onClick={() => game.setMode('dress', { resident: id })}>Change clothes</Btn>
+    <Btn class="chip more" icon="person" size={20} onClick={() => { card.value = null; openPanel('person', { resident: id }); }}>More about {r.name}</Btn>
   </section>;
 }
 

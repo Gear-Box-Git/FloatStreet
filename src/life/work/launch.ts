@@ -36,7 +36,7 @@ export class LaunchBoat {
   /** They changed their mind, or were called away. It does not wait about. */
   forget(id: Id): void { if (this.aboard === id) this.aboard = null; if (this.booked === id) this.booked = null; this.leave(); }
   /** Where somebody sitting in the stern is, and which way they face. */
-  seat(): { x: number; y: number; z: number; heading: number } { const { x, z, heading: h } = this.at; return { x: x - Math.sin(h) * 0.95, y: 0.36, z: z - Math.cos(h) * 0.95, heading: h }; }
+  seat(): { x: number; y: number; z: number; heading: number } { const { x, z, heading: h } = this.at; return { x: x - Math.sin(h) * 0.8, y: 0.2, z: z - Math.cos(h) * 0.8, heading: h }; }
   step(dt: number): void {
     if (this.phase === 'gone') return;
     if (this.phase === 'moored') { this.idle += dt; this.at.speed = 0; if (!this.booked && this.idle > 3) this.leave(); return; }
