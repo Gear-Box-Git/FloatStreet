@@ -16,6 +16,15 @@ export interface Berth {
   edge: Extract<Side, 'e' | 'w' | 's'>;
   /** Where the other end of the gangway meets the jetty. */
   jetty: { x: number; z: number };
+  name?: string;
+  /** One warm line about the spot. */
+  about?: string;
+  /** 0 = in the thick of it, 1 = silence. */
+  quiet?: number;
+  /** How to open it, for a berth that has to be earned: `unlocks['berth:<id>']`. */
+  locked?: string;
+  /** Kept for one of the harbour's own projects, so nobody moors here. */
+  site?: true;
 }
 export interface Raft { w: number; d: number }
 export interface Walkway { id: string; x0: number; z0: number; x1: number; z1: number }
@@ -40,10 +49,20 @@ const left = (id: string, jettyX: number, front: number): Berth => ({ id, x: jet
 const right = (id: string, jettyX: number, front: number): Berth => ({ id, x: jettyX + GAP, z: front - GANGWAY_BACK, rot: 0, edge: 'w', jetty: { x: jettyX, z: front - GANGWAY_BACK } });
 const facing = (id: string, x: number): Berth => ({ id, x, z: -57 - GAP, rot: 0, edge: 's', jetty: { x, z: -57 } });
 
+const PLACES: Record<string, Pick<Berth, 'name' | 'about' | 'quiet'>> = {
+  b1: { name: 'Front Row', about: 'First past the post and first to hear everything.', quiet: 0.4 },
+  b2: { name: 'The Elbow', about: 'Tucked in the crook of the jetty, out of the wind.', quiet: 0.35 },
+  b3: { name: 'Sunny Side', about: 'Morning light on the deck and nobody across the water.', quiet: 0.55 },
+  b4: { name: 'Lamp Corner', about: 'Close to the quay, so the bulbs save you a candle.', quiet: 0.25 },
+  b5: { name: 'Far Reeds', about: 'The end of the west jetty. Mostly herons.', quiet: 0.9 },
+  b6: { name: 'Bell Corner', about: 'You hear the bell before you see it.', quiet: 0.6 },
+  b7: { name: 'Market Steps', about: 'Bread, gossip and string, all at your front door.', quiet: 0.05 },
+  b8: { name: 'Ferry Row', about: 'The ferry folk nod as they go by.', quiet: 0.2 },
+};
 export const BERTHS: Record<string, Berth> = Object.fromEntries([
   left('b1', 0, 0), left('b2', 0, -20), right('b3', 2.6, -14), right('b4', 2.6, -34), left('b5', -26.6, -24),
   facing('b6', -32), facing('b7', -13), facing('b8', 6),
-].map((b) => [b.id, b]));
+].map((b) => [b.id, { ...b, ...PLACES[b.id] }]));
 
 /** Where the gangway steps on board, in house space, and which edge it crosses. */
 export function mooring(berth: Berth, raft: Raft): { x: number; z: number; edge: Berth['edge'] } {

@@ -33,6 +33,7 @@ export class Harbour {
     this.group.add(this.bulbs, this.halos);
     for (const b of Object.values(BERTHS)) {
       const gangway = this.build((k) => plankway(k, b)), buoys = this.build((k) => moorings(k, b));
+      gangway.userData.gangway = buoys.userData.buoys = b.id;
       this.gangways.set(b.id, gangway); this.buoys.set(b.id, buoys);
       this.add(gangway, { kind: 'jetty', id: b.id }); this.add(buoys, { kind: 'jetty', id: b.id });
     }
