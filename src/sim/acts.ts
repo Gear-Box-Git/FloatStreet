@@ -21,13 +21,14 @@ export function taken(c: Ctx, m: Mind, item: Id, def: string, use: Use): boolean
   }) ?? false;
 }
 
+/** Is somebody right there already, say at the desk this stool belongs to? */
+const occupied = (c: Ctx, m: Mind, p: NavPoint): boolean => [...c.minds.values()].some((o) => o !== m && o.actor.house === m.actor.house && Math.abs(o.actor.y - p.y) < 1 && Math.hypot(o.actor.x - p.x, o.actor.z - p.z) < 0.35);
 /** Where to stand to use something, and where the use itself happens. */
 export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Use): { stand: NavPoint; at: NavPoint; face: number; sits: boolean } | null {
   const p = fromItem(box, use.spot.x, use.spot.z), floor = box.y - (c.game.store.state.houses[m.actor.house!].items[box.id]?.y ?? 0);
   const at = { x: p.x, z: p.z, y: floor }, free = roomFor(c, m);
   const here = nav.nearest(m.perch ?? m.actor, m.wheels, 1.2);
-  // Not while somebody is stood right there, say at the desk this stool belongs to.
-  if (!here || [...c.minds.values()].some((o) => o !== m && o.actor.house === m.actor.house && Math.abs(o.actor.y - floor) < 1 && Math.hypot(o.actor.x - at.x, o.actor.z - at.z) < 0.35)) return null;
+  if (!here || occupied(c, m, at)) return null;
   const area = nav.areaOf(here, m.wheels), sits = !m.wheels && seated(use);
   // The side they get in from: in front of the seat if there is room there.
   const front = { x: p.x + Math.sin(box.rot + use.face) * (sits ? 0.45 : 0), z: p.z + Math.cos(box.rot + use.face) * (sits ? 0.45 : 0), y: floor };
@@ -52,7 +53,7 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     // It may have been moved or packed away while they walked.
     nav = navFor(c, m)!; box = nav.boxes.get(item);
     const again = houseOf(c, m.actor.house)?.items[item];
-    if (!box || !again || moved(placed, again)) return false;
+    if (!box || !again || moved(placed, again) || occupied(c, m, st.at)) return false;
     if (st.sits) { yield* face(m, st.face); m.perch = { ...st.stand }; yield* shift(m, st.at, st.face); m.claim = { x: st.stand.x, z: st.stand.z }; } else yield* face(m, st.face);
     const anim = o.anim ?? use.anim;
     Object.assign(m.actor, { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) });

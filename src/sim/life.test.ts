@@ -159,7 +159,7 @@ async function soak(p: Play, days: number) {
     for (const a of p.game.actors.values()) {
       const t = turns.get(a.id) ?? { h: a.heading, way: 0, flips: 0 }, d = a.heading - t.h, way = Math.abs(d) > 0.02 ? Math.sign(d) : 0;
       t.flips = way && t.way && way !== t.way ? t.flips + 1 : way === 0 ? Math.max(0, t.flips - 0.2) : t.flips * 0.9; t.h = a.heading; t.way = way || t.way; turns.set(a.id, t);
-      if (t.flips > 5) { faults.push(`${time()} ${a.id} is twitching while ${a.doing}`); t.flips = 0; }
+      if (t.flips > 5) { faults.push(`${time()} ${a.id} is twitching while ${a.doing} at ${a.house} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); t.flips = 0; }
       if (![a.x, a.y, a.z, a.heading].every(Number.isFinite)) faults.push(`${a.id} is nowhere`);
     }
     if (now === last) { continue; }
