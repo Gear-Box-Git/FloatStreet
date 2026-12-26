@@ -42,7 +42,7 @@ function put(at: Json, path: string[], i: number, op: Op): Json {
   const k = path[i];
   if (!isTree(at) || unsafeKey(k)) throw new Error(`No such place: ${path.join('/')}`);
   const next = { ...at };
-  if (i === path.length - 1 && op.length === 1) delete next[k];
+  if (i === path.length - 1 && op.length === 1) { if (!own(at, k)) throw new Error(`Already gone: ${path.join('/')}`); delete next[k]; }
   else { if (i < path.length - 1 && !own(at, k)) throw new Error(`No such place: ${path.join('/')}`); next[k] = put(own(at, k) ? at[k] : undefined, path, i + 1, op); }
   return next;
 }

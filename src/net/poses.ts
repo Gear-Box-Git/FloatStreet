@@ -19,7 +19,7 @@ export class Poses {
   private sent = new Map<Id, string>();
   private since = 0; private fresh = 0; private time = 0;
   private tracks = new Map<Id, Mark[]>();
-  constructor(private game: Game) {}
+  constructor(private game: Game, /** Is our door open? */ private open: () => boolean) {}
 
   /** The people who moved, or null when it is not time yet or nobody did. */
   collect(dt: number, me: Id): Pose[] | null {
@@ -46,7 +46,7 @@ export class Poses {
   hear(from: Id, list: unknown): void {
     if (!Array.isArray(list) || list.length > 16) return;
     for (const p of list as Pose[]) {
-      if (!Array.isArray(p) || p.length !== 11 || !check.id(p[0]) || ownerOf(p[0]) !== from || !(p[1] === 0 || check.id(p[1])) || ![2, 3, 4, 5, 6].every((i) => Number.isFinite(p[i]) && Math.abs(p[i] as number) < 1000)
+      if (!Array.isArray(p) || p.length !== 11 || !check.id(p[0]) || ownerOf(p[0]) !== from || !this.game.store.state.residents[p[0]] || !(p[1] === 0 || check.id(p[1])) || ![2, 3, 4, 5, 6].every((i) => Number.isFinite(p[i]) && Math.abs(p[i] as number) < 1000)
         || !check.id(p[7]) || !(p[8] === 0 || check.id(p[8])) || !(p[9] === 0 || check.id(p[9])) || !check.text(p[10], 80)) continue;
       const track = this.tracks.get(p[0]) ?? [];
       // After standing still there is a long gap. Start the walk from now, not from when they last moved.
@@ -74,7 +74,8 @@ export class Poses {
       a.held = HELD;
       const track = this.tracks.get(r.id);
       if (track) this.follow(a, track, me);
-      else { const h = s.houses[r.home]; if (h) Object.assign(a, { house: h.id, ...ashore(h) }); }
+      // Our door is ours to close, whatever their device says.
+      if (!track || (a.house === s.player.house && !this.open())) { const h = s.houses[r.home]; if (h) Object.assign(a, { house: h.id, ...ashore(h), anim: 'idle', speed: 0, using: null }); }
     }
   }
   private follow(a: Actor, track: Mark[], me: Id): void {

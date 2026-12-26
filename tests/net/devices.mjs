@@ -3,7 +3,10 @@
  * Run with `npm run test:net`. Needs a built game (`npm run build`) and Playwright with Chromium.
  */
 import { createRequire } from 'node:module';
-import { preview } from 'vite';
+import { createSocket } from 'node:dgram';
+import { networkInterfaces } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { createServer, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
@@ -23,7 +26,34 @@ async function player(name) {
 const until = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 20_000 }).then(() => true, () => false);
 const friends = (page) => page.evaluate(() => window.game.services.get('friends').friends());
 
+/** The guest can only reach the host through a gate, which stays shut until long after a browser would have given up. */
+async function slowReply() {
+  const tools = await createServer({ root: fileURLToPath(new URL('../..', import.meta.url)), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+  const { pack, unpack } = await tools.ssrLoadModule('/src/net/code.ts');
+  const [host, guest] = [await player('Host'), await player('Guest')], gate = createSocket('udp4');
+  try {
+    const invite = unpack(await host.evaluate(async () => { window.inv = await window.game.services.get('friends').invite(); return window.inv.code; }));
+    let open = false, from = null, held = 0;
+    // Browsers hide their local address behind a made-up name, but here it is our own.
+    const mine = Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address ?? '127.0.0.1';
+    const real = invite.at.find((a) => /^[0-9.]+$/.test(a.ip)) ?? { ip: mine, port: invite.at[0].port };
+    gate.on('message', (m, r) => { if (!open) { held++; return; } if (r.port === real.port) { if (from) gate.send(m, from.port, from.address); } else { from = r; gate.send(m, real.port, real.ip); } });
+    await new Promise((r) => gate.bind(0, '0.0.0.0', r));
+    const code = pack({ ...invite, at: [{ ip: real.ip, port: gate.address().port, kind: 'host' }] });
+    const reply = await guest.evaluate(async (c) => { const j = await window.game.services.get('friends').join(c); window.result = null; j.moored.then(() => { window.result = 'moored'; }, (e) => { window.result = e.message; }); return j.reply; }, code);
+    await new Promise((r) => setTimeout(r, 40_000));
+    ok('a reply that takes 40 seconds to come back: the guest is still waiting', (await guest.evaluate(() => window.result)) === null && held > 0, `${held} knocks at a shut gate`);
+    open = true;
+    await host.evaluate((r) => { void window.inv.accept(r).catch(() => {}); }, pack({ ...unpack(reply), at: [{ ip: '192.0.2.1', port: 9999, kind: 'host' }] }));
+    const done = await until(guest, () => window.result);
+    ok('and gets in once the host has the reply', done && (await guest.evaluate(() => window.result)) === 'moored', String(await guest.evaluate(() => window.result)));
+  } finally { gate.close(); await tools.close(); }
+}
+
 try {
+  // Mostly waiting, so it runs beside the rest.
+  const slow = slowReply();
+  slow.catch(() => {});
   const all = [];
   for (const n of ['Ann', 'Bo', 'Cy', 'Dee']) all.push(await player(n));
   const [ann, ...guests] = all;
@@ -55,6 +85,7 @@ try {
   ok('a friend who unties is gone', await until(ann, (id) => !window.game.store.state.houses[`${id}~home`], me));
   await ann.evaluate(() => window.game.services.get('friends').leave());
   ok('the rest go home when the host leaves', await until(guests[1], () => window.game.services.get('friends').state === 'alone' && window.game.store.state.houses.home.berth === 'b1'));
+  await slow;
   ok('nothing broke on the way', !errors.length, errors.slice(0, 5).join(' | '));
 } finally { await browser.close(); await new Promise((r) => server.httpServer.close(r)); }
 process.exit(failed ? 1 : 0);

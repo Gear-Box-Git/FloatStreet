@@ -100,6 +100,8 @@ export class Jetty {
   private returning(h: { uid: Id; pass: string }): Berth | null { return h.pass ? [...this.berths.values()].find((b) => b.pass === h.pass) ?? null : null; }
   private seatNew(p: Pending): void {
     const h = p.hello!;
+    // They have been quiet only because we kept them waiting.
+    p.wire.last = this.o.now();
     // The same save open on two devices is two friends here, so the second gets a name of its own.
     let id = h.uid;
     for (let n = 2; this.members.has(id); n++) id = `${h.uid}x${n}`;
@@ -177,6 +179,11 @@ export class Jetty {
     return new Promise((ok, no) => { this.settle = { ok, no }; });
   }
   private again = false;
+  /** Changed our mind before being let in. If this was a way back to a jetty, we are still looking for it. */
+  abort(): void {
+    if (this.state !== 'joining' && this.state !== 'waiting') return;
+    if (this.again) this.line?.link.close(); else { this.line?.send({ t: 'bye' }); this.end(); }
+  }
   private heard(m: Msg): void {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     const from = m.from;

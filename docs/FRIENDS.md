@@ -22,8 +22,9 @@ One device hosts. Each guest has one line, to the host, who passes messages on a
 
 Ids *inside* a house are not renamed, and every new game starts with the same ones. Always look an item up by house and id.
 
-## Two things to know
+## Things to know
 - Friends' people have `actor.held === 'friend'`. Their own device moves them, so leave them be.
+- `store.guard` turns down changes to a friend's house before they happen, with a reason to show: no permission, not theirs to remove, or the line is down.
 - In a shared house the undo button works as usual. The owner can also take back a friend's last change with `undoHelp`.
 
 ## Testing

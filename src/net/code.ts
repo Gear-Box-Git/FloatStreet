@@ -31,12 +31,14 @@ export function readSdp(sdp: string, kind: Ticket['kind'], pair: number): Ticket
   return { kind, pair, ufrag: field('ice-ufrag'), pwd: field('ice-pwd'), print: Uint8Array.from(print.slice(8).split(':'), (h) => parseInt(h, 16)), at: pick };
 }
 
+/** The addresses as WebRTC writes them. */
+export const spots = (t: Ticket, round = 0): string[] => t.at.map((a, i) => `candidate:${i + 1} 1 udp ${a.kind === 'host' ? 2122260223 - i * 256 : 1686052607 - i * 256} ${a.ip} ${a.port} typ ${a.kind}${a.kind === 'srflx' ? ' raddr 0.0.0.0 rport 9' : ''} generation ${round}`);
+
 export function writeSdp(t: Ticket): string {
   const hex = [...t.print].map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(':');
-  const spots = t.at.map((a, i) => `a=candidate:${i + 1} 1 udp ${a.kind === 'host' ? 2122260223 - i * 256 : 1686052607 - i * 256} ${a.ip} ${a.port} typ ${a.kind}${a.kind === 'srflx' ? ' raddr 0.0.0.0 rport 9' : ''} generation 0`);
   return [
     'v=0', `o=- ${1000 + t.pair} 2 IN IP4 127.0.0.1`, 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
-    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...spots, 'a=end-of-candidates',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...spots(t).map((c) => `a=${c}`),
     `a=ice-ufrag:${t.ufrag}`, `a=ice-pwd:${t.pwd}`, `a=fingerprint:sha-256 ${hex}`, `a=setup:${t.kind === 'offer' ? 'actpass' : 'active'}`,
     'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', '',
   ].join('\r\n');
@@ -62,11 +64,13 @@ const BAD = 'That code is not complete. Copy the whole of it and try again.';
 export function unpack(text: string): Ticket {
   const found = /FS-[\w-]+/.exec(text)?.[0];
   if (!found) throw new CodeError('That does not look like a mooring code.');
-  // Some mail apps fold long lines, so if the first piece is not whole, try again with the gaps closed.
-  const folded = /FS-[\w-]+/.exec(text.slice(text.indexOf('FS-')).replace(/\s+/g, ''))![0];
-  const bytes = open(found) ?? open(folded);
-  if (!bytes) throw new CodeError(BAD);
-  return read(bytes);
+  // Some mail apps fold long lines, so add the next piece, and the next, until the code is whole.
+  const pieces = text.slice(text.indexOf(found)).split(/\s+/).slice(0, 20);
+  for (let n = 1; n <= pieces.length; n++) {
+    const bytes = open(/^FS-[\w-]+/.exec(pieces.slice(0, n).join(''))?.[0] ?? '');
+    if (bytes) return read(bytes);
+  }
+  throw new CodeError(BAD);
 }
 /** Letters to bytes, or null if any went missing on the way. */
 function open(code: string): Uint8Array | null {

@@ -1,8 +1,8 @@
-import { isDraft, original } from 'immer';
+import { current, isDraft, original } from 'immer';
 import { defineCommand, reject, Rejection, runWithin, type CommandMap, type CommandType } from '@/core/store';
 import type { GameState, House, Id, Recipe } from '@/core/types';
 import { FRIEND_BERTHS } from './contracts';
-import { isForeign, ownerOf, type Doc } from './doc';
+import { isForeign, ownerOf, usedPrints, type Doc } from './doc';
 import { graft } from './diff';
 
 declare module '@/core/store' {
@@ -20,7 +20,8 @@ declare module '@/core/store' {
     /** Take back, or do again, what a friend did. `house` is how it should end up. */
     'net.help.travel': { house: House; shells: number };
     'net.recipe': { recipe: Recipe; prints: GameState['prints'] };
-    'net.lanterns': { day: number; made: number };
+    /** `made` is how many of ours were on the water in all that night, so telling us twice does no harm. */
+    'net.lanterns': { night: Id; day: number; made: number };
   }
 }
 
@@ -32,10 +33,22 @@ function clear(s: GameState, friend: Id | null): void {
   for (const id of Object.keys(s.houses)) if (gone(id)) delete s.houses[id];
   for (const id of Object.keys(s.residents)) if (gone(id)) delete s.residents[id];
   for (const k of Object.keys(s.facts)) if (k.startsWith('lend.') && gone(k.slice(5))) delete s.facts[k];
+  for (const r of Object.values(s.residents)) for (const k of Object.keys(r.bonds)) if (gone(k)) delete r.bonds[k];
+  dropPrints(s, (who) => friend === null || who === friend);
   for (const r of Object.values(s.residents)) if (gone(r.spot.house)) {
     const h = s.houses[r.home] ?? s.houses[s.player.house];
     r.spot = { house: h.id, ...ashore(h), heading: 0 };
   }
+}
+
+/** Friends' hand-drawn prints are marked with whose they are, and go home with them unless we have used one. */
+const PRINT = 'net.print.';
+function dropPrints(s: GameState, of: (friend: Id) => boolean, keep: GameState['prints'] = {}): void {
+  const lent = Object.keys(s.facts).filter((k) => k.startsWith(PRINT) && of(String(s.facts[k])) && !Object.hasOwn(keep, k.slice(PRINT.length)));
+  if (!lent.length) return;
+  const now = isDraft(s) ? current(s) : s, ours = <T>(all: Record<Id, T>) => Object.entries(all).filter(([id]) => !isForeign(id)).map(([, v]) => v);
+  const used = usedPrints([ours(now.houses), ours(now.residents), now.recipes, now.storage], now.prints);
+  for (const k of lent) { const id = k.slice(PRINT.length); if (!Object.hasOwn(used, id)) delete s.prints[id]; delete s.facts[k]; }
 }
 
 /** Is there anything of a mooring in this save? True after the app was closed in the middle of one. */
@@ -62,8 +75,13 @@ defineCommand('net.guest', {}, (s, a) => {
     const now = s.residents[r.id];
     s.residents[r.id] = graftOnto(now, now ? { ...r, spot: { ...now.spot } } : r);
   }
-  // Never over one of ours that happens to share a name.
-  for (const [id, p] of Object.entries(prints)) s.prints[id] ??= p;
+  dropPrints(s, (f) => f === who, prints);
+  for (const [id, p] of Object.entries(prints)) {
+    // Never over one of ours that happens to share a name.
+    if (Object.hasOwn(s.prints, id) && s.facts[PRINT + id] !== who) continue;
+    s.facts[PRINT + id] = who;
+    s.prints[id] = graftOnto(s.prints[id], p);
+  }
 });
 /** Assigning an equal value through a draft still counts as a change, so hand back the very same parts. */
 function graftOnto<T>(now: T | undefined, next: T): T { return now === undefined ? next : graft(plain(now), next); }
@@ -72,7 +90,13 @@ const plain = (v: unknown): unknown => (isDraft(v) ? original(v) : v);
 defineCommand('net.guest.gone', {}, (s, a) => clear(s, a.friend));
 defineCommand('net.lend', {}, (s, a) => { if (a.on) s.facts[`lend.${a.house}`] = true; else delete s.facts[`lend.${a.house}`]; });
 defineCommand('net.note', {}, (s, a) => { s.facts[a.key] = a.value; });
-defineCommand('net.lanterns', {}, (s, a) => { s.facts['lantern.day'] = a.day; s.facts['lantern.made'] = Number(s.facts['lantern.made'] ?? 0) + a.made; s.facts['lantern.nights'] = Number(s.facts['lantern.nights'] ?? 0) + 1; });
+/** Lantern Night comes once a week, and Saturday is always in the same week as the days before it. */
+export const weekOf = (day: number): number => Math.floor(day / 7);
+defineCommand('net.lanterns', {}, (s, a) => {
+  const n = (k: string) => Number(s.facts[k] ?? 0), again = s.facts['lantern.night'] === a.night, had = again ? n('lantern.last') : 0;
+  if (!again && (s.facts['lantern.day'] === undefined || weekOf(n('lantern.day')) !== weekOf(a.day))) s.facts['lantern.nights'] = n('lantern.nights') + 1;
+  Object.assign(s.facts, { 'lantern.made': n('lantern.made') + Math.max(0, a.made - had), 'lantern.last': Math.max(had, a.made), 'lantern.night': a.night, 'lantern.day': a.day });
+});
 defineCommand('net.help.travel', {}, (s, a) => {
   if (a.house.id !== s.player.house) return reject('Only the owner can do that.');
   if (s.shells + a.shells < 0) return reject('You need a few more shells.');
@@ -81,7 +105,7 @@ defineCommand('net.help.travel', {}, (s, a) => {
 });
 defineCommand('net.recipe', {}, (s, a) => {
   s.recipes[a.recipe.id] = a.recipe;
-  for (const [id, p] of Object.entries(a.prints)) s.prints[id] ??= p;
+  for (const [id, p] of Object.entries(a.prints)) { s.prints[id] ??= p; delete s.facts[PRINT + id]; }
 });
 
 /** What a friend may do with permission. Never throwing out or packing away: those stay with the owner. */
@@ -89,6 +113,9 @@ export const HELP = new Set<string>(['room.add', 'room.move', 'room.raise', 'roo
 defineCommand('net.help', {}, (s, a) => {
   const args = a.args as { house?: Id; stored?: unknown };
   if (!HELP.has(a.type) || args?.house !== s.player.house || args.stored !== undefined) return reject('Only the owner can do that.');
+  // A name that is already taken would write over something of the owner's.
+  const h = s.houses[s.player.house], fresh = a.type === 'item.add' ? (args as { item?: { id?: Id } }).item?.id : undefined;
+  if (fresh !== undefined && h.items[fresh]) return reject('That is already here.');
   const before = Object.keys(s.storage).length;
   const out = runWithin(s, a.type, args as CommandMap[CommandType]);
   if (out instanceof Rejection) return out;

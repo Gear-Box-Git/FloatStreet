@@ -38,14 +38,25 @@ export function runWithin<K extends CommandType>(s: GameState, type: K, args: Co
 
 defineCommand('sim.write', {}, (s, a) => a.apply(s));
 
-export interface Change { type: string; patches: Patch[] }
-interface Step { type: string; redo: Patch[]; undo: Patch[]; merge?: string; at: number }
+export interface Change { type: string; patches: Patch[]; /** For undo and redo: which step. */ step?: number }
+/** Money is kept as a difference, because friends and quests may spend some between a step and its undo. */
+interface Step { id: number; type: string; redo: Patch[]; undo: Patch[]; shells: number; merge?: string; at: number }
+/** A say in what the store does, for a house that is not only ours. */
+export interface Guard {
+  /** Why this may not run, or null. Asked before anything changes. */
+  before(type: string, args: unknown): string | null;
+  /** May an undo or redo end up here? If not, the step is dropped. */
+  after(next: GameState): boolean;
+}
+/** Counts on from the time, so steps from before a restart are never mistaken for new ones. */
+let steps = Date.now();
 
 export class Store {
   private current: GameState;
   private listeners = new Set<(s: GameState, change: Change) => void>();
   private past: Step[] = [];
   private future: Step[] = [];
+  guard: Guard | null = null;
 
   constructor(initial: GameState, private bus?: Bus) { this.current = initial; }
 
@@ -58,7 +69,9 @@ export class Store {
   dispatch<K extends CommandType>(type: K, args: CommandMap[K], opts: { merge?: string } = {}): Result {
     const def = definitions.get(type);
     if (!def) throw new Error(`Unknown command ${type}`);
-    let value: unknown;
+    const no = this.guard?.before(type, args);
+    if (no) return { ok: false, reason: no };
+    let value: unknown, step: number | undefined;
     let refused: string | null = null;
     const [next, patches, inverse] = produceWithPatches(this.current, (draft) => {
       const out = (def.run as Handler<CommandMap[K]>)(draft as GameState, args);
@@ -66,25 +79,28 @@ export class Store {
     });
     if (refused !== null) return { ok: false, reason: refused };
     if (patches.length) {
+      const shells = (next as GameState).shells - this.current.shells;
       this.current = next as GameState;
-      if (def.undo) this.remember({ type, redo: patches, undo: inverse, merge: opts.merge, at: Date.now() });
+      if (def.undo) step = this.remember({ id: ++steps, type, redo: patches, undo: inverse, shells, merge: opts.merge, at: Date.now() });
       this.notify({ type, patches });
     }
-    if (type !== 'sim.write') this.bus?.emit('command', { type, args, ...(opts.merge ? { merge: opts.merge } : {}) });
+    if (type !== 'sim.write') this.bus?.emit('command', { type, args, ...(step ? { step } : {}) });
     return { ok: true, value };
   }
 
-  private remember(step: Step): void {
+  private remember(step: Step): number {
     const last = this.past.at(-1);
     if (step.merge && last?.merge === step.merge && !this.future.length) {
       last.redo = [...last.redo, ...step.redo];
       last.undo = [...step.undo, ...last.undo];
+      last.shells += step.shells;
       last.at = step.at;
     } else {
       this.past.push(step);
       if (this.past.length > 200) this.past.shift();
     }
     this.future = [];
+    return this.past.at(-1)!.id;
   }
 
   get canUndo(): boolean { return this.past.length > 0; }
@@ -97,10 +113,14 @@ export class Store {
   private travel(from: Step[], to: Step[], way: 'undo' | 'redo'): boolean {
     const step = from.pop();
     if (!step) return false;
-    // A friend or a quest may have taken away what this step touched. Then there is nothing to go back to.
-    try { this.current = applyPatches(this.current, step[way]) as GameState; } catch { this.notify({ type: 'history', patches: [] }); return false; }
+    // A friend or a quest may have taken away, or built on, what this step touched. Then there is no way back.
+    let next: GameState | null = null;
+    try { next = applyPatches(this.current, step[way]) as GameState; } catch { /* dropped below */ }
+    if (next) next = { ...next, shells: Math.max(0, this.current.shells + (way === 'undo' ? -step.shells : step.shells)) };
+    if (!next || this.guard?.after(next) === false) { this.notify({ type: 'history', patches: [] }); return false; }
+    this.current = next;
     to.push(step);
-    this.notify({ type: way, patches: step[way] });
+    this.notify({ type: way, patches: step[way], step: step.id });
     return true;
   }
 

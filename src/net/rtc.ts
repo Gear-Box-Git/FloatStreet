@@ -1,4 +1,4 @@
-import { CodeError, pack, readSdp, unpack, writeSdp } from './code';
+import { CodeError, pack, readSdp, spots, unpack, writeSdp, type Ticket } from './code';
 import type { Link } from './link';
 
 /**
@@ -7,7 +7,14 @@ import type { Link } from './link';
  */
 const LOOKUP: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const GATHER_MS = { near: 1500, far: 5000 };
-const CONNECT_MS = 30_000;
+/** The host has both codes, so it should not take long. A guest waits for a person to carry the reply back. */
+const HOST_MS = 45_000, GUEST_MS = 15 * 60_000;
+/**
+ * A browser stops trying an address after about 13 seconds of silence, which is far too soon for
+ * somebody pasting a code into a message. Offering the addresses again as a newer round (the same
+ * round is ignored) keeps it trying, which also keeps the way open through the guest's own router.
+ */
+const RETRY_MS = 4_000;
 const NO_ROUTE = 'The two devices could not reach each other. Being on the same Wi-Fi usually fixes it.';
 
 export const canConnect = (): boolean => typeof RTCPeerConnection !== 'undefined';
@@ -35,18 +42,29 @@ class RtcLink implements Link {
   }
 }
 
-function begin(far: boolean): { pc: RTCPeerConnection; ch: RTCDataChannel; link: Promise<Link>; watch(): void; cancel(): void } {
+function begin(far: boolean): { pc: RTCPeerConnection; ch: RTCDataChannel; link: Promise<Link>; reach(t: Ticket, ms: number): Promise<void>; cancel(): void } {
   const pc = new RTCPeerConnection({ iceServers: far ? LOOKUP : [] });
   // Both sides declare the same channel, so neither waits to be told about it.
   const ch = pc.createDataChannel('jetty', { negotiated: true, id: 1, ordered: true });
-  let fail: (e: Error) => void = () => {}, timer: ReturnType<typeof setTimeout> | undefined;
+  let fail: (e: Error) => void = () => {}, timer: ReturnType<typeof setTimeout> | undefined, again: ReturnType<typeof setInterval> | undefined;
+  const stop = () => { clearTimeout(timer); clearInterval(again); };
   const link = new Promise<Link>((resolve, reject) => {
-    fail = (e) => { clearTimeout(timer); pc.close(); reject(e); };
-    ch.onopen = () => { clearTimeout(timer); resolve(new RtcLink(pc, ch)); };
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') fail(new CodeError(NO_ROUTE)); };
+    fail = (e) => { stop(); pc.close(); reject(e); };
+    ch.onopen = () => { stop(); resolve(new RtcLink(pc, ch)); };
   });
   link.catch(() => {});
-  return { pc, ch, link, watch() { timer = setTimeout(() => fail(new CodeError(NO_ROUTE)), CONNECT_MS); }, cancel() { if (ch.readyState !== 'open') fail(new CodeError('Cancelled.')); } };
+  return {
+    pc, ch, link,
+    async reach(t, ms) {
+      await pc.setRemoteDescription({ type: t.kind, sdp: writeSdp({ ...t, at: [] }) });
+      let round = 0;
+      const offer = () => { for (const candidate of spots(t, round++)) pc.addIceCandidate({ candidate, sdpMid: '0', usernameFragment: t.ufrag }).catch(() => {}); };
+      offer();
+      timer = setTimeout(() => fail(new CodeError(NO_ROUTE)), ms);
+      again = setInterval(offer, RETRY_MS);
+    },
+    cancel() { if (ch.readyState !== 'open') fail(new CodeError('Cancelled.')); },
+  };
 }
 function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
@@ -70,7 +88,7 @@ export async function makeInvitation(far: boolean): Promise<Invitation> {
         const t = unpack(reply);
         if (t.kind !== 'answer') throw new CodeError('That is an invitation. Paste the reply your friend sent back.');
         if (t.pair !== pair) throw new CodeError('That reply belongs to a different invitation.');
-        if (!used) { used = true; c.watch(); await c.pc.setRemoteDescription({ type: 'answer', sdp: writeSdp(t) }); }
+        if (!used) { used = true; await c.reach(t, HOST_MS); }
         return c.link;
       },
     };
@@ -81,7 +99,7 @@ export async function answerInvitation(code: string, far: boolean): Promise<{ re
   if (t.kind !== 'offer') throw new CodeError('That is a reply. Paste it on the device that made the invitation.');
   const c = begin(far);
   try {
-    await c.pc.setRemoteDescription({ type: 'offer', sdp: writeSdp(t) });
+    await c.reach(t, GUEST_MS);
     await c.pc.setLocalDescription(await c.pc.createAnswer());
     await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
     return { reply: pack(readSdp(c.pc.localDescription!.sdp, 'answer', t.pair)), link: c.link, cancel: c.cancel };

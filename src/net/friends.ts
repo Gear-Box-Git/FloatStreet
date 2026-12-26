@@ -1,6 +1,6 @@
 import type { Game } from '@/core/game';
 import type { Change, CommandType } from '@/core/store';
-import type { House, Id } from '@/core/types';
+import type { GameState, House, Id } from '@/core/types';
 import { newId } from '@/core/util';
 import * as check from './check';
 import { ashore, HELP, moored } from './commands';
@@ -16,7 +16,8 @@ const PUBLISH = 0.1;
 /** Give up waiting for the owner's answer, and show their house as they last said it was. */
 const PATIENCE = 8;
 
-interface Step { merge?: string; before: House; after: House; shells: number }
+/** One thing a friend did here, under the number their own undo button knows it by. In parts, if we built in between. */
+interface Step { id: number; parts: { before: House; after: House }[]; shells: number }
 interface Pal {
   m: Member;
   /** Their house exactly as they last described it. */
@@ -26,6 +27,8 @@ interface Pal {
   waiting: Map<number, number>;
   /** Our copy of their house was touched here and needs putting right. */
   dirty: boolean;
+  /** When we last sent them our whole house. */
+  told: number;
   done: Step[]; undone: Step[];
 }
 
@@ -47,18 +50,19 @@ export class Friends implements FriendsService {
   private leaving = new Set<Id>();
   private beat: ReturnType<typeof setInterval> | undefined;
   /** Lantern Night listens in here. */
-  extra: { message(m: Msg & { from: Id }): void; greeting(): Record<string, unknown>; welcomed(x: Record<string, unknown>): void; state(s: JettyState): void } | null = null;
+  extra: { message(m: Msg & { from: Id }): void; greeting(): Record<string, unknown>; welcomed(x: Record<string, unknown>): void; state(s: JettyState): void; replaced(): void } | null = null;
 
   constructor(private game: Game, private clock: () => number = () => performance.now()) {
-    this.poses = new Poses(game);
+    this.poses = new Poses(game, () => this.door);
     this.tidy();
+    game.store.guard = { before: (type, args) => this.mayNot(type, args), after: (next) => this.holds(next) };
     this.off.push(
       game.store.subscribe((_, ch) => this.noticed(ch)),
-      game.bus.on('command', (c) => this.commanded(c.type, c.args, c.merge)),
+      game.bus.on('command', (c) => this.commanded(c.type, c.args, c.step)),
       game.bus.on('resident.says', (e) => { if (this.pals.size && !isForeign(e.resident) && this.mine(e.resident)) this.jetty?.post({ t: 'say', who: fullId(this.jetty.me, e.resident), text: e.text.slice(0, 200), ...(e.mood ? { mood: e.mood } : {}) }); }),
     );
   }
-  dispose(): void { this.leave(); this.off.forEach((f) => f()); clearInterval(this.beat); }
+  dispose(): void { this.leave(); this.game.store.guard = null; this.off.forEach((f) => f()); clearInterval(this.beat); }
   /** The app may have been closed while moored. Those houses are not here any more. */
   private tidy(): void { if (moored(this.game.store.state)) this.game.store.dispatch('net.unmoor', {}); }
   private mine(resident: Id): boolean { const s = this.game.store.state; return s.residents[resident]?.home === s.player.house; }
@@ -83,8 +87,8 @@ export class Friends implements FriendsService {
       uid, name: store.state.player.name.trim().slice(0, 40) || 'A friend', catalogue: check.catalogueKey(), pass: typeof pass === 'string' ? pass : '', now: this.clock, random: () => letters(20),
       on: {
         state: (state, why) => this.moved(j, state, why),
-        arrived: (m) => { this.pals.set(m.id, { m, doc: null, rev: 0, asked: -9, met: false, doorOpen: true, weMayHelp: false, theyMayHelp: false, waiting: new Map(), dirty: false, done: [], undone: [] }); this.introduce(m.id); },
-        returned: (m) => { const p = this.pals.get(m.id); if (p) { p.m = m; p.waiting.clear(); this.introduce(m.id); } },
+        arrived: (m) => { this.pals.set(m.id, { m, doc: null, rev: 0, asked: -9, met: false, doorOpen: true, weMayHelp: false, theyMayHelp: false, waiting: new Map(), dirty: false, told: -9, done: [], undone: [] }); this.introduce(m.id); },
+        returned: (m) => { const p = this.pals.get(m.id); if (p) { p.m = m; if (p.waiting.size) { p.waiting.clear(); p.dirty = true; this.game.store.clearHistory(); } this.introduce(m.id); } },
         left: (m) => this.gone(m),
         changed: () => this.changed(),
         knock: (friend, name) => { this.game.bus.emit('friends.knock', { friend, name }); this.changed(); },
@@ -106,7 +110,7 @@ export class Friends implements FriendsService {
     }
     if (state === 'alone') {
       this.jetty = null;
-      const helped = [...this.pals.values()].some((p) => p.weMayHelp);
+      const helped = [...this.pals.values()].some((p) => p.weMayHelp || p.done.length || p.undone.length);
       this.bringBack(null);
       this.pals.clear(); this.gifts = []; this.leaving.clear(); this.sent = null; this.rev = 0; this.door = true;
       this.poses.forget(null); this.poses.repeat();
@@ -128,16 +132,18 @@ export class Friends implements FriendsService {
     if (!j.isHost) throw new Error('Only the host can invite people to this jetty.');
     if (j.free <= 0) throw new Error('This jetty is full. Four houses is the most it holds.');
     const inv = await makeInvitation(!!opts.far);
-    return { code: inv.code, cancel: inv.cancel, accept: async (reply: string) => { const link = await inv.accept(reply); if (this.jetty === j) this.receive(link, true); else link.close(); } };
+    // However often they press the button, there is one line and it is taken once.
+    let taken: Promise<void> | null = null;
+    return { code: inv.code, cancel: inv.cancel, accept: (reply: string) => (taken ??= inv.accept(reply).then((link) => { if (this.jetty === j) this.receive(link, true); else link.close(); }, (e) => { taken = null; throw e; })) };
   }
   async join(code: string, opts: { far?: boolean } = {}) {
     if (!canConnect()) throw new Error('This device cannot moor with friends. Updating Android System WebView often helps.');
     if (this.jetty && this.jetty.state !== 'lost') throw new Error('You are already moored with friends.');
     const a = await answerInvitation(code, !!opts.far);
-    let cancelled = false;
-    const moored = a.link.then((link) => { if (cancelled) { link.close(); throw new Error('Cancelled.'); } return this.dial(link); });
+    let cancelled = false, dialled: Jetty | null = null;
+    const moored = a.link.then((link) => { if (cancelled) { link.close(); throw new Error('Cancelled.'); } const done = this.dial(link); dialled = this.jetty; return done; });
     moored.catch(() => {});
-    return { reply: a.reply, moored, cancel: () => { cancelled = true; a.cancel(); } };
+    return { reply: a.reply, moored, cancel: () => { cancelled = true; a.cancel(); if (dialled) dialled.abort(); } };
   }
   /** A line to a host. Also the way back after one was cut. */
   dial(link: Link): Promise<void> {
@@ -155,8 +161,8 @@ export class Friends implements FriendsService {
     const p = this.pals.get(to)!;
     this.publish();
     if (this.sent) this.jetty!.post({ t: 'doc', rev: this.rev, doc: this.sent }, to);
-    if (!this.door) this.jetty!.post({ t: 'door', open: false }, to);
-    if (p.theyMayHelp) this.jetty!.post({ t: 'help.may', yes: true }, to);
+    this.jetty!.post({ t: 'door', open: this.door }, to);
+    this.jetty!.post({ t: 'help.may', yes: p.theyMayHelp }, to);
     this.poses.repeat();
   }
   private gone(m: Member): void {
@@ -166,7 +172,7 @@ export class Friends implements FriendsService {
     this.pals.delete(m.id); this.gifts = this.gifts.filter((g) => g.from !== m.id);
     this.poses.forget(m.id);
     this.game.store.dispatch('net.guest.gone', { friend: m.id });
-    if (p.weMayHelp) this.game.store.clearHistory();
+    if (p.weMayHelp || p.done.length || p.undone.length) this.game.store.clearHistory();
     if (p.met) this.game.bus.emit('friends.left', { friend: m.id, name: m.name });
   }
 
@@ -237,13 +243,14 @@ export class Friends implements FriendsService {
         p.doc = next; p.rev++;
         return this.show(p);
       }
-      case 'need': this.publish(); if (this.sent) j.post({ t: 'doc', rev: this.rev, doc: this.sent }, m.from); return;
+      case 'need': if (this.time - p.told < 1) return; p.told = this.time; this.publish(); if (this.sent) j.post({ t: 'doc', rev: this.rev, doc: this.sent }, m.from); return;
       case 'pose': return this.poses.hear(m.from, m.a);
       case 'say': if (check.id(m.who) && ownerOf(m.who) === m.from && store.state.residents[m.who] && check.text(m.text, 200)) bus.emit('resident.says', { resident: m.who, text: m.text, ...(check.id(m.mood) ? { mood: m.mood } : {}) }); return;
       case 'door': p.doorOpen = m.open === true; return this.changed();
       case 'home': { const who = check.id(m.who) ? inward(j.me, m.who) : '', a = this.game.actors.get(who); if (a && this.mine(who) && a.house && ownerOf(a.house) === m.from) this.walkHome(who); return; }
       case 'help.ask': return bus.emit('friends.ask', { friend: m.from, name: p.m.name });
       case 'help.may': {
+        if (p.weMayHelp === (m.yes === true)) return;
         p.weMayHelp = m.yes === true;
         if (p.doc) store.dispatch('net.lend', { house: p.doc.house.id, on: p.weMayHelp });
         if (!p.weMayHelp) { store.clearHistory(); p.dirty = true; }
@@ -259,7 +266,7 @@ export class Friends implements FriendsService {
       }
       case 'recipe': {
         if (!check.recipe(m.recipe) || !check.prints(m.prints) || this.gifts.length >= 24) return;
-        const g = { id: newId('gift'), from: m.from, name: p.m.name, recipe: m.recipe, prints: m.prints };
+        const g = { id: newId('gift'), from: m.from, name: p.m.name, recipe: { id: m.recipe.id, name: m.recipe.name, look: m.recipe.look, maker: m.recipe.maker, createdDay: m.recipe.createdDay }, prints: usedPrints([m.recipe.look], { [m.recipe.look.print ?? '']: m.prints[m.recipe.look.print ?? ''] }) };
         this.gifts.push(g);
         bus.emit('friends.recipe', { offer: g.id, from: p.m.name, name: g.recipe.name });
         return this.changed();
@@ -286,28 +293,50 @@ export class Friends implements FriendsService {
     this.jetty!.post({ t: 'help.may', yes }, friend);
     this.changed();
   }
-  /** We did something. If it was to a friend's house, tell them; ours shows it already. */
-  private commanded(type: string, args: unknown, merge?: string): void {
+  /** Whose house or person a command is about, if not ours. */
+  private about(type: string, args: unknown): Pal | 'nobody' | null {
     const a = args as { house?: unknown; resident?: unknown } | null, at = typeof a?.house === 'string' ? a.house : typeof a?.resident === 'string' ? a.resident : null;
-    if (!at || !isForeign(at) || type.startsWith('net.')) return;
-    const p = this.pals.get(ownerOf(at)!);
-    if (!p) return;
-    if (p.weMayHelp && HELP.has(type)) this.request(p, { t: 'help.do', cmd: type, args, ...(merge ? { merge } : {}) }); else p.dirty = true;
+    return !at || !isForeign(at) || type.startsWith('net.') ? null : this.pals.get(ownerOf(at)!) ?? 'nobody';
+  }
+  /** Asked before anything changes, so nothing of ours is spent on something the owner will never see. */
+  private mayNot(type: string, args: unknown): string | null {
+    const p = this.about(type, args);
+    if (!p) return null;
+    if (p === 'nobody') return 'They have cast off.';
+    if (!p.weMayHelp) return `Ask ${p.m.name} first. It is their house.`;
+    if (!HELP.has(type)) return `Only ${p.m.name} can do that.`;
+    if ((args as { stored?: unknown }).stored !== undefined) return 'Things from your storage stay with you. Pick a new one instead.';
+    if (this.state !== 'moored' || p.m.away) return `Wait for ${p.m.name} to come back.`;
+    return null;
+  }
+  /** An undo of ours must not pull the floor from under something a friend has added since. */
+  private holds(next: GameState): boolean {
+    if (![...this.pals.values()].some((p) => p.done.length)) return true;
+    const h = next.houses[next.player.house];
+    if (h === this.game.store.state.houses[h?.id] || (h && this.sound(h))) return true;
+    this.game.bus.emit('toast', { text: 'A friend has built on that since, so it cannot be undone.' });
+    return false;
+  }
+  /** We did something at a friend's. Ours shows it already; now tell them. */
+  private commanded(type: string, args: unknown, step?: number): void {
+    const p = this.about(type, args);
+    if (p && p !== 'nobody') this.request(p, { t: 'help.do', cmd: type, args, step });
   }
   private request(p: Pal, m: Msg): void { const n = ++this.tally; p.waiting.set(n, this.time); this.jetty!.post({ ...m, n }, p.m.id); }
   private noticed(ch: Change): void {
-    if (ch.type === 'replace') { this.leave(); this.tidy(); return; }
+    if (ch.type === 'replace') { this.leave(); this.tidy(); this.extra?.replaced(); return; }
     if (ch.type !== 'undo' && ch.type !== 'redo') return;
     const at = ch.patches.map((q) => String(q.path[1])).find((id, i) => ch.patches[i].path[0] === 'houses' && isForeign(id)), p = at && this.pals.get(ownerOf(at)!);
-    if (p) this.request(p, { t: `help.${ch.type}` });
+    if (p) this.request(p, { t: `help.${ch.type}`, step: ch.step });
   }
 
   /** A friend did something to our house. Our rules, our shells, and our say. */
   private helped(p: Pal, m: Msg): void {
     const answer = (reason: string | null) => { this.publish(); this.jetty?.post({ t: 'help.ack', n: m.n, ok: reason === null, ...(reason ? { reason } : {}) }, p.m.id); };
-    if (typeof m.n !== 'number') return;
+    if (typeof m.n !== 'number' || !Number.isFinite(m.step)) return;
+    const step = m.step as number;
     if (!p.theyMayHelp) return answer('They would rather do this themselves just now.');
-    if (m.t !== 'help.do') return answer(this.travel(p, m.t === 'help.undo' ? 'undo' : 'redo'));
+    if (m.t !== 'help.do') return answer(this.travel(p, m.t === 'help.undo' ? 'undo' : 'redo', step));
     const { store } = this.game, home = store.state.player.house, before = store.state, args = m.args as Record<string, unknown> | null;
     if (typeof args !== 'object' || args === null || typeof m.cmd !== 'string' || typeof args.house !== 'string' || inward(this.jetty!.me, args.house) !== home) return answer('That is not here any more.');
     let reason: string | null = null;
@@ -316,27 +345,29 @@ export class Friends implements FriendsService {
     const was = before.houses[home], now = store.state.houses[home], shells = store.state.shells - before.shells;
     if (was === now) return answer(null);
     if (!this.sound(now)) { store.dispatch('net.help.travel', { house: was, shells: -shells }); return answer('That did not work.'); }
-    const merge = check.text(m.merge, 200) ? m.merge : undefined, last = p.done.at(-1);
-    if (merge && last?.merge === merge && !p.undone.length && last.after === was) { last.after = now; last.shells += shells; }
-    else { p.done.push({ merge, before: was, after: now, shells }); if (p.done.length > 100) p.done.shift(); }
+    const last = p.done.at(-1), part = last?.parts.at(-1);
+    if (last?.id === step) { if (part!.after === was) part!.after = now; else last.parts.push({ before: was, after: now }); last.shells += shells; }
+    else { p.done.push({ id: step, parts: [{ before: was, after: now }], shells }); if (p.done.length > 100) p.done.shift(); }
     p.undone = [];
     answer(null);
   }
   private sound(h: House): boolean { return check.house({ ...h, owner: 'guest' }); }
-  private travel(p: Pal, way: 'undo' | 'redo'): string | null {
-    const step = (way === 'undo' ? p.done : p.undone).pop(), { store } = this.game;
-    if (!step) return 'There is nothing to take back.';
-    const [from, to, sign] = way === 'undo' ? [step.after, step.before, -1] as const : [step.before, step.after, 1] as const;
-    let house: House;
+  /** A step we never took, or already took back ourselves, needs nothing doing. */
+  private travel(p: Pal, way: 'undo' | 'redo', id?: number): string | null {
+    const from = way === 'undo' ? p.done : p.undone, { store } = this.game, step = id === undefined ? from.at(-1) : from.find((q) => q.id === id);
+    if (!step) return null;
+    from.splice(from.indexOf(step), 1);
+    const parts = way === 'undo' ? [...step.parts].reverse() : step.parts;
+    let house = store.state.houses[store.state.player.house];
     // Only this step comes undone, whatever else has happened to the house since.
-    try { house = applyOps(store.state.houses[store.state.player.house], diff(from, to)); } catch { return 'Things have changed too much to take that back.'; }
-    if (!this.sound(house)) return 'Things have changed too much to take that back.';
-    const r = store.dispatch('net.help.travel', { house, shells: sign * step.shells });
+    try { for (const q of parts) house = applyOps(house, way === 'undo' ? diff(q.after, q.before) : diff(q.before, q.after)); } catch { return 'Things have changed too much for that.'; }
+    if (!this.sound(house)) return 'Things have changed too much for that.';
+    const r = store.dispatch('net.help.travel', { house, shells: way === 'undo' ? -step.shells : step.shells });
     if (!r.ok) return r.reason;
     (way === 'undo' ? p.undone : p.done).push(step);
     return null;
   }
-  undoHelp(friend: Id): boolean { const p = this.pals.get(friend); return !!p && this.travel(p, 'undo') === null; }
+  undoHelp(friend: Id): boolean { const p = this.pals.get(friend); return !!p?.done.length && this.travel(p, 'undo') === null; }
 
   /* ---------- Recipes ---------- */
   offerRecipe(id: Id, to?: Id): boolean {

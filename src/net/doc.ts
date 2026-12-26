@@ -19,6 +19,8 @@ export const outward = (me: Id, id: Id): Id => (isForeign(id) ? id : fullId(me, 
 /** A full id as we know it. */
 export const inward = (me: Id, id: Id): Id => (ownerOf(id) === me ? id.slice(me.length + 1) : id);
 
+/** Most hand-drawn prints one house may send, and how big each may be. Past that, friends see plain cloth. */
+export const PRINTS = 24, PRINT_MAX = 70_000;
 const round5 = (n: number) => Math.round(n / 5) * 5;
 
 /** Remembers its last answer, so parts that did not change stay the same object and cost nothing to compare. */
@@ -35,11 +37,11 @@ export class Publisher {
     const residents: Doc['residents'] = {}, kin = new Set(Object.values(s.residents).filter((r) => r.home === mine.id).map((r) => r.id));
     for (const id of kin) residents[fullId(me, id)] = this.person(s.residents[id], me, kin);
     const same = this.doc && Object.keys(residents).length === Object.keys(this.doc.residents).length && Object.entries(residents).every(([k, v]) => this.doc!.residents[k] === v);
-    const house = this.doc && this.seen.me === me && this.seen.houses === mine ? this.doc.house : { ...mine, id: fullId(me, mine.id), owner: 'guest' as const };
+    const house = this.doc && this.seen.me === me && this.seen.houses === mine ? this.doc.house : { ...mine, id: fullId(me, mine.id), name: mine.name.slice(0, 60), owner: 'guest' as const };
     this.seen = { houses: mine, residents: s.residents, prints: s.prints, me };
     const people = same ? this.doc!.residents : residents;
     if (this.doc && this.doc.house === house && this.doc.residents === people && Object.keys(s.prints).length === 0) return this.doc;
-    return this.doc = { house, residents: people, prints: usedPrints([house, people], s.prints) };
+    return this.doc = { house, residents: people, prints: Object.fromEntries(Object.entries(usedPrints([house, people], s.prints)).filter(([, p]) => p.data.length <= PRINT_MAX).slice(0, PRINTS)) };
   }
 
   /** Where someone stands is sent separately, many times a second, and most of what they feel is private. */
@@ -48,7 +50,7 @@ export class Publisher {
     const bondKey = JSON.stringify(bonds), needs = { rest: round5(r.needs.rest), company: round5(r.needs.company), purpose: round5(r.needs.purpose) };
     if (had && had.bonds === bondKey && (Object.keys(needs) as (keyof typeof needs)[]).every((k) => had.to.needs[k] === needs[k])
       && (Object.keys(r) as (keyof Resident)[]).every((k) => k === 'needs' || k === 'bonds' || k === 'spot' || had.from[k] === r[k]) && Object.keys(had.from).length === Object.keys(r).length) return had.to;
-    const home = fullId(me, r.home), to: Resident = { ...r, id: fullId(me, r.id), home, needs, bonds, spot: { house: home, x: 0, y: 0, z: 0, heading: 0 } };
+    const home = fullId(me, r.home), to: Resident = { ...r, id: fullId(me, r.id), name: r.name.slice(0, 60), home, needs, bonds, spot: { house: home, x: 0, y: 0, z: 0, heading: 0 } };
     this.people.set(r.id, { from: r, bonds: bondKey, to });
     return to;
   }
@@ -60,7 +62,7 @@ export function usedPrints(trees: unknown[], prints: GameState['prints']): GameS
   if (!Object.keys(prints).length) return out;
   const look = (v: unknown): void => {
     if (typeof v !== 'object' || v === null) return;
-    for (const [k, w] of Object.entries(v)) if (k === 'print') { if (typeof w === 'string' && Object.hasOwn(prints, w)) out[w] = prints[w]; } else look(w);
+    for (const [k, w] of Object.entries(v)) if (k === 'print') { if (typeof w === 'string' && Object.hasOwn(prints, w) && prints[w]) out[w] = prints[w]; } else look(w);
   };
   trees.forEach(look);
   return out;

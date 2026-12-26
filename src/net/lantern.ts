@@ -2,6 +2,7 @@ import type { Game } from '@/core/game';
 import type { Id } from '@/core/types';
 import { hash, newId, rng } from '@/core/util';
 import * as check from './check';
+import { weekOf } from './commands';
 import type { JettyState, Lantern, LanternService, Night } from './contracts';
 import type { Friends } from './friends';
 import type { Msg } from './jetty';
@@ -36,6 +37,8 @@ export class LanternNight implements LanternService {
       greeting: () => (this.now ? { night: this.now, night_t: this.elapsed() } : {}),
       welcomed: (x) => this.welcomed(x),
       state: (s) => this.moored(s),
+      // Another save was opened. That evening was not theirs.
+      replaced: () => { this.now = null; this.changed(); },
     };
   }
   onChange(fn: () => void): () => void { this.listeners.add(fn); return () => void this.listeners.delete(fn); }
@@ -45,7 +48,7 @@ export class LanternNight implements LanternService {
   private get keeper(): boolean { const j = this.friends.jetty; return !j || j.isHost; }
   private post(m: Msg, to?: Id): void { this.friends.jetty?.post(m, to); }
 
-  due(): boolean { const { clock, facts } = this.game.store.state; return clock.day % 7 === SATURDAY && clock.minute >= DUSK && facts['lantern.day'] !== clock.day; }
+  due(): boolean { const { clock, facts } = this.game.store.state; return clock.day % 7 === SATURDAY && clock.minute >= DUSK && !(facts['lantern.day'] !== undefined && weekOf(Number(facts['lantern.day'])) === weekOf(clock.day)); }
   night(): Night | null { return this.now; }
   elapsed(): number { return this.now ? (this.clock() - this.began) / 1000 : 0; }
   tally(): { made: number; goal: number } { return this.now ? { made: neighboursMade(this.now, this.elapsed()) + Object.keys(this.now.lanterns).length, goal: this.now.goal } : { made: 0, goal: GOAL }; }
@@ -66,6 +69,7 @@ export class LanternNight implements LanternService {
   }
   private begin(night: Night, seconds: number): void {
     const fresh = this.now?.id !== night.id;
+    if (fresh) this.credit();
     this.now = night; this.began = this.clock() - seconds * 1000;
     if (fresh) { this.cheered = false; this.game.bus.emit('lantern.opened', { night: night.id }); }
     this.changed();
@@ -103,11 +107,11 @@ export class LanternNight implements LanternService {
     if (this.keeper) this.post({ t: 'lantern.over' });
     this.finish();
   }
+  private credit(): void { const made = this.mine().length; if (this.now && made) this.game.store.dispatch('net.lanterns', { night: this.now.id, day: this.game.store.state.clock.day, made }); }
   /** This week's night is done for this save, if we took part. */
   private finish(): void {
-    const mine = this.mine().length, { day } = this.game.store.state.clock;
+    this.credit();
     this.now = null;
-    if (mine) this.game.store.dispatch('net.lanterns', { day, made: mine });
     this.changed();
   }
 
