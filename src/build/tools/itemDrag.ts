@@ -20,6 +20,12 @@ export function standing(house: Bench['house'], it: PlacedItem): { x: number; y:
   return { x: p.x, y: roomFloorY(room) + it.y, z: p.z, rot: p.rot + it.rot };
 }
 
+/** Where its live copy is drawn: wall pieces are stored on the wall's middle line but hang off its face. */
+const shown = (house: Bench['house'], it: PlacedItem): ReturnType<typeof standing> => {
+  const w = standing(house, it), out = it.wall ? WALL_T / 2 + 0.03 : 0;
+  return { ...w, x: w.x + Math.sin(w.rot) * out, z: w.z + Math.cos(w.rot) * out };
+};
+
 /** One piece of furniture in hand, with whatever stands on it. */
 export class ItemDrag implements Drag {
   private item: PlacedItem;
@@ -49,7 +55,7 @@ export class ItemDrag implements Drag {
       bench.hide([start.id, ...this.carried.map((c) => c.id)], true);
     }
     if (fresh && at) this.move(at.x, at.y, false);
-    if (this.body) { const w = standing(h, this.aim.item); this.where = w; this.body.position.set(w.x, w.y + LIFT, w.z); this.body.rotation.y = w.rot; this.guide(); }
+    if (this.body) { const w = shown(h, this.aim.item); this.body.position.set(w.x, w.y + LIFT, w.z); this.body.rotation.y = w.rot; this.guide(); }
     bench.game.bus.emit('item.lift', { house: h.id, item: start.id });
   }
 
@@ -83,8 +89,8 @@ export class ItemDrag implements Drag {
   }
   frame(dt: number): void {
     if (!this.body) return;
-    const w = standing(this.bench.house, this.aim.item), p = this.body.position;
-    p.set(ease(p.x, w.x, dt, 24), ease(p.y, w.y + LIFT, dt, 20), ease(p.z, w.z, dt, 24));
+    const it = this.aim.item, w = shown(this.bench.house, it), p = this.body.position;
+    p.set(ease(p.x, w.x, dt, 24), ease(p.y, w.y + (it.wall ? 0 : LIFT), dt, 20), ease(p.z, w.z, dt, 24));
     this.body.rotation.y += shortTurn(w.rot - this.body.rotation.y) * (1 - Math.exp(-18 * dt));
   }
   label(): DragLabel | null {
@@ -109,7 +115,7 @@ export class ItemDrag implements Drag {
     bench.game.bus.emit('item.drop', { house: h.id, item: this.item.id, ok });
     this.marks.dispose(); this.marks.group.removeFromParent();
     if (!this.body) return;
-    const body = this.body, to = kept ? standing(h, kept) : null;
+    const body = this.body, to = kept ? shown(h, kept) : null;
     bench.hide(ids, !!kept);
     let t = 0;
     // A short, soft landing; a refused new piece shrinks away instead.

@@ -34,7 +34,7 @@ rooms.add(
       { def: 'easel', x: 1.1, z: 1.3, rot: T * 0.5 }, { def: 'stool', x: 1.8, z: 2, rot: T * 2.5, look: look('lagoon', 'oak', 'oak') },
       { def: 'workbench', x: 3.0, z: 0.45, look: look('oak', 'white', 'slate') }, { def: 'cooking-pot', x: 2.7, z: 0.45, y: 0.9, on: 3, look: look('sun', 'sun', 'ink') },
       { def: 'bookshelf', x: 0.22, z: 3.1, rot: T, look: look('white', 'coral', 'white') },
-      { def: 'plant-spiky', x: 3.55, z: 3.45 },
+      { def: 'plant-spiky', x: 3.42, z: 3.42 },
     ],
   },
   {
@@ -42,7 +42,7 @@ rooms.add(
     wall: look('mint'), openings: [{ side: 'n', def: 'win-sash', t: 1.9 }],
     furniture: [
       { def: 'rug-plain', x: 1.65, z: 2.2, look: look('lemon', 'lemon', 'white', null, { width: 0, depth: 0.2 }) },
-      { def: 'cot', x: 0.55, z: 0.9, rot: T, look: look('white', 'sky', 'white') }, { def: 'toy-box', x: 2.4, z: 0.4, look: look('coral', 'sun', 'white') },
+      { def: 'cot', x: 0.5, z: 0.85, look: look('white', 'sky', 'white') }, { def: 'toy-box', x: 2.4, z: 0.4, look: look('coral', 'sun', 'white') },
       { def: 'armchair', x: 0.65, z: 3.1, rot: T, look: look('lilac', 'white', 'oak') },
       { def: 'curtains', x: 1.9, z: 0, y: 0, wall: 'n', look: look('lilac', 'lilac', 'ink') },
     ],
@@ -52,7 +52,7 @@ rooms.add(
     wall: look('sage'), openings: [{ side: 'n', def: 'win-sash', t: 1.1 }, { side: 'n', def: 'win-sash', t: 2.9 }, { side: 'w', def: 'win-sash', t: 2 }],
     furniture: [
       { def: 'potting-table', x: 1.5, z: 0.42 }, { def: 'flower-pot', x: 1.2, z: 0.42, y: 0.85, on: 0 },
-      { def: 'planter-box', x: 0.36, z: 2, rot: T }, { def: 'plant-bigleaf', x: 3.4, z: 0.6, look: look('fern', 'bottle', 'brick') }, { def: 'plant-spiky', x: 0.45, z: 3.45 },
+      { def: 'planter-box', x: 0.36, z: 2, rot: T }, { def: 'plant-bigleaf', x: 3.38, z: 0.6, look: look('fern', 'bottle', 'brick') }, { def: 'plant-spiky', x: 0.58, z: 3.4 },
       { def: 'bench', x: 2.4, z: 3.35, rot: Math.PI, look: look('oak', 'fern', 'oak') },
     ],
   },
@@ -61,7 +61,7 @@ rooms.add(
     wall: look('harbour'), openings: [{ side: 'n', def: 'win-small', t: 3.1 }],
     furniture: [
       { def: 'workbench', x: 1.4, z: 0.45, look: look('oak', 'red', 'slate') }, { def: 'stool', x: 1.4, z: 1.2, look: look('red', 'slate', 'slate') },
-      { def: 'wall-shelf', x: 1.4, z: 0, y: 1.5, wall: 'n', look: look('oak', 'ink', 'oak') },
+      { def: 'wall-shelf', x: 1.4, z: 0, y: 1.7, wall: 'n', look: look('oak', 'ink', 'oak') },
       { def: 'bookshelf', x: 0.22, z: 2.4, rot: T, look: look('slate', 'sun', 'slate') }, { def: 'toy-box', x: 3.4, z: 0.4, look: look('oak', 'bark', 'ink') },
       { def: 'floor-lamp', x: 3.6, z: 3.5, look: look('sun', 'ink', 'ink') },
     ],
@@ -74,7 +74,7 @@ rooms.add(
       { def: 'games-table', x: 2.2, z: 2.3, look: look('walnut', 'bottle', 'sun') },
       { def: 'stool', x: 2.2, z: 1.45, look: look('sun', 'ink', 'ink') }, { def: 'stool', x: 2.2, z: 3.15, rot: Math.PI, look: look('coral', 'ink', 'ink') },
       { def: 'tv-stand', x: 2.2, z: 0.32 }, { def: 'tv', x: 2.2, z: 0.32, y: 0.5, on: 4 },
-      { def: 'floor-lamp', x: 0.4, z: 0.4 }, { def: 'plant-spiky', x: 0.45, z: 3.5 },
+      { def: 'floor-lamp', x: 0.4, z: 0.4 }, { def: 'plant-spiky', x: 0.58, z: 3.4 },
     ],
   },
 );

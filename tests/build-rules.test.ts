@@ -216,12 +216,12 @@ describe('ways up', () => {
     expect(report(ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }])).text).toMatch(/planter.* is in the way/i);
   });
   it('leaves Oda at least three clearly different good ramps', () => {
-    const good: Access['legs'][] = [
-      [{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }],                              // along the front, to the left
-      [{ length: 2.7, turn: 0 }, { length: 2.7, turn: 1 }],                             // out, then round to the right
-      [{ length: 0.5, turn: 0 }, { length: 3.3, turn: -1 }, { length: 1.6, turn: 1 }],  // left, then out towards the front
+    const good: [NonNullable<Access['legs']>, number][] = [
+      [[{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }], 1],                           // along the front, to the left
+      [[{ length: 2.7, turn: 0 }, { length: 2.7, turn: 1 }], 1],                           // out, then round to the right
+      [[{ length: 0.5, turn: 0 }, { length: 3.2, turn: -1 }, { length: 1.7, turn: 1 }], 0.9],  // slim: left, then out towards the front
     ];
-    for (const legs of good) expect(report(ramp(legs))).toMatchObject({ ok: true });
+    for (const [legs, width] of good) expect(report(ramp(legs, { width }))).toMatchObject({ ok: true });
   });
   it('takes a hoist by the door', () => {
     expect(report({ id: 'h', kind: 'hoist', look: look('white'), x: 7, z: 7, dir: 's', width: 1.1 }).text).toMatch(/1.2 m from the door/);

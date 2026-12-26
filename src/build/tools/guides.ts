@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../boxes';
 import type { Rect } from '../layout';
 
-export const CORAL = '#ff7350', NO = '#a08480', GOOD = '#2f9a8c';
+export const CORAL = '#ff7350', NO = '#dba39c', GOOD = '#2f9a8c';
 const UP = new Vector3(0, 1, 0);
 // Bright marks drawn as light, so the time of day never dims them.
 const mark = (color: string, more: Partial<MeshBasicMaterial> = {}) => Object.assign(new MeshBasicMaterial({ color, toneMapped: false }), more);
@@ -14,7 +14,8 @@ export class Dashes {
   private mesh: InstancedMesh | null = null;
   private material = mark(CORAL, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   private shape = '';
-  colour(c: string): void { this.material.color.set(new Color(c)); }
+  /** A little over full brightness, so it still glows after the picture is toned. */
+  colour(c: string): void { this.material.color.copy(new Color(c)).multiplyScalar(c === NO ? 1 : 1.5); }
   /** `key` lets an unchanged line keep its mesh. */
   draw(points: Vector3[], closed: boolean, wide: number, dash: number, gap: number): void {
     const key = `${closed}${wide}${points.map((p) => p.toArray().map((v) => v.toFixed(3))).join()}`;
@@ -95,8 +96,9 @@ export class Grip {
   private white = mark('#ffffff', { depthTest: false, transparent: true });
   private coral = mark(CORAL, { depthTest: false, transparent: true });
   constructor() {
+    this.white.color.multiplyScalar(1.8); this.coral.color.multiplyScalar(1.4);
     const ball = new Mesh(new SphereGeometry(1, 24, 16), this.white), core = new Mesh(new SphereGeometry(0.76, 24, 16), this.coral);
-    const arrows = new Mesh(mergeGeometries([1, -1].map((s) => new ConeGeometry(0.42, 0.62, 16).rotateZ((-Math.PI / 2) * s).translate(1.55 * s, 0, 0))), this.white);
+    const arrows = new Mesh(mergeGeometries([1, -1].map((s) => new ConeGeometry(0.62, 0.85, 16).rotateZ((-Math.PI / 2) * s).translate(1.75 * s, 0, 0))), this.white);
     [arrows, ball, core].forEach((m, i) => { m.renderOrder = 50 + i; m.raycast = () => {}; this.group.add(m); });
   }
   /** `size` is the radius in metres that looks right at this distance. */

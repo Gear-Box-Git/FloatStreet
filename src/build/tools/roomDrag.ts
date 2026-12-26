@@ -13,7 +13,7 @@ import { ease, report, type Bench, type Drag } from './bench';
 import { CellGrid, CORAL, Dashes, NO, ring, Rope } from './guides';
 import { quiet, roomModel } from './roomModel';
 
-const HOVER = 2, FALL = 15, SKY = 17;
+const HOVER = 2.4, FALL = 15, SKY = 17;
 export const blockName = (def: string) => { const n = roomDefs.get(def).name; return / room$/.test(n) ? n : `${n} block`; };
 
 /** The harbour crane with one furnished room on its hook. */

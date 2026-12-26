@@ -22,7 +22,7 @@ export class AccessTool {
   constructor(private bench: Bench, readonly id: Id) {
     const w = bench.world;
     if (w) (w.house(bench.house.id)?.group ?? w.scene).add(this.root);
-    this.refresh();
+    this.frame();
   }
   get access(): Access | undefined { return this.bench.house.access[this.id]; }
 
@@ -36,7 +36,8 @@ export class AccessTool {
     if (a.kind === 'ramp') {
       let n = 0;
       for (const l of legs) if (l.kind === 'slope') wanted.push({ kind: 'leg', leg: n++, at: new Vector3(l.b.x, l.b.y + 0.12, l.b.z), dir: { x: DIR[l.dir][0], z: DIR[l.dir][1] } });
-      const f = legs[0], [sx, sz] = DIR[turnSide(f.dir, -1)];
+      // On the side the ramp does not bend towards, clear of the other handles.
+      const f = legs[0], [sx, sz] = DIR[turnSide(f.dir, a.legs?.[1]?.turn === -1 ? 1 : -1)];
       wanted.push({ kind: 'width', leg: 0, at: new Vector3((f.a.x + f.b.x) / 2 + (sx * a.width) / 2, (f.a.y + f.b.y) / 2 + 0.05, (f.a.z + f.b.z) / 2 + (sz * a.width) / 2), dir: { x: sx, z: sz } });
     } else if (a.kind === 'hoist') {
       const l = legs[0];
@@ -62,7 +63,7 @@ export class AccessTool {
     if (!w) return;
     for (const k of this.knobs) {
       const p = w.toWorld(this.bench.house.id, k.at.x, k.at.y, k.at.z), a = w.toScreen(p), b = w.toScreen(p.clone().setY(p.y + 0.5)), perMetre = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y) / 0.5);
-      k.grip.at(k.at, k.dir, 13 / perMetre, k === this.held);
+      k.grip.at(k.at, k.dir, 15 / perMetre, k === this.held);
     }
   }
   /** Start pulling a handle if one is under the finger; a hoist can be taken anywhere on its body. */

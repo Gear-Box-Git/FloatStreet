@@ -5,6 +5,7 @@ import { items as itemDefs, openings as openingDefs, rooms as roomDefs } from '@
 import { DIR, FACE_FROM, halfExtent, inBox, SIDE_LIST, type Point } from './boxes';
 import { STOREY, WALL_H, WALL_T, type HouseLayout, type RoomSpot } from './contracts';
 import { deriveLayout, houseToRoom, itemBox, roomFloorY, roomRect, turnSide } from './layout';
+import { makeRoom } from './rooms';
 import { doorsBlocked, isCurtain, itemProblem, nearestSpot, onWall, openingProblem, openingsOn, roomProblem, sizeOf } from './rules';
 
 /** A line of sight in house space. `at(y)` is where it passes height y. */
@@ -39,8 +40,13 @@ export function aimRoom(house: House, def: string, rot: Turn, centre: Point, id?
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) near.push([ex + i, ez + j]);
   const far = ([x, z]: [number, number]) => Math.hypot(x - fx, z - fz);
   near.sort((a, b) => far(a) - far(b));
-  const exact = at(ex, ez, 0);
-  if (!exact.reason) return exact;
+  const exact = at(ex, ez, 0), joins = (x: number, z: number) => Object.values(house.rooms).some((o) => o.id !== id && o.level === 0 && touches({ x, z, w: flat.w, d: flat.d }, roomRect(o)));
+  if (!exact.reason) {
+    if (joins(ex, ez)) return exact;
+    // A hair's breadth from sharing a wall almost always means it should.
+    for (const [x, z] of near) if (far([x, z]) < 0.9 && joins(x, z)) { const a = at(x, z, 0); if (!a.reason) return a; }
+    return exact;
+  }
   const over = Object.values(house.rooms).reduce((sum, o) => { const q = roomRect(o); return o.level || o.id === id ? sum : sum + Math.max(0, Math.min(ex + flat.w, q.x + q.w) - Math.max(ex, q.x)) * Math.max(0, Math.min(ez + flat.d, q.z + q.d) - Math.max(ez, q.z)); }, 0) / (flat.w * flat.d);
   // Held mostly over other rooms means upstairs; otherwise look for a gap beside the finger.
   for (const level of over > 0.6 ? [1, 0] as const : [0, 1] as const) for (const [x, z] of near) {
@@ -191,6 +197,7 @@ export function fitOpening(house: House, def: string, id: Id, room: Id, side: Si
 
 /* ---------- Put it somewhere for me ---------- */
 export function findRoomSpot(house: House, def: string): RoomSpot | null {
+  const doors = doorsBlocked(house);
   for (const level of [0, 1] as const) {
     let best: { spot: RoomSpot; score: number } | undefined;
     for (const rot of [0, 1, 3, 2] as Turn[]) {
@@ -203,7 +210,10 @@ export function findRoomSpot(house: House, def: string): RoomSpot | null {
         const score = shared * 2 - z * 0.6 - rot * 0.8 - Math.abs(x + f.w / 2 - house.raft.w / 2) * 0.1;
         if (best && score <= best.score) continue;
         const spot: RoomSpot = { x, z, rot, level, raised };
-        if (!roomProblem(house, { ...spot, def })) best = { spot, score };
+        if (roomProblem(house, { ...spot, def })) continue;
+        // Leave the kitchen counter alone if there is somewhere else to join on.
+        const joined: House = { ...house, rooms: { ...house.rooms, '?': makeRoom(def, spot, false, '?').room } }, real = score - 6 * Math.max(0, doorsBlocked(joined) - doors);
+        if (!best || real > best.score) best = { spot, score: real };
       }
     }
     if (best) return (best as { spot: RoomSpot }).spot;
@@ -214,7 +224,9 @@ export function findRoomSpot(house: House, def: string): RoomSpot | null {
 /** First good place for a piece: along a wall facing in, on a table, or by a window, starting with the room asked for. */
 export function findItemSpot(house: House, it: PlacedItem, first: Id | null, level: 0 | 1): PlacedItem | null {
   const def = itemDefs.get(it.def), doors = doorsBlocked(house);
-  const rooms = Object.values(house.rooms).filter((r) => r.level === level).sort((a, b) => Number(b.id === first) - Number(a.id === first) || a.id.localeCompare(b.id));
+  // With no room asked for, go by what each kind of room usually holds: a wardrobe belongs with a bed.
+  const suits = (r: Room) => { const list = roomDefs.get(r.def).furniture; return list.some((f) => f.def === def.id) ? 2 : list.some((f) => itemDefs.find(f.def)?.category === def.category) ? 1 : 0; };
+  const rooms = Object.values(house.rooms).filter((r) => r.level === level).sort((a, b) => Number(b.id === first) - Number(a.id === first) || suits(b) - suits(a) || a.id.localeCompare(b.id));
   const fine = (q: PlacedItem) => !itemProblem(house, q, doors);
   if (def.mount === 'surface') {
     const place = (at: PlacedItem['at']) => {
@@ -222,7 +234,7 @@ export function findItemSpot(house: House, it: PlacedItem, first: Id | null, lev
         const top = itemDefs.find(base.def)?.top;
         if (top === undefined || base.at.kind !== at.kind || (at.kind === 'room' && (base.at as { id: Id }).id !== at.id)) continue;
         const s = sizeOf(base), c = Math.cos(base.rot), n = Math.sin(base.rot);
-        for (const f of [0, 0.3, -0.3, 0.6, -0.6]) { const u = (f * s.w) / 2, q = { ...it, at: { ...base.at }, on: base.id, x: base.x + u * c, z: base.z - u * n, y: base.y + top, rot: base.rot }; if (fine(q)) return q; }
+        for (const f of [0, 0.3, -0.3, 0.55, -0.55, 0.75, -0.75]) { const u = (f * s.w) / 2, q = { ...it, at: { ...base.at }, on: base.id, x: base.x + u * c, z: base.z - u * n, y: base.y + top, rot: base.rot }; if (fine(q)) return q; }
       }
       return null;
     };

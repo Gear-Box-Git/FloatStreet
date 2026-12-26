@@ -169,6 +169,12 @@ function planStairs(all: Room[], walls: WallSegment[]): Stair[] {
   }
   return stairs;
 }
+const usualFloor = (room: Room): Box[] => roomDefs.get(room.def).furniture.flatMap((f) => {
+  const def = itemDefs.find(f.def);
+  if (def?.mount !== 'floor' || f.on !== undefined) return [];
+  const p = roomToHouse(room, f.x, f.z), { w, d } = def.sizeFor?.({ ...def.look.shape, ...f.look?.shape }) ?? def.size;
+  return [{ x: p.x, z: p.z, w, d, rot: (f.rot ?? 0) + p.rot }];
+});
 const STAIR_LIKES: Partial<Record<string, number>> = { hall: 5, living: 2, dining: 1, bedroom: -2, nursery: -3, bathroom: -6 };
 function flights(from: Room, to: Room, walls: WallSegment[]): { score: number; stair: Stair }[] {
   const a = roomRect(from), b = roomRect(to), pad = 0.08, out: { score: number; stair: Stair }[] = [];
@@ -191,8 +197,10 @@ function flights(from: Room, to: Room, walls: WallSegment[]): { score: number; s
       const box = stairBox(stair);
       if (doors.some((q) => overlaps(q, box))) continue;
       const windows = walls.filter((s) => s.room === from.id && s.side === wall && s.openings.some((o) => o.kind === 'window')).length;
+      // Judged by how each kind of room is furnished to start with, never by where things stand now, so the stairs keep still.
+      const usual = [from, to].flatMap((r) => usualFloor(r)).filter((q) => overlaps(q, box)).length;
       // The back and left walls stay up when a house is opened, so stairs there never hide the room.
-      out.push({ stair, score: liking + (against ? 4 : 0) + (wall === 'n' ? 2 : wall === 'w' ? 1.5 : 0) - windows });
+      out.push({ stair, score: liking + (against ? 4 : 0) + (wall === 'n' ? 2 : wall === 'w' ? 1.5 : 0) - windows - usual * 2.5 });
     }
   }
   return out;
