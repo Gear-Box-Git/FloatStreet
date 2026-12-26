@@ -1,0 +1,56 @@
+/** Bugs found by reading and by the soak, each kept as the shortest way to show it. */
+import { describe, expect, it, vi } from 'vitest';
+import { play } from './support/play';
+import { createGame } from '@/app/createGame';
+import { newGame } from '@/app/newGame';
+import { buildSystem } from '@/build';
+import type { Id } from '@/core/types';
+import { questsSystem } from '@/quests';
+import { simSystem } from '@/sim';
+import { navOf } from '@/sim/nav';
+
+describe('people', () => {
+  it('fetches someone who was sitting down when their room was cut off', async () => {
+    const p = await play();
+    p.house('home', (h) => { for (const r of Object.values(h.rooms)) r.raised = true; h.access = { st: { id: 'st', kind: 'steps', look: h.exterior.deckLook, x: 0, z: 0, dir: 's', width: 1.2 } }; });
+    const { raisedDoors } = await import('@/build/wayUp'), door = raisedDoors(p.s.houses.home)[0];
+    p.house('home', (h) => { Object.assign(h.access.st, { x: door.x, z: door.z, dir: door.wall.side }); });
+    const chair = Object.values(p.s.houses.home.items).find((i) => i.def === 'armchair')!.id, ellis = p.game.actors.get('ellis')!;
+    void p.sim.use('ellis', chair, 'seat');
+    await p.run(60, () => ellis.using?.item === chair); expect(ellis.using?.item).toBe(chair); expect(ellis.y).toBeGreaterThan(0.4);
+    p.house('home', (h) => { h.access = {}; });
+    await p.run(5); expect(ellis.using?.item).toBe(chair);
+    const nav = navOf(p.s.houses.home), free = () => ellis.house === 'home' && nav.areaOf(nav.nearest(ellis, false, 1)!, false) === nav.areaOf(nav.landing(false)!, false);
+    await p.run(400, free); expect(free()).toBe(true);
+  });
+});
+
+describe('opening another save', () => {
+  it('leaves people where that save says they are', async () => {
+    const game = await createGame(newGame(1), [simSystem, buildSystem, questsSystem]), other = newGame(2);
+    // Same rooms, by name, in another place.
+    for (const r of Object.values(other.houses.home.rooms)) r.x += 1;
+    other.residents.ellis.spot = { house: 'home', x: 4.5, z: 7.6, y: 0, heading: 0 };
+    game.store.replace(other);
+    expect(game.actors.get('ellis')!.x).toBeCloseTo(4.5, 1);
+    game.dispose();
+  });
+  it('starts the day’s comings and goings afresh', async () => {
+    const calls = async (first: boolean) => {
+      const p = await play(), seen: Id[] = [];
+      const day = () => { const s = newGame(); s.clock.minute = 545; s.quests = {}; return s; };
+      if (!first) { p.game.store.replace(day()); await p.run(60); }
+      p.game.store.replace(day());
+      await p.run(60, () => { for (const id of p.game.actors.keys()) if (!seen.includes(id)) seen.push(id); return false; });
+      return seen.includes('finn');
+    };
+    expect(await calls(true)).toBe(true); expect(await calls(false)).toBe(true);
+  });
+  it('stops listening once a game is put away', async () => {
+    const game = await createGame(newGame(), [simSystem, buildSystem, questsSystem]);
+    game.dispose();
+    const left = (game.store as unknown as { listeners: Set<unknown> }).listeners.size + [...(game.bus as unknown as { handlers: Map<string, Set<unknown>> }).handlers.values()].reduce((n, q) => n + q.size, 0);
+    expect(left).toBe(0);
+  });
+});
+void vi;
