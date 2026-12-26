@@ -175,7 +175,7 @@ export class Street {
       if (!key.startsWith('visit.')) continue;
       const id = key.slice(6), m = c.minds.get(id);
       if (typeof house !== 'string' || !s.houses[house] || minute < 450 || minute > 1230) continue;
-      if (m?.visit?.act === 'visit' || m?.kind === 'order' || m?.actor.held) continue;
+      if ((m?.visit?.act === 'visit' && m.visit.house === house) || m?.kind === 'order' || m?.actor.held) continue;
       this.send(id, { id: key, who: [id], act: 'stay', from: 0, to: 1440, house: () => house, minutes: 1260 - minute }, house, 'visit');
     }
     // Once they have had their answer they stay for a chat, then make a move.

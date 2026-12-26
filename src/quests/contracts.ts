@@ -1,5 +1,5 @@
 import type { Game, ModeId } from '@/core/game';
-import type { GameState, Id, Look } from '@/core/types';
+import type { GameState, House, Id, Look } from '@/core/types';
 import type { Mood } from '@/characters/contracts';
 import { Registry } from '@/core/registry';
 
@@ -35,6 +35,16 @@ export type Effect =
   | { do: 'give'; def: string } | { do: 'bond'; a: Id; b: Id; like?: number; love?: number }
   /** Mode 'tool' opens whatever the current step's `tool` says. */
   | { do: 'mode'; mode: string; args?: Record<string, string> }
+  /** Room for more: the player's raft grows until it holds this many rooms. Never shrinks. */
+  | { do: 'raft'; rooms: 6 | 8 | 10 | 12 }
+  /** Tie up a building for the street to mend together, and let the player work on it. See `sites`. */
+  | { do: 'site'; site: string }
+  /** Visitors to this quest go and wait somewhere else, for example at a building site. */
+  | { do: 'gather'; who: Id[]; house: Id }
+  /** What they do with their days. */
+  | { do: 'about'; resident: Id; job?: string; hobby?: string }
+  /** Fall out, or make it up. A house with a feud in it, or a feuding owner, flies lightning. */
+  | { do: 'feud'; a: Id; b: Id; on: boolean }
   | { do: 'moveIn'; resident: Id; house: Id } | { do: 'lend'; house: Id; on: boolean }   // let the player edit a neighbour's house
   | { do: 'scene'; scene: string }
   /** A finish of theirs to use on anything. */
@@ -75,8 +85,10 @@ export interface QuestDef {
   rewards: Effect[];
   /** Shown before finishing. */
   rewardText: string;
-  /** Favours are offered one at a time, lowest first. */
+  /** Of each kind, one is offered at a time, lowest first. */
   order?: number;
+  /** Life stories and harbour projects come in parts, days apart. Each part is a quest with its own answers. */
+  series?: { id: string; title: string; part: number; of: number };
   /** Neighbours who come over and wait on your deck while this is going on. */
   visitors?: Id[];
   /** A card for the quiet spell afterwards. No goal, just an idea. */
@@ -98,6 +110,10 @@ export interface QuestService {
   onChange(fn: () => void): () => void;
 }
 declare module '@/core/services' { interface ServiceMap { quests: QuestService } }
+
+/** A building the whole street works on. It is an ordinary house that nobody lives in. */
+export interface SiteDef { id: string; /** As it was found: weathered, and not much use to anybody. */ make(): House }
+export const sites = new Registry<SiteDef>('sites');
 
 /** A short piece of acting between steps. It must leave things right even if it is cut short. */
 export interface SceneTools {

@@ -1,8 +1,8 @@
 /** Small questions that quests ask about houses and people, and a few effects they share. */
 import type { Game } from '@/core/game';
-import type { ClothingLayer, GameState, House, Id, PlacedItem, WornPiece } from '@/core/types';
+import type { ClothingLayer, GameState, House, Id, Look, Occasion, Outfit, PlacedItem, Resident, Room, WornPiece } from '@/core/types';
 import { deriveLayout, itemBox } from '@/build/layout';
-import { items, rooms, type ItemCategory } from '@/data/defs';
+import { cloneLook, clothing, items, rooms, type ItemCategory } from '@/data/defs';
 import { colourWord } from '@/sim/words';
 import type { Effect, GoalStatus } from './contracts';
 
@@ -52,3 +52,74 @@ export const thank = (quest: string, who: Id, like: number): Effect => ({
 });
 /** Open the current step's tool once the talk is over. */
 export const openTool: Effect = { do: 'mode', mode: 'tool' };
+
+/* ---------- When a quest may be offered ---------- */
+export const isDone = (s: Readonly<GameState>, ...ids: string[]): boolean => ids.every((id) => s.quests[id]?.status === 'done');
+/** Finished, and at least this many days ago. For the gap between one part of a story and the next. */
+export const rested = (s: Readonly<GameState>, id: string, days: number): boolean => isDone(s, id) && s.clock.day - (s.quests[id].doneDay ?? 0) >= days;
+/** How many quests are behind them, Oda's step included. */
+export const tally = (s: Readonly<GameState>): number => Object.values(s.quests).filter((q) => q.status === 'done').length;
+export const family = (s: Readonly<GameState>): Resident[] => Object.values(s.residents).filter((r) => r.home === s.player.house);
+export const livesHere = (s: Readonly<GameState>, who: Id): boolean => s.residents[who]?.home === s.player.house;
+/** Words for someone, for a line about someone the player may have changed. */
+export const pronoun = (s: Readonly<GameState>, who: Id): { they: string; them: string; their: string } => ({ she: { they: 'she', them: 'her', their: 'her' }, he: { they: 'he', them: 'him', their: 'his' }, they: { they: 'they', them: 'them', their: 'their' } })[s.residents[who]?.pronouns ?? 'they'];
+
+/* ---------- What is new since the quest began ---------- */
+/** Everything about a piece that a player can change. */
+export const itemSign = (i: PlacedItem): string => `${i.id}@${placeOf(i)}:${i.x.toFixed(2)},${i.z.toFixed(2)}:${lookSign(i.look)}`;
+export const lookSign = (l: Look): string => `${l.c.join()}/${l.print ?? ''}/${Object.entries(l.shape).map(([k, v]) => `${k}${v.toFixed(2)}`).sort().join()}`;
+export const roomSign = (r: Room): string => `${r.id}:${r.wallStyle}/${lookSign(r.wall)};${r.floorStyle}/${lookSign(r.floor)}`;
+const listed = (s: Readonly<GameState>, quest: string, key: string): Set<string> => new Set(String(varsOf(s, quest)[key] ?? '').split('|'));
+/**
+ * `noteItems(ID)` in the first talk, then `freshItems(s, ID, house)` in goals: pieces that are new, moved,
+ * recoloured or reshaped since. Without it a goal may be met before the player has done anything.
+ */
+export const noteItems = (quest: string, house: (s: Readonly<GameState>) => House | undefined = homeOf, key = 'had'): Effect => remember(quest, key, (s) => { const h = house(s); return h ? all(h).map(itemSign).join('|') : ''; });
+export const freshItems = (s: Readonly<GameState>, quest: string, h: House, key = 'had'): PlacedItem[] => { const was = listed(s, quest, key); return all(h).filter((i) => !was.has(itemSign(i))); };
+/** The same for rooms: `freshRooms` gives those added, or with new walls or floors. */
+export const noteRooms = (quest: string, house: (s: Readonly<GameState>) => House | undefined = homeOf, key = 'rooms'): Effect => remember(quest, key, (s) => { const h = house(s); return h ? Object.values(h.rooms).map(roomSign).join('|') : ''; });
+export const freshRooms = (s: Readonly<GameState>, quest: string, h: House, key = 'rooms'): Room[] => { const was = listed(s, quest, key); return Object.values(h.rooms).filter((r) => !was.has(roomSign(r))); };
+export const noteClothes = (quest: string, who: Id, key = `wore.${who}`): Effect => remember(quest, key, (s) => clothesSign(s, who));
+export const changedClothes = (s: Readonly<GameState>, quest: string, who: Id, key = `wore.${who}`): boolean => clothesSign(s, who) !== varsOf(s, quest)[key];
+export const clothesSign = (s: Readonly<GameState>, who: Id): string => Object.entries(outfitOf(s, who)).filter(([, p]) => p).map(([k, p]) => `${k}=${p!.def}/${lookSign(p!.look)}`).sort().join('|');
+
+/* ---------- Rooms and furniture ---------- */
+export const roomsOfKind = (h: House, ...kinds: string[]): Room[] => Object.values(h.rooms).filter((r) => kinds.includes(rooms.find(r.def)?.kind ?? ''));
+export const inPlace = (h: House, place: Id | 'deck' | 'roof'): PlacedItem[] => all(h).filter((i) => placeOf(i) === place);
+export const hasTag = (i: PlacedItem, ...tags: string[]): boolean => { const d = items.find(i.def); return !!d?.tags?.some((t) => tags.includes(t)); };
+/** Somewhere a grown person could spend the night. */
+export const isBed = (i: PlacedItem): boolean => isA(i, 'beds') && !!items.find(i.def)?.uses?.some((u) => u.anim === 'sleep');
+/** How many people could sit on these. */
+export const seatCount = (list: PlacedItem[]): number => list.filter(canSit).reduce((n, i) => n + (/sofa/.test(i.def) ? 3 : /bench|loveseat|settee/.test(i.def) ? 2 : 1), 0);
+/** Others in the same room or on the same deck, within reach. */
+export const near = (h: House, it: PlacedItem, reach = 2.3): PlacedItem[] => all(h).filter((i) => i.id !== it.id && placeOf(i) === placeOf(it) && apart(h, i, it) < reach);
+export const onTopOf = (h: House, it: PlacedItem): PlacedItem[] => all(h).filter((i) => i.on === it.id);
+
+/* ---------- Colours, prints and clothes ---------- */
+export const shares = (a: Look, b: Look): string | null => a.c.find((c) => b.c.includes(c)) ?? null;
+/** The colour found on most of these, and on how many. Each piece counts once for a colour. */
+export function theme(looks: Look[]): { colour: string; count: number } {
+  const votes = new Map<string, number>();
+  for (const l of looks) for (const c of new Set(l.c)) votes.set(c, (votes.get(c) ?? 0) + 1);
+  const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+  return best ? { colour: best[0], count: best[1] } : { colour: '', count: 0 };
+}
+const BRIGHT = new Set('coral marigold red orange sun lemon lagoon rose violet lilac blue peach amber salmon mint sky'.split(' '));
+export const isBright = (l: Look): boolean => l.c.some((c) => BRIGHT.has(c) || c.startsWith('#'));
+/** What someone has laid out for an occasion, or nothing if they would go in everyday clothes. */
+export const outfitFor = (s: Readonly<GameState>, who: Id, when: Occasion): Outfit | undefined => s.residents[who]?.outfits[when];
+/** Put clothes on somebody as part of the story. Any piece of that layer will do if the named one has gone. */
+export const putOn = (who: Id, layer: ClothingLayer, def: string, look: Look): Effect => ({
+  do: 'run', fn: (game) => {
+    const id = clothing.has(def) ? def : clothing.all().find((c) => c.layer === layer)?.id;
+    if (id) game.store.dispatch('sim.write', { apply: (s) => { const r = s.residents[who]; if (r) (r.outfits[r.wearing] ??= { ...r.outfits.everyday })[layer] = { def: id, look: cloneLook(look) }; } });
+  },
+});
+export const takeOff = (who: Id, layer: ClothingLayer): Effect => ({ do: 'run', fn: (game) => void game.store.dispatch('sim.write', { apply: (s) => { for (const o of Object.values(s.residents[who]?.outfits ?? {})) if (o) delete o[layer]; } }) });
+/** Put something in the storage chest, unless it is there or out in the house already. */
+export const lendItem = (def: string, look?: Look): Effect => ({
+  do: 'run', fn: (game) => {
+    const s = game.store.state, d = items.find(def), id = `quest.${def}`;
+    if (d && !Object.values(s.storage).some((i) => i.def === def) && !all(homeOf(s)).some((i) => i.def === def)) game.store.dispatch('sim.write', { apply: (w) => { w.storage[id] = { def, look: cloneLook(look ?? d.look) }; } });
+  },
+});

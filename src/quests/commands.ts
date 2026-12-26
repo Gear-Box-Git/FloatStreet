@@ -1,11 +1,19 @@
 import { defineCommand, reject } from '@/core/store';
 import type { GameState } from '@/core/types';
-import { cloneLook, items } from '@/data/defs';
+import { cloneLook, items, openings } from '@/data/defs';
 import { newId } from '@/core/util';
-import { quests, type Effect } from './contracts';
+import { quests, sites, type Effect } from './contracts';
 
 /** Effects that would be wrong to do twice. The rest only set things, so repeating them is harmless. */
 const ONCE = new Set<Effect['do']>(['shells', 'give', 'bond']);
+
+/** The building screens call these shelves by shorter names than the rules do. */
+function alsoKnownAs(key: string): string[] {
+  const [shelf, id] = key.split(':');
+  return shelf === 'opening' ? [`${openings.find(id)?.kind ?? 'window'}:${id}`] : shelf === 'wallStyle' ? [`wall:${id}`] : shelf === 'floorStyle' ? [`floor:${id}`] : [];
+}
+/** Raft sizes by how many rooms they hold. The last is the largest a berth takes. */
+const RAFTS: Record<number, { w: number; d: number }> = { 6: { w: 14, d: 12 }, 8: { w: 15, d: 13 }, 10: { w: 16, d: 13 }, 12: { w: 16, d: 14 } };
 
 /** The part of an effect that lives in the save. Modes, scenes and functions are left to the runner. */
 function change(s: GameState, quest: string, e: Effect): void {
@@ -14,7 +22,7 @@ function change(s: GameState, quest: string, e: Effect): void {
     case 'step': q.step = e.step; break;
     case 'set': q.vars[e.key] = e.value; break;
     case 'fact': s.facts[e.key] = e.value; break;
-    case 'unlock': s.unlocks[e.key] = true; break;
+    case 'unlock': s.unlocks[e.key] = true; for (const k of alsoKnownAs(e.key)) s.unlocks[k] = true; break;
     case 'shells': s.shells = Math.max(0, s.shells + e.amount); break;
     case 'give': { const def = items.find(e.def); if (def) s.storage[newId('gift')] = { def: def.id, look: cloneLook(def.look) }; break; }
     case 'bond': for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
@@ -23,6 +31,19 @@ function change(s: GameState, quest: string, e: Effect): void {
       const k = (r.bonds[b] ??= { like: 0, love: 0, met: true });
       k.met = true; k.like = Math.max(-100, Math.min(100, k.like + (e.like ?? 0))); k.love = Math.max(0, Math.min(100, k.love + (e.love ?? 0)));
       break;
+    } break;
+    case 'raft': {
+      const raft = s.houses[s.player.house]?.raft, to = RAFTS[e.rooms];
+      if (raft && to) { raft.w = Math.max(raft.w, to.w); raft.d = Math.max(raft.d, to.d); raft.maxRooms = Math.max(raft.maxRooms, e.rooms); }
+      break;
+    }
+    case 'site': { const def = sites.find(e.site); if (def) { s.houses[def.id] ??= def.make(); s.facts[`lend.${def.id}`] = true; } break; }
+    case 'gather': if (s.houses[e.house]) for (const who of e.who) s.facts[`visit.${who}`] = e.house; break;
+    case 'about': { const r = s.residents[e.resident]; if (r) { if (e.job !== undefined) r.job = e.job; if (e.hobby !== undefined) r.hobby = e.hobby; } break; }
+    case 'feud': for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) {
+      if (!s.residents[a] || !s.residents[b]) continue;
+      const k = (s.residents[a].bonds[b] ??= { like: 0, love: 0, met: true });
+      if (e.on) k.feud = true; else delete k.feud;
     } break;
     case 'moveIn': if (s.residents[e.resident] && s.houses[e.house]) s.residents[e.resident].home = e.house; break;
     case 'lend': if (e.on) s.facts[`lend.${e.house}`] = true; else delete s.facts[`lend.${e.house}`]; break;
@@ -66,5 +87,7 @@ defineCommand('quest.finish', {}, (s, a) => {
   q.status = 'done'; q.doneDay = s.clock.day;
   applyAll(s, a.quest, 'rewards', def.rewards);
   s.facts['quests.last'] = s.clock.day * 1440 + s.clock.minute;
-  for (const v of def.visitors ?? []) delete s.facts[`visit.${v}`];
+  // Someone with other business on the deck stays for that.
+  const waited = new Set(Object.entries(s.quests).flatMap(([id, o]) => (o.status === 'done' ? [] : quests.find(id)?.visitors ?? [])));
+  for (const v of def.visitors ?? []) if (waited.has(v)) s.facts[`visit.${v}`] = s.player.house; else delete s.facts[`visit.${v}`];
 });

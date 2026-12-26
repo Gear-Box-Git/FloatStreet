@@ -48,7 +48,7 @@ describe('Oda’s front step', () => {
     if (answer === 'ramp') { expect(bye).toMatch(/A rail, too/); expect(bye).toMatch(/that coral/); expect(bye).toMatch(/I like the corner/); }
     expect(p.s.quests[Q]).toMatchObject({ status: 'done', answer });
     expect(p.s.facts['oda.fix']).toBe(answer); expect(p.s.shells).toBe(1240 + 180);
-    expect(p.s.unlocks['roof:roof-barrel']).toBe(true); expect(p.s.recipes['gift.oda']).toBeTruthy();
+    expect(p.s.unlocks['roof:roof-curve']).toBe(true); expect(p.s.recipes['gift.oda']).toBeTruthy();
     expect(p.game.mode.id).toBe('live');
     await p.run(2);
     expect(p.sim.flagOf(H)).not.toBe('waves');

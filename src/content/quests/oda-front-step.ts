@@ -157,7 +157,7 @@ quests.add({
     },
   ],
   rewards: [
-    { do: 'shells', amount: 180 }, { do: 'unlock', key: 'roof:roof-barrel' }, { do: 'unlock', key: 'print:waves' }, { do: 'unlock', key: 'paint:lagoon' },
+    { do: 'shells', amount: 180 }, { do: 'unlock', key: 'roof:roof-curve' }, { do: 'unlock', key: 'print:waves' },
     { do: 'recipe', id: 'gift.oda', name: 'Oda’s front door', maker: 'Oda', look: look('lagoon', 'white', 'sun', 'waves') },
   ],
   rewardText: 'Oda’s round roof, her Low tide print and a tin of front-door blue. 180 shells.',
