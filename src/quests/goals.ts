@@ -1,10 +1,12 @@
 /** Small questions that quests ask about houses and people, and a few effects they share. */
 import type { Game } from '@/core/game';
 import type { ClothingLayer, GameState, House, Id, Look, Occasion, Outfit, PlacedItem, Resident, Room, WornPiece } from '@/core/types';
-import { deriveLayout, itemBox } from '@/build/layout';
+import { boxOf, inBox, type Box } from '@/build/boxes';
+import { deriveLayout, itemBox, roomRect } from '@/build/layout';
+import { accessBoxes } from '@/build/wayUp';
 import { cloneLook, clothing, items, rooms, type ItemCategory } from '@/data/defs';
 import { colourWord } from '@/sim/words';
-import type { Effect, GoalStatus } from './contracts';
+import type { Choice, Effect, GoalStatus } from './contracts';
 
 export const homeOf = (s: Readonly<GameState>): House => s.houses[s.player.house];
 export const varsOf = (s: Readonly<GameState>, quest: string) => s.quests[quest]?.vars ?? {};
@@ -123,3 +125,30 @@ export const lendItem = (def: string, look?: Look): Effect => ({
     if (d && !Object.values(s.storage).some((i) => i.def === def) && !all(homeOf(s)).some((i) => i.def === def)) game.store.dispatch('sim.write', { apply: (w) => { w.storage[id] = { def, look: cloneLook(look ?? d.look) }; } });
   },
 });
+
+/* ---------- Dressing for something, room to move, and changing your mind ---------- */
+/** Move somebody along their wardrobe, so the dressing room opens on the right clothes. Send them back to 'everyday' afterwards. */
+export const dressFor = (who: Id, when: Occasion): Effect => ({ do: 'run', fn: (game) => void game.store.dispatch('sim.write', { apply: (s) => { const r = s.residents[who]; if (r) r.wearing = when; } }) });
+const pieceSign = (layer: string, p: WornPiece): string => `${layer}=${p.def}/${lookSign(p.look)}`;
+const pieceSigns = (o: Outfit | undefined): string[] => Object.entries(o ?? {}).flatMap(([k, p]) => (p ? [pieceSign(k, p)] : []));
+/**
+ * `noteOutfit(ID, who, when)` in the first talk, then `freshPieces(s, ID, who, when)` in goals: what has been laid
+ * out for that occasion since, leaving out anything they wear every day.
+ */
+export const noteOutfit = (quest: string, who: Id, when: Occasion, key = `laid.${who}`): Effect => remember(quest, key, (s) => [...pieceSigns(outfitFor(s, who, 'everyday')), ...pieceSigns(outfitFor(s, who, when))].join('|'));
+export const freshPieces = (s: Readonly<GameState>, quest: string, who: Id, when: Occasion, key = `laid.${who}`): (WornPiece & { layer: ClothingLayer })[] => {
+  const was = listed(s, quest, key);
+  return Object.entries(outfitFor(s, who, when) ?? {}).flatMap(([k, p]) => (p && !was.has(pieceSign(k, p)) ? [{ ...p, layer: k as ClothingLayer }] : []));
+};
+/** Is there a clear circle of floor this many metres across? Rugs are fine to dance on. */
+export function clearing(h: House, place: Id | 'deck', across: number): boolean {
+  const deck = place === 'deck', r = deck ? { x: 0, z: 0, w: h.raft.w, d: h.raft.d } : roomRect(h.rooms[place]), half = across / 2;
+  const solid: Box[] = [
+    ...inPlace(h, place).filter((i) => !i.on && items.get(i.def).mount === 'floor').map((i) => itemBox(h, i)),
+    ...(deck ? [...Object.values(h.rooms).filter((q) => q.level === 0).map((q) => { const b = roomRect(q); return boxOf(b.x, b.z, b.w, b.d); }), ...Object.values(h.access).flatMap((a) => accessBoxes(h, a))] : []),
+  ];
+  for (let x = r.x + half; x <= r.x + r.w - half + 1e-6; x += 0.2) for (let z = r.z + half; z <= r.z + r.d - half + 1e-6; z += 0.2) if (!solid.some((b) => inBox(b, { x, z }, half))) return true;
+  return false;
+}
+/** A line in an `again` talk that changes the player's mind to another answer. Its node has the answer's own id. */
+export const instead = (quest: string, answer: string, text: string, icon: string, tone: Choice['tone'] = 'warm'): Choice => ({ id: answer, text, icon, tone, when: (s) => answerOf(s, quest) !== answer, answer, to: answer });
