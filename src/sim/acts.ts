@@ -12,13 +12,19 @@ import { doingWith } from './words';
 import { toWorld } from './gangway';
 
 export const seated = (use: Use): boolean => use.anim.startsWith('sit') || use.anim === 'sleep' || (use.spot.y ?? 0) > 0.1;
-export const slotKey = (item: Id, use: string): string => `${item}:${use}`;
+/** Two houses can hold things with the same id, so the house is part of the name. */
+export const slotKey = (house: Id | null, item: Id, use: string): string => `${house}:${item}:${use}`;
 /** Sitting, reading and napping in one chair are different uses of the same seat, so nearby spots count as taken too. */
 export function taken(c: Ctx, m: Mind, item: Id, def: string, use: Use): boolean {
   return itemDefs.find(def)?.uses?.some((u) => {
-    const who = c.slots.get(slotKey(item, u.id));
+    const who = c.slots.get(slotKey(m.actor.house, item, u.id)) ?? visitorIn(c, m, item, u.id);
     return !!who && who !== m.id && Math.hypot(u.spot.x - use.spot.x, u.spot.z - use.spot.z) < 0.4;
   }) ?? false;
+}
+
+/** Friends' people are moved by their own device, so they never ask for a slot here. */
+function visitorIn(c: Ctx, m: Mind, item: Id, use: string): Id | undefined {
+  for (const a of c.game.actors.values()) if (a.held && a.id !== m.id && a.house === m.actor.house && a.using?.item === item && a.using.use === use) return a.id;
 }
 
 /** Where to stand to use something, and where the use itself happens. */
@@ -41,7 +47,7 @@ export interface UseOptions { minutes?: number; anim?: string; doing?: string; u
 export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions = {}): Script {
   const house = houseOf(c, m.actor.house), placed = house?.items[item], use = itemDefs.find(placed?.def ?? '')?.uses?.find((u) => u.id === useId);
   if (!house || !placed || !use || taken(c, m, item, placed.def, use)) return false;
-  const key = slotKey(item, useId), me = resident(c, m.id)!;
+  const key = slotKey(house.id, item, useId), me = resident(c, m.id)!;
   c.slots.set(key, m.id);
   try {
     let nav = navFor(c, m)!, box = nav.boxes.get(item), st = box && stationFor(c, m, nav, box, use);
