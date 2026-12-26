@@ -127,12 +127,13 @@ export function leadsOut(s: WallSegment, t: number, free: Set<string>): boolean 
   return free.has(`${Math.floor(s.x0 + (along ? t : 0) + nx * 0.5)},${Math.floor(s.z0 + (along ? 0 : t) + nz * 0.5)}`);
 }
 
-type InTheWay = { level: 0 | 1; box: Box }[];
+/** `fixed` is how much it would matter to shift it: a stool is easy, a plumbed-in sink is not, stairs never move. */
+type InTheWay = { level: 0 | 1; box: Box; fixed: number }[];
 function thingsInTheWay(house: House, stairs: Stair[]): InTheWay {
-  const out: InTheWay = stairs.flatMap((s) => [{ level: 0 as const, box: stairBox(s) }, { level: 1 as const, box: stairBox(s) }]);
+  const out: InTheWay = stairs.flatMap((s) => [{ level: 0 as const, box: stairBox(s), fixed: 9 }, { level: 1 as const, box: stairBox(s), fixed: 9 }]);
   for (const it of Object.values(house.items)) {
     if (it.at.kind !== 'room' || it.on || !['floor', 'wall'].includes(itemDefs.find(it.def)?.mount ?? '') || !house.rooms[it.at.id]) continue;
-    out.push({ level: house.rooms[it.at.id].level, box: it.wall ? { ...itemBox(house, it), d: 0.3 } : itemBox(house, it) });
+    out.push({ level: house.rooms[it.at.id].level, box: it.wall ? { ...itemBox(house, it), d: 0.3 } : itemBox(house, it), fixed: ['kitchen', 'bathroom'].includes(itemDefs.get(it.def).category) ? 4 : 1 });
   }
   return out;
 }
@@ -143,7 +144,7 @@ function clearDoorway(s: WallSegment, w: number, things: InTheWay): { t: number;
   let best = { t: mid, blocked: Infinity };
   for (const t of [mid, ...Array.from({ length: Math.max(0, Math.floor((hi - lo) / 0.1 + 1e-6) + 1) }, (_, i) => lo + i * 0.1).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))]) {
     const sides = [doorwayBox(s, { t, w }, 1), doorwayBox(s, { t, w }, -1)];
-    const blocked = near.filter((q) => sides.some((b) => overlaps(b, q.box))).length;
+    const blocked = near.reduce((sum, q) => sum + (sides.some((b) => overlaps(b, q.box)) ? q.fixed : 0), 0);
     if (blocked < best.blocked) best = { t, blocked };
     if (!blocked) break;
   }
@@ -169,6 +170,12 @@ function planStairs(all: Room[], walls: WallSegment[]): Stair[] {
   }
   return stairs;
 }
+const usualFloor = (room: Room): Box[] => roomDefs.get(room.def).furniture.flatMap((f) => {
+  const def = itemDefs.find(f.def);
+  if (def?.mount !== 'floor' || f.on !== undefined) return [];
+  const p = roomToHouse(room, f.x, f.z), { w, d } = def.sizeFor?.({ ...def.look.shape, ...f.look?.shape }) ?? def.size;
+  return [{ x: p.x, z: p.z, w, d, rot: (f.rot ?? 0) + p.rot }];
+});
 const STAIR_LIKES: Partial<Record<string, number>> = { hall: 5, living: 2, dining: 1, bedroom: -2, nursery: -3, bathroom: -6 };
 function flights(from: Room, to: Room, walls: WallSegment[]): { score: number; stair: Stair }[] {
   const a = roomRect(from), b = roomRect(to), pad = 0.08, out: { score: number; stair: Stair }[] = [];
@@ -191,8 +198,10 @@ function flights(from: Room, to: Room, walls: WallSegment[]): { score: number; s
       const box = stairBox(stair);
       if (doors.some((q) => overlaps(q, box))) continue;
       const windows = walls.filter((s) => s.room === from.id && s.side === wall && s.openings.some((o) => o.kind === 'window')).length;
+      // Judged by how each kind of room is furnished to start with, never by where things stand now, so the stairs keep still.
+      const usual = [from, to].flatMap((r) => usualFloor(r)).filter((q) => overlaps(q, box)).length;
       // The back and left walls stay up when a house is opened, so stairs there never hide the room.
-      out.push({ stair, score: liking + (against ? 4 : 0) + (wall === 'n' ? 2 : wall === 'w' ? 1.5 : 0) - windows });
+      out.push({ stair, score: liking + (against ? 4 : 0) + (wall === 'n' ? 2 : wall === 'w' ? 1.5 : 0) - windows - usual * 2.5 });
     }
   }
   return out;
@@ -236,7 +245,7 @@ function joinRooms(all: Room[], walls: WallSegment[], things: InTheWay): void {
     (isHub(s.room) || isHub(s.other!) ? 10 : 0) + Math.min(s.length, 3)
     - (kind.get(s.room) === 'bathroom' && !isHub(s.other!) ? 2 : 0) - (kind.get(s.other!) === 'bathroom' && !isHub(s.room) ? 2 : 0);
   const shared = walls.filter((s) => s.other && s.kind === 'wall' && s.length >= 1)
-    .map((s) => { const w = Math.min(1, s.length - 0.2), spot = clearDoorway(s, w, things); return { s, w, t: spot.t, score: score(s) - (spot.blocked ? 20 : 0) }; })
+    .map((s) => { const w = Math.min(1, s.length - 0.2), spot = clearDoorway(s, w, things); return { s, w, t: spot.t, score: score(s) - spot.blocked * 20 }; })
     .sort((a, b) => b.score - a.score || a.s.id.localeCompare(b.s.id));
   for (const { s, w, t } of shared) {
     if (root(s.room) === root(s.other!)) continue;

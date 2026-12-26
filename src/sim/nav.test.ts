@@ -4,6 +4,8 @@ import { newGame } from '@/app/newGame';
 import type { Access, House } from '@/core/types';
 import { look } from '@/data/palette';
 import { addRoom, makeRoom } from '@/build/rooms';
+import { accessPath, gangwayEdges, gangwayOf as drawnGap } from '@/build/access';
+import { BERTHS } from '@/world/berths';
 import { gangwayOf, jettyRoute, toHouse, toWorld } from './gangway';
 import { HouseNav, navOf } from './nav';
 
@@ -74,6 +76,18 @@ describe('getting about', () => {
     const back = n.path({ x: 7.5, z: 4.5, y: 0.54 }, n.landing(true)!, true)!;
     expect(back.some((q, i) => i > 0 && back[i - 1].y - q.y > 0.5 && Math.hypot(q.x - back[i - 1].x, q.z - back[i - 1].z) < 1e-6)).toBe(true);
   });
+  it('walks on the ramp as it is drawn', () => {
+    const r = ramp(), h = bare(oda([r])), n = new HouseNav(h), line = accessPath(h, r);
+    // Height and distance across from the drawn middle line.
+    const on = (x: number, z: number) => line.slice(1).map((b, i) => {
+      const a = line[i], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+      return { off: Math.hypot(x - a.x - dx * t, z - a.z - dz * t), y: a.y + (b.y - a.y) * t };
+    }).sort((a, b) => a.off - b.off)[0];
+    for (const p of line.slice(1, -1)) expect(n.heightAt(p.x, p.z)).toBeCloseTo(p.y, 1);
+    const slope = n.path(n.landing(true)!, { x: 7.5, z: 4.5, y: 0.54 }, true)!.filter((p) => p.y > 0.02 && p.y < 0.53);
+    expect(slope.length).toBeGreaterThan(3);
+    for (const p of slope) { const q = on(p.x, p.z); expect(q.off).toBeLessThan(0.3); expect(Math.abs(q.y - p.y)).toBeLessThan(0.05); }
+  });
   it('reaches rooms brought down to the deck', () => {
     const h = bare(homes()['oda-house']);
     const low = { ...h, access: {}, rooms: Object.fromEntries(Object.entries(h.rooms).map(([id, r]) => [id, { ...r, raised: false }])) };
@@ -98,6 +112,14 @@ describe('getting about', () => {
   });
 });
 describe('the jetty', () => {
+  it('steps aboard through the gap drawn in the railing, at every berth', () => {
+    for (const [id, b] of Object.entries(BERTHS)) {
+      gangwayEdges.set(id, b.edge);
+      const h = { ...homes().home, berth: id }, p = gangwayOf(h), gap = drawnGap(h), along = gap.side === 's' ? p.x : p.z;
+      expect(gap.side, id).toBe(b.edge); expect(along - 0.34, id).toBeGreaterThan(gap.from); expect(along + 0.34, id).toBeLessThan(gap.to);
+    }
+    gangwayEdges.clear();
+  });
   it('turns points between deck and harbour and back', () => {
     const h = homes()['oda-house'], w = toWorld(h, { x: 2, z: 3, y: 0 }, 0.4), b = toHouse(h, w, w.heading);
     expect(b.x).toBeCloseTo(2); expect(b.z).toBeCloseTo(3); expect(b.heading).toBeCloseTo(0.4);
