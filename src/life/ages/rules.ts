@@ -55,7 +55,7 @@ export function stretch(s: GameState, r: Resident): void {
   const key = `grow.${r.id}`, meant = s.facts[key];
   if (typeof meant !== 'number') return;
   const left = meant - r.body.height;
-  if (Math.abs(left) < 0.02) { r.body.height = meant; delete s.facts[key]; } else r.body.height = round(r.body.height + Math.sign(left) * Math.min(Math.abs(left), Math.max(0.03, Math.abs(left) * 0.2)));
+  if (Math.abs(left) < 0.02) { r.body.height = meant; delete s.facts[key]; } else r.body.height = round(r.body.height + Math.sign(left) * Math.min(Math.abs(left), Math.max(0.03, Math.min(0.1, Math.abs(left) * 0.2))));
 }
 
 /* ---------- Hair ---------- */

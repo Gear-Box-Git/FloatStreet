@@ -3,7 +3,7 @@ import { jobs } from '@/data/defs';
 /** Work that leaves by the launch from the end of the jetty. */
 jobs.add(
   {
-    id: 'baker', name: 'Ferry baker', text: 'Hot buns for the early ferry, from an oven with one good corner.', icon: 'pot', place: 'the ferry bakery',
+    id: 'baker', name: 'Ferry baker', text: 'Hot buns for the early ferry, from an oven with one good corner.', icon: 'bun', place: 'the ferry bakery',
     days: [0, 1, 3, 4, 5], from: 345, to: 540, where: 'away', by: 'launch',
     ranks: [{ title: 'Tin greaser', pay: 46 }, { title: 'Bun hand', pay: 58 }, { title: 'Second baker', pay: 72 }, { title: 'Ferry baker', pay: 88 }, { title: 'Keeper of the good corner', pay: 106 }],
     off: ['The buns won’t rise themselves. Well. They will. But still.', 'Back before the crumbs are.', 'If the ferry’s late, it’s not my fault.'],
@@ -16,7 +16,7 @@ jobs.add(
     suits: ['baking', 'cake-maker', 'early-tide'], because: { baking: 'Already up to the elbows in flour at home.', 'cake-maker': 'Thinks in tins.', 'early-tide': 'Up before the oven is.' },
   },
   {
-    id: 'deckhand', name: 'Deckhand', text: 'Ropes, gangplanks, and telling people the ferry has in fact stopped.', icon: 'flag', place: 'the ferry',
+    id: 'deckhand', name: 'Deckhand', text: 'Ropes, gangplanks, and telling people the ferry has in fact stopped.', icon: 'anchor', place: 'the ferry',
     days: [1, 2, 4, 5], from: 600, to: 870, where: 'away', by: 'launch',
     ranks: [{ title: 'Rope holder', pay: 52 }, { title: 'Rope thrower', pay: 64 }, { title: 'Deckhand', pay: 78 }, { title: 'Bosun', pay: 95 }, { title: 'Bosun with own whistle', pay: 116 }],
     off: ['Somebody’s got to hold the other end.', 'If it’s rough I’ll be soup by lunch.', 'Off to stop a ferry with a bit of string.'],
@@ -29,7 +29,7 @@ jobs.add(
     suits: ['swimming', 'old-salt', 'stubborn'], because: { swimming: 'Not worried about falling in. Has tried it.', 'old-salt': 'Can smell a rope getting tired.', stubborn: 'A ferry is also stubborn. They get on.' },
   },
   {
-    id: 'post-rower', name: 'Post rower', text: 'Letters by oar to every house that floats, and three that shouldn’t.', icon: 'arrow', place: 'the post round',
+    id: 'post-rower', name: 'Post rower', text: 'Letters by oar to every house that floats, and three that shouldn’t.', icon: 'letter', place: 'the post round',
     days: [0, 2, 3, 5], from: 570, to: 780, where: 'away', by: 'launch',
     ranks: [{ title: 'Stamp licker', pay: 50 }, { title: 'Second oar', pay: 62 }, { title: 'Post rower', pay: 76 }, { title: 'Head of parcels', pay: 93 }, { title: 'Harbour postmaster', pay: 112 }],
     off: ['There’s a parcel that hums. I’m doing it first.', 'Neither rain nor geese.', 'I’ve got one with no address, just “the nice one”.'],
@@ -42,7 +42,7 @@ jobs.add(
     suits: ['swimming', 'chatterbox', 'early-tide'], because: { swimming: 'Shoulders made for oars.', chatterbox: 'Would have knocked anyway.', 'early-tide': 'On the water before the geese are up.' },
   },
   {
-    id: 'tug-pilot', name: 'Tug pilot', text: 'Small boat, large opinions. Moves things ten times its size by asking firmly.', icon: 'longer', place: 'the tug',
+    id: 'tug-pilot', name: 'Tug pilot', text: 'Small boat, large opinions. Moves things ten times its size by asking firmly.', icon: 'boat', place: 'the tug',
     days: [0, 1, 3, 4], from: 540, to: 840, where: 'away', by: 'launch', ages: ['adult', 'elder'], first: { job: 'deckhand', rank: 2, why: 'They only hand over the tug to someone who has thrown ropes for a while. Deckhand is the way in.' },
     ranks: [{ title: 'Holder of the horn', pay: 60 }, { title: 'Spare hand', pay: 74 }, { title: 'Tug mate', pay: 92 }, { title: 'Tug pilot', pay: 114 }, { title: 'Pilot of the Persuader', pay: 140 }],
     off: ['There’s a barge that won’t be told. We’ll see.', 'I’ll be the little one at the front.', 'Two toots means I’m fine. Three means lunch.'],

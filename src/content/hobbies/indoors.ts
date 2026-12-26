@@ -29,7 +29,7 @@ hobbies.add(
     pastimes: [{ doing: 'Reading on deck, page held down by a thumb', anim: 'read', minutes: 40, where: 'deck', gives: { purpose: 12, rest: 5 }, from: 480, to: 1260, says: ['Oh, you fool. Not you. Him.', 'I knew it was the gardener.'] }],
   },
   {
-    id: 'baking', name: 'Baking', text: 'Flour on everything, including the cat next door.', icon: 'pot', anims: ['cook'], items: ['cooker', 'counter'],
+    id: 'baking', name: 'Baking', text: 'Flour on everything, including the cat next door.', icon: 'cake', anims: ['cook'], items: ['cooker', 'counter'],
     ranks: ['Licks the spoon', 'Scones, some of them round', 'Trusted with the good tin', 'Cakes that stand up', 'Real baker'],
     doing: ['Baking something that may be a loaf', 'Watching a cake rise, breathing quietly', 'Creaming butter with feeling', 'Rescuing the edges', 'Guessing at a tablespoon'],
     gifts: [
@@ -42,7 +42,7 @@ hobbies.add(
     pastimes: [{ doing: 'Writing a recipe down before it changes', anim: 'think', minutes: 14, where: 'room', gives: { purpose: 9 }, says: ['More butter. I’ll put “some”.', 'It wants an egg. Everything does.'] }],
   },
   {
-    id: 'music', name: 'Music', text: 'A squeezebox found in a cupboard, still cross about it.', icon: 'star', anims: ['tune'], items: ['made-squeezebox'],
+    id: 'music', name: 'Music', text: 'A squeezebox found in a cupboard, still cross about it.', icon: 'note', anims: ['tune'], items: ['made-squeezebox'],
     ranks: ['Makes a noise', 'Makes the same noise twice', 'Has a tune', 'Has the end of the tune', 'Worth stopping for'],
     doing: ['Practising the slow one, quickly', 'Looking for the right wrong note', 'Playing to a gull who’s stayed', 'Going back to the good bit'],
     gifts: [
@@ -58,7 +58,7 @@ hobbies.add(
     ],
   },
   {
-    id: 'knitting', name: 'Knitting', text: 'It was going to be a hat. We’ll see what it was going to be.', icon: 'scarf', anims: ['knit'],
+    id: 'knitting', name: 'Knitting', text: 'It was going to be a hat. We’ll see what it was going to be.', icon: 'needle', anims: ['knit'],
     ranks: ['Casting on', 'Knits a rectangle', 'Can turn a corner', 'Has done a sleeve', 'Knits in the dark'],
     doing: ['Knitting a sleeve for nobody yet', 'Counting. Don’t speak to them', 'Undoing yesterday', 'Following the pattern, loosely'],
     gifts: [
@@ -74,7 +74,7 @@ hobbies.add(
     ],
   },
   {
-    id: 'model-boats', name: 'Model boats', text: 'All the pleasure of owning a yacht, and it fits on the shelf.', icon: 'arrow', anims: ['work-hands'], items: ['workbench', 'desk'],
+    id: 'model-boats', name: 'Model boats', text: 'All the pleasure of owning a yacht, and it fits on the shelf.', icon: 'boat', anims: ['work-hands'], items: ['workbench', 'desk'],
     ranks: ['Glued to the table', 'Has made a hull', 'Does rigging', 'Uses tweezers', 'Admiral of the shelf'],
     doing: ['Rigging a mast with an eyelash', 'Holding their breath over a tiny anchor', 'Looking for a rudder on the floor', 'Gluing a boat to a thumb'],
     gifts: [

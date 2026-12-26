@@ -17,7 +17,7 @@ jobs.add(
     suits: ['stargazing', 'night-owl', 'stargazer'], because: { stargazing: 'Out there looking up in any case.', 'night-owl': 'Just waking up, really.', stargazer: 'Knows what it’s all competing with.' },
   },
   {
-    id: 'net-mender', name: 'Net mender', text: 'Mostly holes, tied together. The trick is knowing which ones to keep.', icon: 'fence', place: 'the nets',
+    id: 'net-mender', name: 'Net mender', text: 'Mostly holes, tied together. The trick is knowing which ones to keep.', icon: 'net', place: 'the nets',
     days: [0, 2, 3, 5], from: 720, to: 900, where: 'quay', spots: SITES.nets,
     ranks: [{ title: 'Untangler', pay: 46 }, { title: 'Knot pupil', pay: 58 }, { title: 'Net mender', pay: 71 }, { title: 'Master of knots', pay: 88 }, { title: 'Never beaten by a knot', pay: 107 }],
     off: ['There’s a hole the shape of a seal. I’d like to see it.', 'Off to tie some holes together.', 'Bring a cushion, my knees said. So I have.'],
@@ -43,7 +43,7 @@ jobs.add(
     suits: ['baking', 'host', 'tea-first'], because: { baking: 'The scones go first.', host: 'Has never let a cup stand empty.', 'tea-first': 'Finally among their own people.' },
   },
   {
-    id: 'band', name: 'Harbour band', text: 'Plays on the quay in most weathers. Knows four tunes and the ends of three.', icon: 'star', place: 'the band',
+    id: 'band', name: 'Harbour band', text: 'Plays on the quay in most weathers. Knows four tunes and the ends of three.', icon: 'note', place: 'the band',
     days: [2, 3, 4, 5, 6], from: 960, to: 1080, where: 'quay', spots: SITES.band,
     ranks: [{ title: 'Carrier of the case', pay: 44 }, { title: 'Quietly at the back', pay: 56 }, { title: 'Second squeezebox', pay: 70 }, { title: 'First squeezebox', pay: 87 }, { title: 'The one people hum', pay: 108 }],
     off: ['They’re expecting the one with no ending.', 'If it rains we play faster.', 'One, two, and I’m late.'],

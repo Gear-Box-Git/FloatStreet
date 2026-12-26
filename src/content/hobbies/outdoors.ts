@@ -16,7 +16,7 @@ hobbies.add(
     pastimes: [{ doing: 'Telling the plants what’s in the news', anim: 'garden', minutes: 25, where: 'plant', gives: { purpose: 15, rest: 2 }, from: 390, to: 1200, says: ['Don’t slouch.', 'You’re doing very well. Not you.', 'I’ll read you the weather.'] }],
   },
   {
-    id: 'fishing', name: 'Fishing', text: 'Sitting by water with an excuse.', icon: 'ball', anims: ['fish'],
+    id: 'fishing', name: 'Fishing', text: 'Sitting by water with an excuse.', icon: 'fish', anims: ['fish'],
     ranks: ['Feeds the fish', 'Has met a fish', 'Knows where they are', 'Knows what they’re thinking', 'Real angler'],
     doing: ['Fishing, in theory', 'Waiting for a fish with ambition', 'Discussing terms with a mackerel'],
     gifts: [
@@ -29,7 +29,7 @@ hobbies.add(
     pastimes: [{ doing: 'Fishing off the edge', anim: 'fish', minutes: 45, where: 'edge', gives: { purpose: 13, rest: 6 }, from: 330, to: 1230, says: ['Something’s thinking about it.', 'That’s weed. That’s good weed, though.', 'I’m not not catching anything.'] }],
   },
   {
-    id: 'stargazing', name: 'Stargazing', text: 'Free, enormous, and on most nights. Bring a blanket.', icon: 'moon', anims: ['gaze'],
+    id: 'stargazing', name: 'Stargazing', text: 'Free, enormous, and on most nights. Bring a blanket.', icon: 'spyglass', anims: ['gaze'],
     ranks: ['Found the moon', 'Found the Plough', 'Can find north', 'Knows them by name', 'Knows which ones are ferries'],
     doing: ['Finding the Plough, again', 'Counting, then losing count', 'Following a star that turned out to be a ferry'],
     gifts: [
@@ -55,7 +55,7 @@ hobbies.add(
     pastimes: [{ doing: 'Looking along the edge for good ones', anim: 'work-hands', minutes: 25, where: 'edge', gives: { purpose: 14 }, from: 360, to: 1200, says: ['Ooh. No. Yes.', 'This one’s got a hat.', 'I’ve got one like it. Now I’ve got one more like it.'] }, { doing: 'Sorting the pinks from the nearly pinks', anim: 'think', minutes: 18, where: 'room', gives: { purpose: 11 }, says: ['That’s a nearly.'] }],
   },
   {
-    id: 'swimming', name: 'Swimming', text: 'In off the front, twice round the house, and out before the ferry.', icon: 'bath', anims: ['swim'],
+    id: 'swimming', name: 'Swimming', text: 'In off the front, twice round the house, and out before the ferry.', icon: 'swim', anims: ['swim'],
     ranks: ['In up to the knees', 'In', 'Round the house', 'Round next door’s house', 'Known to the seals'],
     doing: ['Round the house again', 'Floating, professionally', 'Racing a duck, who hasn’t noticed'],
     gifts: [
