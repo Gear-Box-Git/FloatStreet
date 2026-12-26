@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import type { Selection } from '@/build/contracts';
+import { roomFloorY, roomRect } from '@/build/layout';
 import type { House, Id } from '@/core/types';
 import { items, rooms, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, Tabs, Thumb } from '../bits';
@@ -25,11 +26,23 @@ const roomOf = (h: House, sel: Selection | null): Id | null => {
   return sel.kind === 'wall' || sel.kind === 'floor' || sel.kind === 'room' ? sel.id : sel.kind === 'opening' ? sel.room : null;
 };
 
+/** The room asked for, the one the person in charge is standing in, or the living room. */
+function startRoom(h: House, asked?: Id): Id | null {
+  if (asked && h.rooms[asked]) return asked;
+  const spot = game.actors.get(state.value.player.active), all = Object.values(h.rooms);
+  const inside = spot?.house === h.id ? all.find((r) => { const q = roomRect(r); return spot.x > q.x && spot.x < q.x + q.w && spot.z > q.z && spot.z < q.z + q.d && Math.abs(spot.y - roomFloorY(r)) < 1; }) : undefined;
+  return (inside ?? all.find((r) => rooms.get(r.def).kind === 'living') ?? all[0])?.id ?? null;
+}
+
 export function Decorate() {
   void buildTick.value;
   const s = state.value, args = mode.value.args, hid = args.house ?? s.player.house, h = s.houses[hid], b = game.services.find('build'), sel = b?.selection() ?? null, target = targetOf(s, sel);
   useFreshHistory();
-  useEffect(() => { room.value = args.room ?? null; if (args.room) frameRoom(hid, args.room); else frameHouse(hid); }, [hid, args.room]);
+  // Start close, in one room, because this is work for the hands. The whole house is one tap away.
+  useEffect(() => { const start = h && startRoom(h, args.room); room.value = start ?? null; if (start) frameRoom(hid, start); else frameHouse(hid); }, [hid, args.room]);
+  // Touching something in another room steps over to it, unless the player is looking at the whole house.
+  const touched = h ? roomOf(h, sel) : null;
+  useEffect(() => { if (touched && room.value && touched !== room.value) { room.value = touched; frameRoom(hid, touched); } }, [touched]);
   // Back lets go of the piece first, and leaves the room second.
   useEffect(() => (sel ? pushBack(() => b?.select(null)) : undefined), [!!sel]);
   useEffect(() => { painting.value = true; }, [target?.key]);

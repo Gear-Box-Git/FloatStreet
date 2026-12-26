@@ -22,6 +22,28 @@ export function player({ page, context, size, base, pictures }) {
       for (let i = 1; i <= steps; i++) await send('touchMove', [a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps]);
       await send('touchEnd'); await cdp.detach();
     },
+    /**
+     * Looks over the picture for something and gives a pixel to touch it at, well inside it and clear of the panels:
+     * `await t.look('home.living.i1')` for a thing by its id, or `{ kind: 'floor', room: 'home.living' }`. Null when it is out of sight.
+     */
+    look: (what) => page.evaluate((want) => {
+      const world = window.game.services.get('world'), test = Object.entries(typeof want === 'string' ? { id: want } : want);
+      const seen = (x, y) => { if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || document.elementFromPoint(x, y)?.closest('#ui-root')) return false; const hit = world.pick(x, y); return test.every(([k, v]) => hit[k] === v); };
+      const scan = (x0, y0, x1, y1, step) => { const out = []; for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) if (seen(x, y)) out.push([x, y]); return out; };
+      // Asking what is under a pixel is slow here, so look roughly first and closely only where it was found.
+      for (const step of [64, 32, 16]) {
+        const rough = scan(step / 2, step / 2, innerWidth, innerHeight, step);
+        if (!rough.length) continue;
+        const mean = (list) => [0, 1].map((i) => list.reduce((n, p) => n + p[i], 0) / list.length), near = (list, m) => [...list].sort((a, b) => Math.hypot(a[0] - m[0], a[1] - m[1]) - Math.hypot(b[0] - m[0], b[1] - m[1]))[0];
+        const p = near(rough, mean(rough)), close = scan(p[0] - step / 2, p[1] - step / 2, p[0] + step / 2 + 1, p[1] + step / 2 + 1, step / 4);
+        return near(close, mean(close));
+      }
+      return null;
+    }, what),
+    /** Touches something in the harbour itself. */
+    async touch(what) { const p = await t.look(what); t.ok(p, `${JSON.stringify(what)} in sight`); await t.tapAt(...p); await t.step(0.3); return p; },
+    /** Waits until no picture on screen is still a stand-in. Pictures are drawn one at a time, so a new shelf takes a moment. */
+    pictures: () => page.waitForFunction(() => ![...document.querySelectorAll('.stand-in')].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < innerWidth && r.top < innerHeight; })),
     /** Moves the game on. For pages opened with ?freeze. */
     step: (seconds, slice = 1 / 15) => page.evaluate(([s, d]) => { for (let left = s; left > 0; left -= d) window.game.tick(Math.min(d, left)); }, [seconds, slice]),
     wait: (ms) => page.waitForTimeout(ms),

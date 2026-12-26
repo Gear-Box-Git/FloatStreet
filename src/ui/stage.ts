@@ -62,7 +62,9 @@ export function frameRoom(house: Id, room: Id): void {
   viewing.value = house;
   w.focus(house, 'open', r.level);
   const q = roomRect(r);
-  const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds() });
+  // Close enough to work on a cushion. A narrow screen lets the far corners slip past its edges rather than step back.
+  const near = layout.value === 'upright' ? 0.88 : 0.96;
+  const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w * near, 2.2 * near, q.d * near], { seconds: seconds() });
 }
 
 /** Feet of a resident in world space. */
