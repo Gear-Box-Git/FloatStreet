@@ -1,3 +1,4 @@
+import { forecast, weatherAt } from '@/sim/weather';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -72,10 +73,10 @@ function QuestCard({ quest }: { quest: NonNullable<ReturnType<QuestService['pinn
 
 const SPEEDS = [{ id: 0, name: 'Pause', icon: 'pause' }, { id: 1, name: 'Normal pace', icon: 'play' }, { id: 2, name: 'Quicker', icon: 'fast' }, { id: 3, name: 'Quickest', icon: 'faster' }] as const;
 function Clock() {
-  const [open, setOpen] = useState(false), ref = useDismiss(() => setOpen(false), open), c = state.value.clock, t = tide(c), still = c.speed === 0;
+  const [open, setOpen] = useState(false), ref = useDismiss(() => setOpen(false), open), c = state.value.clock, t = tide(c), still = c.speed === 0, now = weatherAt(state.value), sky = forecast(state.value), wet = now.rain > 0.05 && now.kind !== 'dry' ? now.kind : null;
   return <div class="menu" ref={ref}>
-    <button type="button" class="pill card clock" aria-expanded={open} aria-label={`${t.text}. ${SPEEDS[c.speed].name}. Change the pace`} onClick={() => { tap(); setOpen(!open); }}><Icon name={still ? 'pause' : t.icon} size={28} class="coral" /><span>{t.text}</span></button>
-    {open && <div class="pop card centre pace"><Segments label="Pace of the day" options={[...SPEEDS]} value={c.speed} onPick={(v) => void act('clock.speed', { speed: v })} /></div>}
+    <button type="button" class="pill card clock" aria-expanded={open} aria-label={`${t.text}. ${sky.text}. ${SPEEDS[c.speed].name}. Change the pace`} onClick={() => { tap(); setOpen(!open); }}><Icon name={still ? 'pause' : wet ?? t.icon} size={28} class="coral" /><span>{t.text}</span></button>
+    {open && <div class="pop card centre pace"><p class="forecast"><Icon name={sky.icon} size={22} class="coral" />{sky.text}</p><Segments label="Pace of the day" options={[...SPEEDS]} value={c.speed} onPick={(v) => void act('clock.speed', { speed: v })} /></div>}
   </div>;
 }
 

@@ -36,6 +36,16 @@ function throat(b: Float32Array, sr: number, r: Rand, o: { at: number; dur: numb
     b[a + i] += (b1.run(src) * 1.4 + b2.run(src) + b3.run(src) * 0.3 + src * 0.04) * e * o.amp;
   }
 }
+/** Several slow swells of low noise, each quieter than the last, more or less. */
+function rumble(b: Float32Array, sr: number, r: Rand, at: number, dur: number, amp: number, tone: number, swells: number): void {
+  const lp = new Biquad('lp', sr, tone, 0.8), again = new Biquad('lp', sr, tone * 1.6, 0.6), hp = new Biquad('hp', sr, 32, 0.7), from = Math.round(at * sr), n = Math.round(dur * sr);
+  const waves = Array.from({ length: swells }, (_, i) => ({ t: (i / swells) ** 1.2 * dur * 0.7 + r() * 0.35, a: (1 - (i / swells) * 0.75) * (0.55 + 0.45 * r()), rise: 0.06 + r() * 0.22, fall: 0.5 + r() * 0.9 }));
+  for (let i = 0; i < n && from + i < b.length; i++) {
+    const t = i / sr; if (i % 64 === 0) lp.set(tone * (1 - 0.5 * t / dur), 0.8);
+    let e = 0; for (const w of waves) if (t > w.t) e += w.a * Math.min(1, (t - w.t) / w.rise) * Math.exp(-(t - w.t) / w.fall);
+    b[from + i] += hp.run(again.run(lp.run(r() * 2 - 1))) * e * amp * 4 * Math.min(1, (dur - t) / 0.8);
+  }
+}
 const bump = (t: number, lo: number, hi: number, at = 0.4): number => lo + (hi - lo) * Math.sin(Math.PI * Math.min(1, t < at ? t / at / 2 : 0.5 + (t - at) / (1 - at) / 2));
 
 export const EFFECTS: Record<SoundId, Effect> = {
@@ -111,6 +121,11 @@ export const EFFECTS: Record<SoundId, Effect> = {
   rigging: { dur: 1.3, takes: 4, rms: 0.035, room: 0.5, drift: 1, gap: 0.6, draw: (b, r, sr, v) => { let t = 0; for (let i = 0; i < 3 + v; i++) { strike(b, sr, t, 1720 + r() * 40, 0.2 * (0.5 + r() * 0.5), [[1, 1, 0.3], [2.71, 0.6, 0.2], [5.1, 0.3, 0.1]]); t += 0.13 + r() * 0.16; } } },
   buoy: { dur: 3.2, takes: 2, rms: 0.05, room: 0.7, drift: 0.3, gap: 2, draw: (b, _r, sr, v) => { strike(b, sr, 0, 392, 0.3, BELL); strike(b, sr, 0.62 + v * 0.2, 392, 0.2, BELL); } },
   horn: { dur: 3.4, takes: 1, rms: 0.06, room: 0.8, drift: 0.2, gap: 8, draw: (b, _r, sr) => { for (const f of [116.5, 146.8]) glide(b, sr, { dur: 2.8, from: f, to: f * 0.995, amp: 0.25, attack: 0.3, curve: 0.45, harmonics: [1, 0.7, 0.5, 0.3, 0.2, 0.1] }); filter(b, new Biquad('lp', sr, 620)); } },
+  // A long roll from over the hills, and the kind that rattles the cups. Both are weight, not crack: nobody should jump.
+  thunder: { dur: 7, takes: 3, rms: 0.09, room: 0.8, drift: 2, gap: 3, draw: (b, r, sr, v) => { rumble(b, sr, r, 0, 6.6, 0.8, 150, 6 + v); } },
+  'thunder-near': { dur: 6.4, takes: 2, rms: 0.17, room: 0.6, drift: 1, gap: 4, draw: (b, r, sr) => {
+    hiss(b, sr, r, { dur: 0.5, amp: 0.3, attack: 0.03, from: 1500, to: 260, q: 0.5, curve: 2.6 }); hiss(b, sr, r, { at: 0.12, dur: 0.6, amp: 0.26, attack: 0.05, from: 900, to: 180, q: 0.5, curve: 2.2 });
+    glide(b, sr, { at: 0.02, dur: 1.5, from: 74, to: 36, amp: 0.5, attack: 0.05, curve: 2 }); rumble(b, sr, r, 0.1, 6.1, 1, 240, 7); } },
   fish: { dur: 0.7, takes: 3, rms: 0.045, room: 0.35, drift: 2, gap: 0.5, draw: (b, r, sr) => { glide(b, sr, { dur: 0.07, from: 300, to: 620, amp: 0.35, attack: 0.006 }); wash(b, sr, r, 0.03, 0.4, 0.2, 0.02); plips(b, sr, r, 0.1, 0.4, 5, 0.08); } },
 };
 function flap(b: Float32Array, r: Rand, sr: number): void { for (let i = 0; i < 3; i++) hiss(b, sr, r, { at: i * 0.085, dur: 0.09, amp: 0.3 - i * 0.07, attack: 0.02, from: 700, to: 420, q: 0.7 }); }

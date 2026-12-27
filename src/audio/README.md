@@ -16,6 +16,8 @@ Do not call `audio.play` for these, or they will be heard twice.
 | `resident.says` | the resident speaks |
 | Actors moving or busy | footsteps or wheels, cooking, washing, typing, pages, cups, digging, fishing, purring, hammering, murmured talk |
 | Time and mode | the music track, water, wind, crickets, gulls, rigging, buoy, ferry horn |
+| Weather | rain on the water, rain on the roof when the camera is near the house, more wind and creaking |
+| `weather.lightning` | thunder, as many seconds later as sound takes to arrive |
 
 ## What to call
 - The build tools play `pickup`, `place`, `rotate`, `crane` and `crane-drop`, because only they know when something lands.

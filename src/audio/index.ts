@@ -114,6 +114,7 @@ export class GameAudio implements AudioService {
   private listen(): void {
     const { bus, store } = this.game, on = <K extends keyof EventMap>(k: K, fn: (p: EventMap[K]) => void): void => void this.off.push(bus.on(k, fn));
     on('ui.tap', (e) => this.play(TAPS[e.kind]));
+    on('weather.lightning', (e) => this.harbour?.lightning(e.far));
     on('mode.changed', (e) => { this.choose(); if (e.from === 'talk') this.hush(); });
     on('command', (e) => {
       const id = soundOf(e.type, e.args), now = Date.now();

@@ -141,6 +141,7 @@
 /* ---------- Live ---------- */
 .hud-top { position: absolute; z-index: 4; top: calc(23px + var(--st)); left: 50%; translate: -50% 0; display: flex; gap: 14px; }
 .pill { display: flex; align-items: center; gap: 12px; height: 51px; padding: 0 18px; background: var(--paper); font-size: calc(22.5px * var(--f)); white-space: nowrap; border-radius: 13px; } .ui .pill { font-weight: 600; }
+.forecast { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 6px 8px; font-weight: 700; }
 .pace { min-width: 0; padding: 8px; } .pace .segments button { width: 58px; height: 44px; padding: 0; }
 .hud-gear { position: absolute; z-index: 3; top: calc(23px + var(--st)); right: calc(var(--edge) + var(--sr)); width: 51px; height: 51px; background: var(--paper); border-radius: 13px; }
 .hud-side { position: absolute; z-index: 3; top: calc(23px + var(--st)); left: calc(var(--edge) + var(--sl)); display: flex; flex-direction: column; align-items: flex-start; gap: 23px; }

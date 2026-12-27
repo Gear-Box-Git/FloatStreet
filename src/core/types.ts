@@ -166,6 +166,8 @@ export interface Settings {
   music: number; sound: number; voices: number;
   quality: 'auto' | 'low' | 'medium' | 'high';
   ageing: boolean; leftHanded: boolean; bigText: boolean; reduceMotion: boolean; snap: boolean;
+  /** Missing means all of it. `calm` turns storms into rain, `fine` keeps every day dry. */
+  weather?: 'all' | 'calm' | 'fine';
 }
 
 /** A harbour cat. Nobody owns one; now and then one chooses somebody. */

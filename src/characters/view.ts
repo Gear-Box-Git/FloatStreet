@@ -2,11 +2,12 @@ import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, SkinnedMes
 import type { ArtService, Surface } from '@/art/contracts';
 import type { Resident } from '@/core/types';
 import { hash } from '@/core/util';
+import { look } from '@/data/palette';
 import type { Anim, CharacterView, Mood } from './contracts';
-import { CANE, knownAnim, pose, PROPS, type Ctx, type Posture, type Prop } from './anim/clips';
+import { CANE, canShelter, knownAnim, pose, PROPS, shelter, type Ctx, type Posture, type Prop } from './anim/clips';
 import { Face } from './anim/face';
 import { Poser, type Side } from './anim/poser';
-import { CHAIR_SEAT } from './geom/chair';
+import { CHAIR_SEAT, CHAIR_Z } from './geom/chair';
 import { TAGS, type Tag } from './geom/person';
 import { B, makeSkeleton, WHEEL, CASTER } from './geom/rig';
 import { simplify } from './geom/simple';
@@ -18,6 +19,7 @@ import { borrow, giveBack, looksKey, type Shared } from './workshop';
 const proxyG = new CapsuleGeometry(0.27, 1.15, 2, 8), proxyM = new MeshBasicMaterial({ visible: false });
 const v = new Vector3(), w = new Vector3(), q = new Quaternion(), noCast = () => {};
 
+const UMBRELLAS = ['red', 'navy', 'sun', 'teal', 'coral', 'lilac', 'fern'];
 /** Quick and one-sided: true only when nothing about them can have changed. */
 export const sameLooks = (a: Resident, b: Resident): boolean => a === b || (a.body === b.body && a.hair === b.hair && a.beard === b.beard && a.aids === b.aids && a.outfits === b.outfits && a.wearing === b.wearing);
 
@@ -75,6 +77,10 @@ export class Person implements CharacterView {
   lookAt(p: Vector3 | null): void { this.target = p; }
   setTalking(on: boolean): void { this.face.talking = on; }
   setSpeed(x: number): void { this.want = x; }
+  /** Out in the rain: an umbrella goes up whenever there is a hand for it. On a wheelchair it is strapped to the back. */
+  setRain(on: boolean): void { if (on !== this.rained) { this.rained = on; this.begin(0.5); this.holdProps(); } }
+  private rained = false;
+  private get sheltered(): boolean { return this.rained && this.posture !== 'lie' && (this.wheels || (this.posture === 'stand' && canShelter(this.anim))); }
   /** In the harbour the simple body casts the shadow and appears in the water while the camera sees the full one. */
   standIn(layers: { eye: number; others: number[] }): void { this.split = layers; this.setDetail(this.level); }
   private split: { eye: number; others: number[] } | null = null;
@@ -85,7 +91,8 @@ export class Person implements CharacterView {
   }
   private holdProps(): void {
     this.props.clear(); const cane = this.resident.aids.find((a) => a.def === 'aid-cane'), list: [Prop, Side][] = [...(PROPS[this.anim] ?? [])]; if (cane && !list.length && this.posture === 'stand') list.push(['cane', 'R']);
-    this.held = list.map(([id, side]) => { const o = makeProp(this.art, id, id === 'cane' ? cane!.look : undefined, id === 'cane' ? this.poser.m.k * (CANE / 0.86) : 1); this.props.add(o); return { o, side, id }; });
+    if (this.sheltered) list.push(['umbrella', 'L']);
+    this.held = list.map(([id, side]) => { const o = makeProp(this.art, id, id === 'cane' ? cane!.look : id === 'umbrella' ? look(UMBRELLAS[Math.floor(this.seed * UMBRELLAS.length)], 'cream', 'oak') : undefined, id === 'cane' ? this.poser.m.k * (CANE / 0.86) : id === 'umbrella' ? Math.max(0.78, this.poser.m.k) : 1); this.props.add(o); return { o, side, id }; });
   }
 
   update(dt: number): void {
@@ -94,7 +101,7 @@ export class Person implements CharacterView {
     const { m } = this.poser, caneOn = this.resident.aids.some((a) => a.def === 'aid-cane'), posture = this.posture, moving = this.speed > 0.06;
     const anim: Anim = this.anim === 'walk' && !moving && posture === 'stand' ? 'idle' : this.anim, c: Ctx = { m, t: this.t, now: this.now, seed: this.seed, speed: this.speed, way: this.way, walk: this.resident.walk, posture, seat: this.seat, cane: caneOn, elder: m.elder, child: m.child };
     if (caneOn && !this.held.length && posture === 'stand') this.holdProps();
-    pose(this.poser, anim, c); this.look(dt);
+    pose(this.poser, anim, c); if (this.sheltered && !this.wheels) shelter(this.poser, c); this.look(dt);
     if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt / this.fadeFor); const k = 1 - step(0, 1, this.fade); this.poser.toward(this.from, k); }
     const p = this.poser, f = this.face; f.asleep = this.anim === 'sleep'; f.laugh = this.anim === 'laugh'; if (this.smile > 0) this.smile -= dt; const mood = f.mood; if (this.smile > 0) f.mood = 'happy'; f.update(dt); f.mood = mood;
     p.turn('jaw', f.jaw * 0.42);
@@ -104,6 +111,7 @@ export class Person implements CharacterView {
     for (const h of this.held) {
       p.world(`hand${h.side}`, v, q); const s = h.side === 'L' ? 1 : -1; v.add(w.set(-s * 0.03, -m.hand * 0.52, 0.012).applyQuaternion(q)); h.o.position.copy(v); h.o.rotation.set(0, 0, 0);
       if (h.id === 'book') { h.o.position.x = 0; h.o.position.y += 0.03; h.o.rotation.x = 0.72; } else if (h.id === 'box' || h.id === 'squeezebox' || h.id === 'knitting') h.o.position.x = 0; else if (h.id === 'mug') h.o.rotation.set(-1.1 * step(m.chin[1] + p.hips.y - m.hip[1] - 0.16, m.chin[1] + p.hips.y - m.hip[1] - 0.02, v.y), Math.PI, 0); else if (h.id === 'spanner') h.o.quaternion.copy(q); else if (h.id === 'can') h.o.rotation.x = 0.5 * Math.max(0, Math.sin(this.t * 1.5)); else if (h.id === 'bowl') h.o.position.y += 0.02;
+      if (h.id === 'umbrella') { if (this.wheels) h.o.position.set(0.12, this.headHeight - 0.34, CHAIR_Z - 0.2); h.o.rotation.set(0.05 * Math.sin(this.now * 1.3) + (this.wheels ? 0.16 : -0.02), 0, this.wheels ? 0.02 : 0.13 + 0.03 * Math.sin(this.now * 0.9)); }
       if (h.id === 'cane') { const lift = v.y - (CANE + 0.02) * m.k; if (lift < 0.12) h.o.position.y = Math.max(v.y - 0.02, CANE * m.k); }
     }
   }

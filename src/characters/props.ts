@@ -25,6 +25,14 @@ export function makeProp(art: ArtService, id: Prop, l?: Look, k = 1): Object3D {
     case 'knitting': for (const s of [-1, 1]) { kit.tube([[s * 0.09, -0.02, 0.02], [-s * 0.05, 0.075, 0.055]], 0.0036, { surface: 'wood', colour: 'sand' }); kit.sphere(0.008, [s * 0.09, -0.02, 0.02], { surface: 'wood', colour: 'orange' }); } kit.cushion([0.12, 0.2, 0.012], [0, -0.07, 0.045], 0.3, { surface: 'fabric', colour: 'lilac' }); for (let i = 0; i < 3; i++) kit.box([0.122, 0.018, 0.014], [0, -0.02 - i * 0.055, 0.045], { surface: 'fabric', colour: i % 2 ? 'lemon' : 'orange', round: 0.004 }); break;
     case 'squeezebox': for (let i = -3; i <= 3; i++) kit.box([0.022, i % 2 ? 0.128 : 0.142, i % 2 ? 0.128 : 0.142], [i * 0.021, 0, 0], { surface: 'fabric', colour: i % 2 ? 'ink' : 'red', round: 0.004 }); for (const s of [-1, 1]) { kit.cylinder(0.083, 0.083, 0.022, [s * 0.088, 0, 0], { surface: 'wood', colour: 'walnut', rot: [0, 0, Math.PI / 2], sides: 6 }); kit.cylinder(0.05, 0.05, 0.006, [s * 0.1, 0, 0], { surface: 'metal', colour: 'sun', rot: [0, 0, Math.PI / 2], sides: 12 }); } break;
     case 'spyglass': kit.cylinder(0.017, 0.013, 0.13, [0, 0.03, 0.02], { surface: 'metal', colour: 'amber', rot: [Math.PI / 2 - 0.25, 0, 0], sides: 12 }); kit.cylinder(0.023, 0.02, 0.13, [0, 0.063, 0.145], { surface: 'wood', colour: 'walnut', rot: [Math.PI / 2 - 0.25, 0, 0], sides: 12 }); kit.cylinder(0.026, 0.026, 0.014, [0, 0.08, 0.212], { surface: 'metal', colour: 'sun', rot: [Math.PI / 2 - 0.25, 0, 0], sides: 12 }); break;
+    // Eight ribs, a crook, and a colour of its owner's choosing.
+    case 'umbrella': {
+      const h = 0.8 * k, r = 0.5 * k, n = 8, rim = h - 0.2 * k;
+      kit.tube([[0, -0.1, 0], [0, h + 0.05, 0]], 0.0075, { surface: 'metal', colour: 'pebble' }); kit.tube([[0, -0.08, 0], [0, -0.135, 0.004], [0, -0.15, 0.03], [0, -0.13, 0.055]], 0.012, { surface: 'wood', colour: 2 });
+      kit.lathe([[r, rim], [r * 0.86, rim + 0.075 * k], [r * 0.6, rim + 0.145 * k], [r * 0.3, rim + 0.188 * k], [0, h], [0, h - 0.008], [r * 0.3, rim + 0.18 * k], [r * 0.6, rim + 0.137 * k], [r * 0.86, rim + 0.067 * k], [r, rim]], [0, 0, 0], { surface: 'fabric', colour: 0, sides: n });
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); kit.sphere(0.011, [s * r, rim, c * r], { surface: 'metal', colour: 'pebble' }); kit.tube([[0, h - 0.24 * k, 0], [s * r * 0.55, rim + 0.142 * k, c * r * 0.55]], 0.0032, { surface: 'metal', colour: 'pebble' }); }
+      break;
+    }
     case 'cane': kit.tube([[0, 0, 0], [0, -0.86 * k, 0]], 0.0105, { surface: 'wood', colour: 0 }); kit.tube([[0, -0.03, 0.012], [0, 0.0, 0.0], [0, 0.012, -0.03], [0, 0.0, -0.075]], 0.0145, { surface: 'wood', colour: 1 }); kit.cylinder(0.014, 0.017, 0.035, [0, -0.86 * k, 0], { surface: 'rubber', colour: 2 }); break;
   }
   const o = art.toObject(kit.finish().parts); made.set(key, o); return o.clone();
