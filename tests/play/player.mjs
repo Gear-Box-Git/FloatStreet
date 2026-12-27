@@ -46,16 +46,18 @@ export function player({ page, context, size, base, pictures }) {
     /** Touches something in the harbour itself. */
     async touch(what) { const p = await t.look(what); t.ok(p, `${JSON.stringify(what)} in sight`); await t.tapAt(...p); await t.step(0.3); return p; },
     /** Waits until no picture on screen is still a stand-in. Pictures are drawn one at a time, so a new shelf takes a moment. */
-    pictures: () => page.waitForFunction(() => ![...document.querySelectorAll('.stand-in')].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < innerWidth && r.top < innerHeight; })),
+    tilesDrawn: () => page.waitForFunction(() => ![...document.querySelectorAll('.stand-in')].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < innerWidth && r.top < innerHeight; })),
     /** Moves the game on. For pages opened with ?freeze. */
-    step: (seconds, slice = 1 / 15) => page.evaluate(([s, d]) => { for (let left = s; left > 0; left -= d) window.game.tick(Math.min(d, left)); }, [seconds, slice]),
+    async step(seconds, slice = 1 / 15) { await page.evaluate(([s, d]) => { for (let left = s; left > 0; left -= d) window.game.tick(Math.min(d, left)); }, [seconds, slice]); await t.painted(); },
+    /** Waits for every frame asked for so far. Without a graphics card they queue up by the minute, and the next picture would time out behind them. */
+    painted: () => page.evaluate(() => { const gl = window.game?.services.find('world')?.renderer.getContext(); gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }),
     /** The same, but draws only the last moment, which is far quicker without a graphics card. Good for walks and waits. */
-    skip: (seconds, slice = 1 / 12) => page.evaluate(([s, d]) => {
+    async skip(seconds, slice = 1 / 12) { await page.evaluate(([s, d]) => {
       const w = window.game.services.find('world');
       w.lost = true;
       try { for (let left = s; left > 0; left -= d) { const dt = Math.min(d, left); window.game.tick(dt); w.rig.update(dt); for (const { view } of w.houses.values()) view.update(dt, w.rig.camera, w.night); } } finally { w.lost = false; }
       window.game.tick(0.001);
-    }, [seconds, slice]),
+    }, [seconds, slice]); await t.painted(); },
     wait: (ms) => page.waitForTimeout(ms),
     /** Reads the save document: `await t.state((s) => s.shells)`. The function runs in the page. */
     state: (pick) => page.evaluate(`(${pick})(window.game.store.state)`),
@@ -65,7 +67,7 @@ export function player({ page, context, size, base, pictures }) {
     async see(text) { await page.getByText(text).first().waitFor({ state: 'visible' }); },
     ok(value, what) { if (!value) throw new Error(`Expected: ${what}`); },
     same(got, want, what) { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: wanted ${JSON.stringify(want)}, got ${JSON.stringify(got)}`); },
-    async shot(label) { await page.screenshot({ path: pictures(label) }); },
+    async shot(label) { await t.painted(); await page.screenshot({ path: pictures(label) }); },
   };
   return t;
 }
