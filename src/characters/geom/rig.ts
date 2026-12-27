@@ -11,7 +11,8 @@ import { num, pm, type V3 } from './vec';
 const ARM = ['clav', 'swing', 'upper', 'fore', 'twist', 'hand', 'thumb1', 'thumb2', 'index1', 'index2', 'grip1', 'grip2'] as const;
 const LEG = ['thigh', 'shin', 'foot', 'toe'] as const;
 export const BONE_NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'jaw', 'eyeL', 'eyeR',
-  ...ARM.map((b) => `${b}L`), ...ARM.map((b) => `${b}R`), ...LEG.map((b) => `${b}L`), ...LEG.map((b) => `${b}R`), 'chair', 'wheelL', 'wheelR', 'castL', 'castR'];
+  ...ARM.map((b) => `${b}L`), ...ARM.map((b) => `${b}R`), ...LEG.map((b) => `${b}L`), ...LEG.map((b) => `${b}R`), 'chair', 'wheelL', 'wheelR', 'castL', 'castR',
+  /* The middle of a skirt, before and behind, above and below the knee. See Poser.drape. */ 'skirtF', 'hemF', 'skirtB', 'hemB'];
 export const B: Record<string, number> = Object.fromEntries(BONE_NAMES.map((n, i) => [n, i]));
 export const BIND_ARM = 0.72;
 
@@ -83,6 +84,7 @@ export function makeRig(m: Measures): Rig {
     put(`foot${side}`, `shin${side}`, [hx * 0.96, m.ankle, -0.012]);
     put(`toe${side}`, `foot${side}`, [hx * 0.96, m.S * 0.012, 0.095 * m.k]);
   }
+  for (const e of ['F', 'B']) { put(`skirt${e}`, 'hips', [0, m.hip[1], m.hip[2]]); put(`hem${e}`, `skirt${e}`, [0, m.knee, 0.002]); }
   put('chair', null, [0, 0, 0]);
   for (const [side, s] of [['L', 1], ['R', -1]] as const) {
     put(`wheel${side}`, 'chair', [s * WHEEL.x, WHEEL.r, WHEEL.z]); put(`cast${side}`, 'chair', [s * CASTER.x, CASTER.r, CASTER.z]);

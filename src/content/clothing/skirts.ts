@@ -67,7 +67,7 @@ garments.add(
     const m = (x: number) => 1 - (x * k) / drop, r0 = m(0.15), r1 = m(0.125), r2 = m(0.06), r3 = m(0.045);
     fall(t, d, A, share(6, d.from, r0), ink); fall(t, d, A, [r0, r1], { colour: 1 }); fall(t, d, A, [r1, r2], ink); fall(t, d, A, [r2, r3], { colour: 1 }); fall(t, d, A, [r3, 1], ink); finish(t, d, A);
     // Zigzag braid between the ribbons.
-    const Z = 48, mid = (r1 + r2) / 2; t.cord(Array.from({ length: Z + 1 }, (_, i) => d.at(mid + (i % 2 ? 0.011 : -0.011) / drop, (i / Z) * TAU, 0.002)), 0.0032, d.w, { colour: 1 }, 3, Z);
+    const Z = 2 * t.n(24, 12), mid = (r1 + r2) / 2; t.cord(Array.from({ length: Z + 1 }, (_, i) => d.at(mid + (i % 2 ? 0.011 : -0.011) / drop, (i / Z) * TAU, 0.002)), 0.0032, d.w, { colour: 1 }, 3, Z);
     const top = y0 - 0.022 * k, tie = seen(t, top), shown = tie === top;
     // Sash: soft folds round the waist, tied over one hip.
     if (shown) { const S = ring(36), row = (dy: number, l: number) => S.map((a) => { const p = d.at(0.02, a, l); return [p[0], y0 + dy * k, p[2]] as V3; }); sheet(t, [[-0.052, -0.008], [-0.05, 0.002], [-0.036, 0.008], [-0.028, 0.004], [-0.016, 0.0085], [-0.006, 0.004], [0.004, 0.006], [0.008, -0.007]].map(([y, l]) => row(y, l)), d.w, sash, (p) => [p[0], 0, p[2]]); }
@@ -96,6 +96,8 @@ export function knot(t: Tailor, o: V3, r: number, w: (p: V3) => [number, number]
 function tails(t: Tailor, d: Drape, a: number, y: number, lift: number, long: [number, number], half: number, ink: Ink): void {
   const drop = d.y0 - d.y1; long.forEach((l, i) => {
     const s = i ? -1 : 1, pts = (h: number) => Array.from({ length: 6 }, (_, r) => { const q = r / 5, yy = y - l * q, c = d.at((d.y0 - yy) / drop, a, lift + 0.003 + i * 0.004 + h), w = half * num(0.45, 1, step(0, 0.6, q)); return [-1, -0.35, 0.35, 1].map((x) => { const aa = a + ((x * w + s * (0.006 + 0.03 * q)) / Math.hypot(c[0], c[2])), p = d.at((d.y0 - yy) / drop, aa, lift + 0.003 + i * 0.004 + h + 0.0025 * Math.cos(x * 5)); return [p[0], yy + (r === 5 ? x * s * 0.012 : 0), p[2]] as V3; }); });
-    sheet(t, pts(0), d.w, ink, (p) => [p[0], 0, p[2]]); sheet(t, [...pts(0)].map((r, k) => [...r].map((_, j) => pts(-0.004)[k][j])), d.w, { ...ink, shade: -0.3 }, (p) => [p[0], 0, p[2]], true);
+    // Each end hangs from its own middle, so it keeps its width while the skirt under it spreads.
+    const hung = (p: V3) => { const yy = Math.min(y, Math.max(d.y1, p[1])), q = (y - yy) / l, c = d.at((d.y0 - yy) / drop, a, lift); return d.w(d.at((d.y0 - yy) / drop, a + (s * (0.006 + 0.03 * q)) / Math.hypot(c[0], c[2]), lift)); };
+    sheet(t, pts(0), hung, ink, (p) => [p[0], 0, p[2]]); sheet(t, [...pts(0)].map((r, k) => [...r].map((_, j) => pts(-0.004)[k][j])), hung, { ...ink, shade: -0.3 }, (p) => [p[0], 0, p[2]], true);
   });
 }

@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Bone } from 'three';
 import { B, BONE_NAMES, WHEEL, type Measures, type Rig } from '../geom/rig';
 
-const e = new Euler(), q0 = new Quaternion(), q1 = new Quaternion(), m4 = new Matrix4(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3();
+const e = new Euler(), q0 = new Quaternion(), q1 = new Quaternion(), m4 = new Matrix4(), va = new Vector3(), vb = new Vector3(), vc = new Vector3(), vd = new Vector3(), low = [new Quaternion(), new Quaternion()];
 export type Side = 'L' | 'R';
 export const SIDES: Side[] = ['L', 'R'];
 const sgn = (s: Side) => (s === 'L' ? 1 : -1);
@@ -73,6 +73,15 @@ export class Poser {
   copy(o: Poser): void { o.q.forEach((x, i) => this.q[i].copy(x)); this.hips.copy(o.hips); }
   /** Move part of the way to another pose, the arms and head by their own amount. */
   toward(o: Poser, t: number, upper = t): void { o.q.forEach((x, i) => { const k = UPPER[i] ? upper : t; if (k > 0) this.q[i].slerp(x, k); }); this.hips.lerp(o.hips, t); }
-  apply(bones: Bone[]): void { bones.forEach((b, i) => b.quaternion.copy(this.q[i])); bones[B.hips].position.copy(this.hips); }
+  /**
+   * Skirts and long coats: the leading leg carries the middle of the front and the trailing leg the middle of the back,
+   * as cloth hangs from whatever pushes it furthest. Following both legs evenly would let each stride come through.
+   */
+  drape(): void {
+    const thigh = SIDES.map((s) => this.q[B[`thigh${s}`]]), shin = SIDES.map((s, i) => low[i].copy(thigh[i]).multiply(this.q[B[`shin${s}`]])), ahead = (q: Quaternion) => { const d = vd.set(0, -1, 0).applyQuaternion(q); return Math.atan2(d.z, -d.y); };
+    const lead = ([a, b]: Quaternion[], way: number, out: Quaternion) => out.copy(b).slerp(a, 1 / (1 + Math.exp((-way * (ahead(a) - ahead(b))) / 0.06)));
+    for (const [e, way] of [['F', 1], ['B', -1]] as const) { const top = lead(thigh, way, this.q[B[`skirt${e}`]]); lead(shin, way, q1); this.q[B[`hem${e}`]].copy(top).invert().multiply(q1); }
+  }
+  apply(bones: Bone[]): void { this.drape(); bones.forEach((b, i) => b.quaternion.copy(this.q[i])); bones[B.hips].position.copy(this.hips); }
 }
 export { WHEEL };

@@ -66,8 +66,8 @@ export class Wrap {
     const skin = body && i < body.rows && body.tri[n] >= 0 ? body.R[n] + 0.002 : 0, most = Math.max(skin + 0.0015, R - GAP - this.sag(s) - this.x.swing * step(this.x.hip, this.x.hip - 0.3, h)), lim = Math.max(skin, most - FOLD), fold = most - lim, over = r - lim, free = off ? step(HOLD, Math.min(FAR, HOLD + 0.1 + Math.max(0, over - fold) * 0.7), off) : 0;
     if (over > 0) { const q = num((lim + fold * (1 - Math.exp(-over / fold))) / r, 1, free), m: V3 = [o[0] + d[0] * h, o[1] + d[1] * h, o[2] + d[2] * h]; v.p = [num(m[0], v.p[0], q), num(m[1], v.p[1], q), num(m[2], v.p[2], q)]; }
     const share = off ? step(HOLD + 0.1, HOLD, off) : 1; if (share > 0.01) v.w = blendW(v.w, this.bones(s), share);
-    // Between two striding legs the layers lie edge to edge, so long skirts and trouser legs start at the very hem that hangs over them.
-    if (this.deep[n] > (h < this.x.hip - 0.1 ? 0 : 3)) v.out = true;
+    // Long skirts and trouser legs start a little above the hem that hangs over them, or daylight shows between the two at full stride.
+    if (this.deep[n] > (h < this.x.hip - 0.1 ? 2 : 3)) v.out = true;
   }
 }
 const upright = (m: Measures): Axis => ({ o: [0, 0, -0.01], d: [0, 1, 0], u: [0, 0, 1], v: [1, 0, 0], from: 0, to: m.pit + 0.12, cols: 72, swing: 0.012, hip: m.hip[1] });

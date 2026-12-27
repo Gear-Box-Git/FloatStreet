@@ -75,3 +75,13 @@ describe('thin straps', () => {
     }
   }, 60000);
 });
+
+describe('skirts at every stride', () => {
+  /** Six moments of a step. Shins below the hem count for up to about 300 pixels; a leg through the cloth shows as 500 to 1900. */
+  const steps = Array.from({ length: 6 }, (_, i): Stance => `walk${(i + 0.5) / 6}`);
+  it('are not walked through by the leading leg', () => {
+    for (const [size, piece] of [['middling', 'legs-skirt-long'], ['big', 'legs-skirt-long'], ['big', 'legs-skirt-wrap'], ['middling', 'dress-kaftan'], ['big', 'dress-kaftan'], ['middling', 'dress-nightshirt'], ['small', 'dress-tiered'], ['child', 'dress-party']] as const) {
+      const legs = piece.startsWith('legs'), r = dressed(size, legs ? `${piece} top-tee` : piece), b = buildPerson(r); for (const s of steps) expect(peek(posed(b, r, s), legs ? 'legs' : 'dress', ['skin'], { turns: 6, deep: 0.12, high: b.m.crotch }).poke, `${piece} on ${size}, ${s}`).toBeLessThan(330);
+    }
+  }, 90000);
+});
