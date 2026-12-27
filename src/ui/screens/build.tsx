@@ -11,15 +11,20 @@ import { Icon } from '../icons';
 import { openingSpot } from '../lib/openings';
 import { accessTarget, exteriorTarget, targetOf, type Target } from '../lib/targets';
 import { isLocked, possessive } from '../lib/words';
-import { frameHouse, layout, useCover } from '../stage';
+import { frameHouse, layout, useCover, viewing } from '../stage';
 import { DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
 
 export const subject = (t: Target): Subject => ({ key: t.key, def: t.def, look: t.look, onLook: (l, m) => void send(t.paint(l), m) });
 export const dockEdge = () => (layout.value === 'upright' ? 'bottom' as const : state.value.settings.leftHanded ? 'left' as const : 'right' as const);
 const trayEdge = () => (layout.value === 'short' ? dockEdge() : 'bottom');
-export const leave = () => { game.services.find('build')?.select(null); game.store.clearHistory(); game.setMode('live'); };
+/** Back to living, looking at the whole of the house that was being worked on. */
+export const leave = () => { game.services.find('build')?.select(null); game.store.clearHistory(); game.setMode('live'); frameHouse(viewing.value ?? state.value.player.house); };
 /** Undo should only ever reach back to the moment this screen opened. */
 export function useFreshHistory(): void { useEffect(() => { game.store.clearHistory(); }, []); }
+
+/** The rooms everybody needs come first. */
+const FIRST = ['bathroom', 'bedroom', 'kitchen', 'living', 'study'];
+const roomTiles = () => [...rooms.all()].sort((a, b) => (FIRST.indexOf(a.id) + 1 || 99) - (FIRST.indexOf(b.id) + 1 || 99));
 
 type Tab = 'rooms' | 'roofs' | 'walls' | 'openings' | 'deck' | 'garden';
 const TABS: { id: Tab; name: string }[] = [{ id: 'rooms', name: 'Rooms' }, { id: 'roofs', name: 'Roofs' }, { id: 'walls', name: 'Walls' }, { id: 'openings', name: 'Windows and doors' }, { id: 'deck', name: 'Deck and hull' }, { id: 'garden', name: 'Garden' }];
@@ -33,7 +38,7 @@ const exteriorPart = signal<ExteriorPart>('roof');
 export function Build() {
   const { task, house } = mode.value.args, id = house ?? state.value.player.house;
   useFreshHistory();
-  useEffect(() => { frameHouse(id); }, [id]);
+  useEffect(() => { frameHouse(id, 'open', layout.value === 'tablet' ? 0.84 : 0.95); }, [id]);
   if (!state.value.houses[id]) return null;
   return <>{task === 'ramp' || task === 'hoist' ? <Access house={id} kind={task} /> : task === 'move' ? <Move house={id} /> : <Tray house={id} />}<DragCard /></>;
 }
@@ -67,7 +72,7 @@ function page(t: Tab, h: House, sel: ReturnType<NonNullable<ReturnType<typeof ga
   const s = state.value, styles = (target: Target) => target.styles.map((d) => <StyleTile key={d.id} target={target} d={d} />);
   switch (t) {
     case 'rooms': return {
-      tiles: rooms.all().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'room', d) ? d.locked : undefined} drag={{ kind: 'room', def: d.id, furnished: furnished.value }} picture={<Thumb kind="room" def={d.id} look={d.wall} />}
+      tiles: roomTiles().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'room', d) ? d.locked : undefined} drag={{ kind: 'room', def: d.id, furnished: furnished.value }} picture={<Thumb kind="room" def={d.id} look={d.wall} />}
         on={sel?.kind === 'room' && h.rooms[sel.id]?.def === d.id} onPick={() => place({ kind: 'room', def: d.id, furnished: furnished.value })} />),
       target: null,
       corner: <Segments label="How rooms arrive" options={[{ id: 'full', name: 'Furnished' }, { id: 'bare', name: 'Empty' }]} value={furnished.value ? 'full' : 'bare'} onPick={(v) => { furnished.value = v === 'full'; }} />,

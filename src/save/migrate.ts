@@ -37,5 +37,8 @@ export function settle(doc: Raw, fallback: GameState): GameState {
   if (!s.residents[s.player.active]) s.player = { ...s.player, active: Object.values(s.residents).find((r) => r.home === s.player.house)?.id ?? '' };
   if (!s.player.house || !s.player.active) throw new SaveError('damaged', 'That save has no house in it, so it can’t be opened.');
   if (!Number.isFinite(s.shells)) s.shells = 0;
+  // The first raft used to hold exactly the four rooms it came with.
+  const home = s.houses[s.player.house];
+  if (home.raft.maxRooms === 4) s.houses = { ...s.houses, [home.id]: { ...home, raft: { ...home.raft, maxRooms: 5 } } };
   return s;
 }

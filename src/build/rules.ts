@@ -28,7 +28,7 @@ export function roomProblem(house: House, p: RoomPlace): string | null {
   const r = roomRect(p), others = Object.values(house.rooms).filter((o) => o.id !== p.id);
   if (![p.x, p.z].every(Number.isInteger)) return 'Rooms sit on the grid.';
   if (!p.id || !house.rooms[p.id]) {
-    if (others.length >= house.raft.maxRooms) return `This raft holds ${inWords(house.raft.maxRooms)} rooms.`;
+    if (others.length >= house.raft.maxRooms) return `This raft holds ${inWords(house.raft.maxRooms)} rooms. Pack one away to make space.`;
   }
   if (r.x < 0 || r.z < 0 || r.x + r.w > house.raft.w || r.z + r.d > house.raft.d) return 'That would hang over the water.';
   if (p.level === 0 && overlaps(boxOf(r.x, r.z, r.w, r.d), gangwayBox(house))) return 'That would block the gangway.';

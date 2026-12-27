@@ -13,13 +13,14 @@ export function player({ page, context, size, base, pictures }) {
     /** Touches a button or tab by its words, or anything by CSS selector or locator. */
     async tap(what) { const l = find(what).first(); await l.waitFor({ state: 'visible' }); await l.tap(); },
     async tapAt(x, y) { await page.touchscreen.tap(x, y); },
-    /** One finger from one point to another. Points are pixels, or shares of the screen when both are 1 or less. */
-    async drag(from, to, { steps = 12, hold = 0 } = {}) {
+    /** One finger from one point to another. Points are pixels, or shares of the screen when both are 1 or less. `during` runs just before letting go. */
+    async drag(from, to, { steps = 12, hold = 0, during } = {}) {
       const { width, height } = page.viewportSize(), px = ([x, y]) => (x <= 1 && y <= 1 ? [x * width, y * height] : [x, y]);
       const [a, b] = [px(from), px(to)], cdp = await context.newCDPSession(page);
       const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
       await send('touchStart', a); if (hold) await page.waitForTimeout(hold);
       for (let i = 1; i <= steps; i++) await send('touchMove', [a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps]);
+      if (during) await during();
       await send('touchEnd'); await cdp.detach();
     },
     /**

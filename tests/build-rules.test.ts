@@ -66,7 +66,7 @@ describe('rooms', () => {
   });
   it('refuses with a plain reason', () => {
     const add = (x: number, z: number, m = {}) => why(st.dispatch('room.add', { house: 'home', def: 'study', furnished: false, ...at(x, z, m) }));
-    expect(add(8, 1)).toMatch(/holds four rooms/);
+    expect(add(8, 1)).toBe('ok'); expect(add(8, 1)).toMatch(/holds five rooms/);
     big();
     expect(add(14, 1)).toMatch(/over the water/); expect(add(12, 10)).toMatch(/metre clear along the front/); expect(add(9, 3)).toMatch(/kitchen is in the way/);
     expect(add(12, 1, { level: 1 })).toMatch(/rooms underneath/); expect(add(12.5, 1)).toMatch(/grid/);

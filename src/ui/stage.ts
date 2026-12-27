@@ -49,12 +49,12 @@ export function useCover<T extends HTMLElement>(edge: Edge | null) {
 const seconds = () => (game.store.state.settings.reduceMotion ? 0 : 0.9);
 
 export const viewing = signal<Id | null>(null);
-export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open'): void {
+export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open', /** Below 1 comes closer, and lets the edges of the deck slip out of view. */ near = 1): void {
   const w = game.services.find('world'), h = game.store.state.houses[id];
   if (!w || !h) return;
   viewing.value = id;
   w.focus(id, cut);
-  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, cut === 'closed' ? 6 : 2.6, h.raft.d], { seconds: seconds() });
+  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w * near, (cut === 'closed' ? 6 : 2.6) * near, h.raft.d * near], { seconds: seconds() });
 }
 export function frameRoom(house: Id, room: Id): void {
   const w = game.services.find('world'), r = game.store.state.houses[house]?.rooms[room];
