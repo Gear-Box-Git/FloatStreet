@@ -18,30 +18,30 @@ export const lemonStage = (s: S): number => Number(s.facts['lemon.stage'] ?? 0);
 /** The tree Theo left: whatever round tree was not here before he came. */
 function theirs(s: S): { house?: string; id: string } | null {
   const before = String(s.quests['theo-lemon']?.vars.plants ?? '').split('|');
-  for (const h of Object.values(s.houses)) if (!isForeign(h.id)) for (const i of Object.values(h.items)) if (i.def === 'lemon-tree') return { house: h.id, id: i.id };
-  for (const [id, i] of Object.entries(s.storage)) if (i.def === 'lemon-tree') return { id };
+  for (const h of Object.values(s.houses)) if (!isForeign(h.id)) for (const i of Object.values(h.items)) if (i.def === 'theo-lemon-tree') return { house: h.id, id: i.id };
+  for (const [id, i] of Object.entries(s.storage)) if (i.def === 'theo-lemon-tree') return { id };
   const tree = Object.values(s.houses[s.player.house]?.items ?? {}).find((i) => i.def === 'tree-pot' && !before.includes(i.id));
   if (tree) return { house: s.player.house, id: tree.id };
   const packed = Object.keys(s.storage).find((id) => id.startsWith('lemon.') && s.storage[id].def === 'tree-pot');
   return packed ? { id: packed } : null;
 }
 function grow(d: GameState, stage: number): void {
-  const def = items.get('lemon-tree'), look = cloneLook(def.look), at = theirs(d);
+  const def = items.get('theo-lemon-tree'), look = cloneLook(def.look), at = theirs(d);
   look.shape.growth = stage / 4;
   d.facts['lemon.stage'] = stage;
   const held = at && (at.house ? d.houses[at.house].items[at.id] : d.storage[at.id]);
   if (held) {
     // Whatever pot and colours it has been given since are kept. Only the tree changes.
-    if (held.def === 'lemon-tree') held.look.shape.growth = stage / 4; else { look.c[2] = held.look.c[2]; held.def = 'lemon-tree'; held.look = look; }
+    if (held.def === 'theo-lemon-tree') held.look.shape.growth = stage / 4; else { look.c[2] = held.look.c[2]; held.def = 'theo-lemon-tree'; held.look = look; }
     return;
   }
   const oda = d.houses['oda-house'];
   if (d.facts['lemon.end'] === 'oda' && oda) {
-    const it: PlacedItem = { id: 'oda-house.lemon', def: 'lemon-tree', look, at: { kind: 'deck' }, x: oda.raft.w - 2.6, z: oda.raft.d - 1.2, y: 0, rot: 0 }, plain = JSON.parse(JSON.stringify(oda)), spot = itemProblem(plain, it) ? nearestSpot(plain, it) : it;
+    const it: PlacedItem = { id: 'oda-house.lemon', def: 'theo-lemon-tree', look, at: { kind: 'deck' }, x: oda.raft.w - 2.6, z: oda.raft.d - 1.2, y: 0, rot: 0 }, plain = JSON.parse(JSON.stringify(oda)), spot = itemProblem(plain, it) ? nearestSpot(plain, it) : it;
     if (spot) { oda.items[spot.id] = spot; return; }
   }
   // Packed off and lost. Theo kept a cutting, being Theo.
-  d.storage[newId('lemon')] = { def: 'lemon-tree', look };
+  d.storage[newId('lemon')] = { def: 'theo-lemon-tree', look };
 }
 
 export function tickLemon(c: Ctx): void {

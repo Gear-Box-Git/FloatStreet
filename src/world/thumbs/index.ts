@@ -1,6 +1,7 @@
 import { AmbientLight, Box3, Color, DirectionalLight, HemisphereLight, Mesh, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ArtService } from '@/art/contracts';
+import { stamped } from '@/art/prints';
 import type { CharacterService } from '@/characters/contracts';
 import type { Outfit, Resident } from '@/core/types';
 import { aids, clothing, hairs } from '@/data/defs';
@@ -56,11 +57,11 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
   const box = (x: number, y0: number, y1: number, z = 0.12) => new Box3(new Vector3(-x, y0, -z), new Vector3(x, y1, z));
 
   return {
-    item: (def, look) => ask(`i|${def}|${JSON.stringify(look)}`, () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } })),
+    item: (def, look) => ask(stamped(`i|${def}|${JSON.stringify(look)}`), () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } })),
     room: (def) => ask(`r|${def}`, () => ({ object: roomSet(art, def), frame: { w: 400, h: 300, yaw: 38, pitch: 33, margin: 0.97 } })),
-    portrait: (r) => ask(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`,
+    portrait: (r) => ask(stamped(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`),
       () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (crown) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.23, crown - 0.42, crown + 0.06), margin: 1 }))),
-    style: (kind, def, look) => ask(`s|${kind}|${def}|${JSON.stringify(look)}`, () => {
+    style: (kind, def, look) => ask(stamped(`s|${kind}|${def}|${JSON.stringify(look)}`), () => {
       if (kind === 'print') return art.printImage(def, look.c[0], look.c[1], 160);
       const own = thumbStyles.get(kind)?.(def, look, art);
       if (own) return { object: own, frame: { w: 320, h: 320, yaw: 28, pitch: 20 } };

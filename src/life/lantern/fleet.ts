@@ -22,14 +22,14 @@ class Papers {
     if (!id || typeof document === 'undefined') return [-1, 1];
     let n = this.at.get(id);
     if (n === undefined) {
-      const { mask, repeat } = printMask(id), img = mask.image as HTMLCanvasElement | { data?: unknown };
+      const { mask, scale } = printMask(id), img = mask.image as HTMLCanvasElement | { data?: unknown };
       if (!(img instanceof HTMLCanvasElement) || this.at.size >= LAYERS) n = -1;
       else {
         n = this.at.size; const el = document.createElement('canvas'); el.width = el.height = SIZE; const c = el.getContext('2d', { willReadFrequently: true })!; c.drawImage(img, 0, 0, SIZE, SIZE);
         // Canvas rows run down the page and prints are read upwards.
         const px = c.getImageData(0, 0, SIZE, SIZE).data, from = n * SIZE * SIZE * 2;
         for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const i = (y * SIZE + x) * 4, o = from + ((SIZE - 1 - y) * SIZE + x) * 2; this.data[o] = px[i]; this.data[o + 1] = px[i + 1]; }
-        this.repeats[n] = repeat; this.texture.needsUpdate = true;
+        this.repeats[n] = 1 / scale.value; this.texture.needsUpdate = true;
       }
       if (n >= 0) this.at.set(id, n); else return [-1, 1];
     }

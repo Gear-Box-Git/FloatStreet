@@ -4,11 +4,11 @@ import { STOREY, WALL_H, WALL_T, type HouseLayout, type WallOpening, type WallSe
 import { roomRect, type Rect } from '@/build/layout';
 import type { House, Look, Side } from '@/core/types';
 import { hash } from '@/core/util';
-import { openings as openingDefs } from '@/data/defs';
+import { openings as openingDefs, wallStyles } from '@/data/defs';
 import { rectMinus } from './cells';
 import { PLAIN } from './finishes';
 import { FEEL, tone, type Mesher, type RGB, type V2, type V3 } from './mesher';
-import { floorShapes, sidingShapes, wallShapes } from './styles';
+import { floorShapes, sidingShapes, skin, wallShapes } from './styles';
 
 /** Wall groups that sink together. See materials.ts. */
 export const SLOT_OF: Record<Side, number> = { n: 1, e: 2, s: 3, w: 4 };
@@ -163,7 +163,7 @@ export function buildInside(m: Mesher, art: ArtService, house: House, layout: Ho
         panel(m, f, `h:${style.wainscot.finish}`, u0, u1, 0, split, holesOf(seg.openings), c.b, c.a);
         for (const [p, q] of between(u0, u1, seg.openings.filter((o) => o.sill < split))) f.strip(m, p, q, split - 0.03, split + 0.03, 0.026, c.b);
       }
-      panel(m, f, `h:${style.finish}`, u0, u1, split, WALL_H, holesOf(seg.openings), c.a, c.b);
+      panel(m, f, skin(style, owner.wall), u0, u1, split, WALL_H, holesOf(seg.openings), c.a, style.print && owner.wall.print ? tone(owner.wall.c[wallStyles.find(owner.wallStyle)?.printSlot ?? 1]) : c.b);
       for (const [p, q] of between(u0, u1, doors)) { f.strip(m, p, q, 0, 0.11, 0.016, white); f.shadeUp(m, p, q, 0.11, 0.55, 0.2); f.shadeFloor(m, p, q, seg.y + 0.012, 0.6, 0.42); }
       for (const [e, u, way] of [[a, u0, 1], [b, u1, -1]] as [Join, number, 1 | -1][]) {
         if (!e.meets) continue;
@@ -206,7 +206,7 @@ export function buildInside(m: Mesher, art: ArtService, house: House, layout: Ho
     const room = house.rooms[p.room], style = floorShapes.get(room.floorStyle);
     m.pick({ kind: 'floor', id: p.room, room: p.room });
     for (const r of level === 1 ? rectMinus(p, wells) : [p]) {
-      laid(m, `h:${style.finish}`, r, p.y, room.floor, style.boards);
+      laid(m, skin(style, room.floor), r, p.y, room.floor, style.boards);
       if (p.y > 0.01) m.box(TRIM, [r.x, p.y - 0.14, r.z], [r.x + r.w, p.y - 0.01, r.z + r.d], white, FEEL.paint, 'u');
     }
   }

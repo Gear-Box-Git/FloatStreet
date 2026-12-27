@@ -10,6 +10,8 @@ import { SettingsCard } from './screens/settings';
 import { SavesCard } from './screens/saves';
 import { FriendsLayer } from './screens/friends';
 import { Toasts } from './toasts';
+import { studio } from './prints/state';
+import { Studio } from './prints/studio';
 import './friends.css';
 import { hudParts, panel, panels, screens } from './extend';
 import.meta.glob('./life/*.tsx', { eager: true });
@@ -25,6 +27,7 @@ export function App() {
     {!talking && m === 'live' && <><Bubbles />{hudParts.all().map((p) => <p.view key={p.id} />)}</>}
     {card && Panel && <Panel key={`${card.id} ${JSON.stringify(card.args)}`} args={card.args} close={() => { panel.value = null; }} />}
     {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    {studio.value && <Studio job={studio.value} />}
     <FriendsLayer quiet={talking} />
     <Toasts />
   </div>;

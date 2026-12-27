@@ -3,7 +3,7 @@ import { look } from '@/data/palette';
 import { addFinish, joint, smooth } from '@/world/house/finishes';
 import { wallShapes } from '@/world/house/styles';
 
-/** Eight wall finishes. `ink` in a finish takes the look's second colour. */
+/** Ten wall finishes. `ink` in a finish takes the look's second colour. */
 const frac = (t: number) => t - Math.floor(t);
 /** Bricks in a staggered bond with a pale joint. */
 const bricks = (rows: number, cols: number) => (u: number, v: number, n: Parameters<NonNullable<Parameters<typeof addFinish>[0]['fn']>>[2]) => {
@@ -46,8 +46,8 @@ addFinish(
     return { tint: (0.95 + 0.05 * n.fbm(v, u, 3, 40, 3)) * (0.66 + 0.34 * m) * (1 - 0.1 * bead), height: m * 0.8 - bead * 0.25 + 0.08 * n.fbm(v, u, 3, 48, 2) }; } },
 );
 const PARTS: [string, string, string] = ['Wall', 'Detail', 'Detail'];
-const add = (id: string, name: string, price: number, l: ReturnType<typeof look>, finish: string, more: { parts?: [string, string, string]; wainscot?: { finish: string; height: number } } = {}) => {
-  wallStyles.add({ id, name, price, look: l, parts: more.parts ?? PARTS }); wallShapes.add({ id, finish, wainscot: more.wainscot });
+const add = (id: string, name: string, price: number, l: ReturnType<typeof look>, finish: string, more: { parts?: [string, string, string]; wainscot?: { finish: string; height: number }; /** The slot that colours a print. */ print?: 1 | 2 } = {}) => {
+  wallStyles.add({ id, name, price, look: l, parts: more.parts ?? PARTS, ...(more.print ? { printable: true, printSlot: more.print } : {}) }); wallShapes.add({ id, finish, print: !!more.print, wainscot: more.wainscot });
 };
 add('paint', 'Paint', 10, look('chalk'), 'wallpaint', { parts: ['Paint', 'Paint', 'Paint'] });
 add('brick', 'Glazed brick', 28, look('sage', 'white'), 'brick', { parts: ['Brick', 'Joints', 'Joints'] });
@@ -55,5 +55,8 @@ add('tile', 'Square tile', 26, look('white', 'pebble'), 'walltile', { parts: ['T
 add('stripe', 'Regency stripe', 22, look('cream', 'sage'), 'paper-stripe', { parts: ['Paper', 'Stripe', 'Stripe'] });
 add('sprig', 'Sprig wallpaper', 24, look('cream', 'fern'), 'paper-sprig', { parts: ['Paper', 'Flowers', 'Flowers'] });
 add('scallop', 'Scallop wallpaper', 24, look('tide', 'cream'), 'paper-scallop', { parts: ['Paper', 'Fans', 'Fans'] });
+// Any print in the game goes on these two, and so does anything drawn at the print table.
+add('papered', 'Any-print wallpaper', 24, look('cream', 'teal', 'teal', 'floral'), 'wallpaint', { parts: ['Paper', 'Print', 'Print'], print: 1 });
+add('panel-paper', 'Panelling and paper', 38, look('tide', 'white', 'navy', 'floral'), 'wallpaint', { parts: ['Paper', 'Panels', 'Print'], print: 2, wainscot: { finish: 'panelling', height: 0.95 } });
 add('panel', 'Half panelling', 34, look('sage', 'white'), 'wallpaint', { parts: ['Paint', 'Panels', 'Panels'], wainscot: { finish: 'panelling', height: 0.95 } });
 add('board', 'Boat boarding', 24, look('white'), 'boarding', { parts: ['Boards', 'Boards', 'Boards'] });

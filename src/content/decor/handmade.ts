@@ -147,7 +147,7 @@ piece({
   k.tube(Array.from({ length: 13 }, (_, i): [number, number, number] => [(i / 12 - 0.5) * (w - 0.02), y(i / 12), 0.012]), 0.005, { surface: 'fabric', colour: 2 });
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, tilt = -Math.atan((drop * 4 * (1 - 2 * t)) / w), f = (w / n) * 0.42, l = 0.15 + ((i * 7) % 3) * 0.018, c = i % 2 ? 1 : 0;
-    k.extrude([[-f, 0], [f, 0], [f * 0.12, -l], [-f * 0.12, -l]], 0.011, [(t - 0.5) * (w - 0.02), y(t), 0.013], { surface: 'fabric', colour: c, rot: [0, 0, tilt], round: 0.004 }).sphere(0.013, [(t - 0.5) * (w - 0.02) + Math.sin(tilt) * l, y(t) - l, 0.014], { surface: 'fabric', colour: 2, squash: [1, 1, 0.8] });
+    k.extrude([[-f, 0], [f, 0], [f * 0.12, -l], [-f * 0.12, -l]], 0.011, [(t - 0.5) * (w - 0.02), y(t), 0.013], { surface: 'fabric', colour: c, print: c === 0, rot: [0, 0, tilt], round: 0.004 }).sphere(0.013, [(t - 0.5) * (w - 0.02) + Math.sin(tilt) * l, y(t) - l, 0.014], { surface: 'fabric', colour: 2, squash: [1, 1, 0.8] });
   }
   for (const s of [-1, 1]) k.sphere(0.017, [s * (w / 2 - 0.015), h - 0.017, 0.014], { surface: 'fabric', colour: 2, squash: [1, 1, 0.75] });
 });
@@ -232,7 +232,7 @@ piece({
 /** `growth`: leaves and a feeling, then blossom, a green bead, a green lemon, and a lemon. */
 const lemon = (s: Record<string, number>) => { const w = 0.6 + 0.16 * val(s, 'crown'); return { w, d: w, h: 1.36 }; };
 piece({
-  id: 'lemon-tree', name: 'Theo’s lemon tree', category: 'plants', mount: 'floor', price: 120, locked: 'There is only the one, and it took years. Ask Theo about it.',
+  id: 'theo-lemon-tree', name: 'Theo’s lemon tree', category: 'plants', mount: 'floor', price: 120, locked: 'There is only the one, and it took years. Ask Theo about it.',
   parts: ['Leaves', 'Lemon', 'Pot'], look: look('#3f8a45', '#f3cf3a', 'brick'), ...sized(lemon),
   sliders: [{ id: 'growth', name: 'Growth', def: 0, low: 'A feeling', high: 'A lemon' }, { id: 'crown', name: 'Crown', def: 0.5, low: 'Neat', high: 'Leafy' }],
   uses: [{ id: 'water', label: 'Tell it something', anim: 'garden', spot: { x: 0, z: 0.68 }, face: Math.PI, gives: { purpose: 14, rest: 3 }, minutes: 15 }], tags: ['plant', 'outdoor'],

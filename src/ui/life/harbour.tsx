@@ -219,10 +219,10 @@ function Spot({ m, step, visit, tow, swap }: { m: Mooring; step: (by: number) =>
   const problem = mine || !s.houses[me] ? null : office()?.problem(m.id) ?? null, near = nearTo(s, m.id).filter((n) => n.house !== me || h);
   const who = h ? household(s, h.id) : [], flag = h && flagOf(h);
   return <>
-    <header class="hb-head">{h && <span class="hb-pic"><MiniHouse h={h} /></span>}<div class="grow"><h2>{h ? h.name : m.name}</h2><small>{h ? (mine ? 'Your house' : friendAt(h.id) ? `Moored with you: ${friendAt(h.id)}` : who.length ? listed(who.map((r) => r.name)) : 'Nobody home') : BERTHS[m.id]?.site ? 'Kept for a harbour project' : m.state === 'locked' ? 'Not open yet' : 'Free mooring'}</small></div>
+    <header class="hb-head">{h && <span class="hb-pic"><MiniHouse h={h} /></span>}<div class="grow"><h2>{h ? h.name : m.name}</h2><small>{h ? (mine ? 'Your house' : friendAt(h.id) ? `Moored with you: ${friendAt(h.id)}` : who.length ? listed(who.map((r) => r.name)) : BERTHS[m.id]?.site ? 'Belongs to the whole street' : 'Nobody home') : BERTHS[m.id]?.site ? 'Kept for a harbour project' : m.state === 'locked' ? 'Not open yet' : 'Free mooring'}</small></div>
       {layout.value !== 'tablet' && <Steps step={step} />}</header>
     <Scroll class="hb-body" reset={m.id}>
-      {h && flag && <p class="hb-flag"><FlagTag flag={flag} /><span><b>{upper(FLAGS[flag].label)}</b><small>{game.services.find('sim')?.flagReason(h.id) || (mine ? 'Nothing at home needs you just now.' : 'Nothing they need just now.')}</small></span></p>}
+      {h && flag && !(BERTHS[m.id]?.site && !who.length) && <p class="hb-flag"><FlagTag flag={flag} /><span><b>{upper(FLAGS[flag].label)}</b><small>{game.services.find('sim')?.flagReason(h.id) || (mine ? 'Nothing at home needs you just now.' : 'Nothing they need just now.')}</small></span></p>}
       {h && !!who.length && <ul class="hb-people">{who.map((r) => <li key={r.id}><Portrait r={r} /><span><b>{r.name}</b><small>{upTo(r.id)}</small></span></li>)}</ul>}
       {h && <Extras h={h} />}
       {h ? <h3 class="hb-place"><Icon name="anchor" size={18} />{m.name}</h3> : null}

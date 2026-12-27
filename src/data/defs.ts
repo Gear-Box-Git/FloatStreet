@@ -16,6 +16,8 @@ export interface Customisable {
   printable?: boolean;
   /** Which slot colours the print. Default 1. */
   printSlot?: 0 | 1 | 2;
+  /** What lies under the print: a slot, or a colour of its own. Default slot 0. Swatches use it to show true colours. */
+  printOn?: 0 | 1 | 2 | string;
   price: number;
   /** If set, it must be unlocked first. The text says how. */
   locked?: string;
@@ -25,6 +27,8 @@ export type ItemCategory = 'seating' | 'tables' | 'beds' | 'storage' | 'kitchen'
 /** What a resident can do here. The sim walks to `spot` (item-local metres), faces `face` radians, and plays `anim`. */
 export interface Use {
   id: string; label: string; anim: string;
+  /** For a piece whose sliders change how it is used, such as a sofa with its long end on either side. */
+  animFor?: (shape: Record<string, number>) => string;
   spot: { x: number; z: number; y?: number }; face: number;
   /** Need gained per game hour. */
   gives: Partial<Record<NeedId, number>>;
@@ -146,4 +150,6 @@ export const coats = new Registry<CoatDef>('coats');
 /** Slider value for a look, falling back to the def's default. */
 export const shapeOf = (def: Customisable, look: Look, id: string): number =>
   look.shape[id] ?? def.sliders?.find((s) => s.id === id)?.def ?? 0.5;
+/** The two colours a print is seen in on this piece. */
+export const printColours = (def: Customisable, look: Look): { ground: string; ink: string } => ({ ground: typeof def.printOn === 'string' ? def.printOn : look.c[def.printOn ?? 0], ink: look.c[def.printSlot ?? 1] });
 export const cloneLook = (l: Look): Look => ({ c: [...l.c], print: l.print, shape: { ...l.shape } });

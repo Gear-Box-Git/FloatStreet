@@ -219,12 +219,12 @@ describe('the lemon', () => {
   const settled = (end: string) => (s: GameState) => { s.facts['lemon.end'] = end; s.facts['oda.home'] = true; s.quests['theo-lemon'] = { status: 'done', step: 'end', answer: end, vars: { plants: Object.keys(s.houses.home.items).join('|') }, startedDay: 6, doneDay: 7 }; if (end !== 'oda') put('tree-pot', 11.2, 9.8)(s); };
   it('grows over days in the pot it was given, once, and stays put', async () => {
     const g = await start(8, 1300, settled('deck')), grew: number[] = []; g.game.bus.on('lemon.grew', (e) => grew.push(e.stage)); g.game.store.dispatch('clock.speed', { speed: 3 });
-    g.minutes(DAY); expect(g.s.houses.home.items['t-tree-pot'].def).toBe('lemon-tree'); expect(grew).toEqual([]);
+    g.minutes(DAY); expect(g.s.houses.home.items['t-tree-pot'].def).toBe('theo-lemon-tree'); expect(grew).toEqual([]);
     g.minutes(17 * DAY); expect(grew).toEqual([1, 2, 3, 4]); expect(g.s.houses.home.items['t-tree-pot'].look.shape.growth).toBe(1); expect(Object.values(g.s.storage).filter((i) => i.def === 'first-lemon').length).toBe(1);
-    g.minutes(6 * DAY); expect(grew.length).toBe(4); expect(Object.values(g.s.houses).flatMap((h) => Object.values(h.items)).filter((i) => i.def === 'lemon-tree').length).toBe(1);
+    g.minutes(6 * DAY); expect(grew.length).toBe(4); expect(Object.values(g.s.houses).flatMap((h) => Object.values(h.items)).filter((i) => i.def === 'theo-lemon-tree').length).toBe(1);
   }, 60000);
   it('grows on Oda’s deck if that is where it went, and not at all before Theo has given it away', async () => {
-    const g = await start(8, 1300, settled('oda')); g.game.store.dispatch('clock.speed', { speed: 3 }); g.minutes(DAY); expect(Object.values(g.s.houses['oda-house'].items).filter((i) => i.def === 'lemon-tree').length).toBe(1);
+    const g = await start(8, 1300, settled('oda')); g.game.store.dispatch('clock.speed', { speed: 3 }); g.minutes(DAY); expect(Object.values(g.s.houses['oda-house'].items).filter((i) => i.def === 'theo-lemon-tree').length).toBe(1);
     const n = await start(8, 400); n.minutes(DAY); expect(n.s.facts['lemon.day']).toBeUndefined();
   }, 30000);
 });

@@ -208,8 +208,8 @@ export interface GameState {
   quests: Record<string, QuestState>;
   /** Lasting facts that quests and street life can read, for example `oda.fix = "ramp"`. */
   facts: Record<string, string | number | boolean>;
-  /** Saved prints drawn by the player: id → small palette-indexed bitmap (see art/prints). */
-  prints: Record<Id, { size: number; data: string }>;
+  /** Prints drawn by the player: id → small bitmap and how to lay it (see art/drawn/bitmap). */
+  prints: Record<Id, { size: number; data: string; name?: string; repeat?: number; drop?: number; by?: string }>;
   settings: Settings;
   cats: Record<Id, Cat>;
   crafts: Record<Id, Craft>;

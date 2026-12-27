@@ -3,7 +3,7 @@ import { look } from '@/data/palette';
 
 hobbies.add(
   {
-    id: 'gardening', name: 'Gardening', text: 'Anything that will grow in a pot, and an argument with anything that won’t.', icon: 'plant', anims: ['garden'], items: ['potting-table', 'planter-box', 'plant-bigleaf', 'plant-spiky', 'tree-pot', 'lemon-tree'],
+    id: 'gardening', name: 'Gardening', text: 'Anything that will grow in a pot, and an argument with anything that won’t.', icon: 'plant', anims: ['garden'], items: ['potting-table', 'planter-box', 'plant-bigleaf', 'plant-spiky', 'tree-pot', 'lemon-tree', 'theo-lemon-tree'],
     ranks: ['Overwaters', 'Has kept one alive', 'Takes cuttings', 'Asked for advice', 'Real gardener'],
     doing: ['Talking a fern round', 'Turning a pot so the other side gets a go', 'Checking for shoots every ten minutes', 'Having a quiet word with some greenfly', 'Repotting, with commentary'],
     gifts: [

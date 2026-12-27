@@ -6,7 +6,8 @@ import { itemDrawers, openingDrawers, type Anchor, type ArtService, type Drawn }
 import { DrawKit } from './kit';
 import type { Shade } from './occlusion';
 import { bakeSurfaces, surfaceMaterial } from './materials';
-import { printImage } from './prints';
+import './drawn/commands';
+import { printImage, syncDrawn } from './prints';
 import { createThumbs } from '@/world/thumbs';
 
 const defaultsOf = (def?: Customisable): Record<string, number> => ({
@@ -65,6 +66,8 @@ export const artSystem: System = {
     // Pictures and textures need a screen; the rules and the tests run without either.
     if (typeof document === 'undefined') return;
     bakeSurfaces();
+    // Before anyone is drawn, and again after every save, redraw, undo or friend's arrival.
+    game.store.watch((s) => s.prints, (p) => syncDrawn(p));
     game.services.provide('thumbs', createThumbs(art, () => game.services.find('characters')));
   },
 };

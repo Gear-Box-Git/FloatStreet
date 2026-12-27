@@ -30,6 +30,10 @@ function rest(c: Ctx, s: Side): Arm {
   const d = drift(c.now * 0.5, c.seed + (s === 'L' ? 0 : 3)); return [0.02 + d * 0.03, 0.15 + Math.max(0, c.m.fat) * 0.14 + Math.max(0, c.m.mus) * 0.05, 0.12, 0.22 + d * 0.05 + (c.elder ? 0.12 : 0), 0.35, 0.08];
 }
 function breathe(p: Poser, c: Ctx, deep = 1): void { const b = sin(c.now * 1.55 + c.seed * 6) * deep; p.more('chest', -0.012 * b); p.more('neck', 0.01 * b); for (const s of SIDES) p.shrug(s, 0.016 * b + 0.01, 0); }
+function lie(p: Poser, { m }: Ctx): void {
+  p.hips.set(0, m.seat * 1.02, 0); p.turn('hips', -Math.PI / 2, 0, 0); p.back(0.06, 0.06, 0); p.head(0.22, 0.25, 0.05);
+  p.turn('thighL', -0.1, 0.1, 0.06).turn('thighR', -0.32, -0.3, -0.12).turn('shinL', 0.12).turn('shinR', 0.6).turn('footL', 0.55, 0.2).turn('footR', 0.5, -0.2);
+}
 function base(p: Poser, c: Ctx): void {
   const { m } = c, k = m.k, d = drift(c.now * 0.55, c.seed), age = c.elder ? 0.13 : 0;
   breathe(p, c);
@@ -44,10 +48,7 @@ function base(p: Poser, c: Ctx): void {
   } else if (c.posture === 'chair') {
     p.hips.set(d * 0.005, CHAIR_SEAT + m.seat, CHAIR_Z + 0.045); p.turn('hips', -0.08, 0, d * 0.01); p.back(0.07 + age * 0.6, d * 0.04, d * 0.03); p.head(-0.04 - age * 0.5);
     for (const s of SIDES) p.foot(s, m.hip[0] * 1.05, 0.105, 0.46 * Math.min(1.05, k + 0.05), 0.08, 0.04, 0.05);
-  } else {
-    p.hips.set(0, m.seat * 1.02, 0); p.turn('hips', -Math.PI / 2, 0, 0); p.back(0.06, 0.06, 0); p.head(0.22, 0.25, 0.05);
-    p.turn('thighL', -0.1, 0.1, 0.06).turn('thighR', -0.32, -0.3, -0.12).turn('shinL', 0.12).turn('shinR', 0.6).turn('footL', 0.55, 0.2).turn('footR', 0.5, -0.2);
-  }
+  } else lie(p, c);
   for (const s of SIDES) p.arm(s, rest(c, s)).hand(s, 'soft');
 }
 
@@ -95,6 +96,22 @@ const CLIPS: Record<Anim, Clip> = {
   walk: () => {}, sit: (p, c) => CLIPS.idle(p, c),
   'sit-relax': (p, c) => { if (c.posture === 'sit') { p.hips.z += 0.05; p.turn('hips', -0.3); for (const s of SIDES) p.foot(s, c.m.hip[0] * 1.3, Math.max(-c.seat, c.m.seat - c.m.knee), (c.m.hip[1] - c.m.knee) * 1.16 + (s === 'L' ? 0.1 : 0.02), 0.2, 0, 0.1); } p.back(-0.03); p.head(0.18, 0.12 * drift(c.now * 0.6, c.seed), 0.05); p.arm('L', [0.3, 0.32, 0.55, 1.0, 0.8, 0.1]).arm('R', [0.25, 0.22, 0.6, 0.95, 0.9, 0.1]); },
   sleep: (p, c) => { const b = sin(c.now * 0.9 + c.seed * 6); p.more('chest', -0.03 * b); p.arm('L', [0.25, 0.22, 0.75, 1.15, 0.9, 0.15]).arm('R', [0.08, 0.3, 0.1, 0.25, 0.3]); if (c.posture !== 'lie') { p.head(0.45, 0, 0.2); } },
+  /** On their back in something that sags: head and knees a little up, one arm behind the head. For a wheelchair it is a nap where they are. */
+  'sit-doze': (p, c) => {
+    if (c.posture !== 'sit') return CLIPS.sleep(p, c);
+    const b = sin(c.now * 0.9 + c.seed * 6); lie(p, c); p.hips.set(0, c.m.seat * 0.95, 0); p.turn('hips', -1.32); p.back(0.12); p.head(0.3, 0.2); p.turn('thighL', -0.3, 0.04).turn('thighR', -0.34, -0.04).turn('shinL', 0.08).turn('shinR', 0.12);
+    p.more('chest', -0.03 * b); p.arm('L', [0.12, 0.2, 0.75, 1.2, 0.9, 0.15]).arm('R', [0.16, 0.16, 0.7, 1.3, 0.9, 0.15]);
+  },
+  /** Feet up along a long seat, leaning back on the cushions. */
+  'sit-stretch': (p, c) => {
+    if (c.posture === 'sit') { p.hips.z += 0.03; p.turn('hips', -0.34); for (const s of SIDES) p.foot(s, c.m.hip[0] * (s === 'L' ? 0.9 : 0.5), c.m.ankle * 0.9 + (s === 'R' ? 0.05 : 0), (c.m.hip[1] - c.m.ankle) * 0.985, 0.1, -0.35, 0.05); }
+    p.back(-0.03); p.head(0.2, 0.12 * drift(c.now * 0.6, c.seed), 0.05);
+  },
+  /** Piano: hands low and wide, wandering up and down the keys. */
+  'sit-keys': (p, c) => {
+    const f = front(c), t = c.t; p.head(0.2 + 0.05 * drift(t, 1), 0.1 * drift(t * 0.8, 2)); p.back(0.09 + 0.03 * sin(t * 0.9), 0, 0.03 * sin(t * 0.7));
+    for (const s of SIDES) { const o = s === 'L' ? 0 : 2; p.touch(s, 0.17 + 0.07 * drift(t * 0.9, o), f.y - 0.07 + 0.012 * Math.abs(sin(t * 5 + o)), f.z + 0.02, { palm: 1.35, wrist: 0.05, elbow: [0.7, -0.7, -0.3] }); p.hand(s, 'soft', 0.8); p.more(`index1${s}`, 0, 0, (s === 'L' ? -1 : 1) * 0.3 * Math.max(0, sin(t * 9 + o))); }
+  },
   talk: talk(1), 'talk-big': talk(1.75),
   listen: (p, c) => { const t = c.t + c.seed * 5, nod = beat(t, 3.4, 0.28); p.head(0.05 + 0.16 * nod * Math.abs(sin(t * 5)), 0, 0.1 + 0.03 * sin(t * 0.7)); p.back(0.05); if (c.posture === 'stand' && c.seed > 0.4) { p.touch('L', 0.03, c.m.waist + 0.02, 0.17 * c.m.k + c.m.fat * 0.05, { palm: 0.5 }); p.touch('R', 0.02, c.m.waist + 0.035, 0.2 * c.m.k + c.m.fat * 0.05, { palm: 0.6 }); } },
   laugh: (p, c) => { const t = c.t, s = 0.5 + 0.5 * sin(t * 1.6), h = sin(t * 17) * (0.4 + 0.6 * s); p.back(-0.1 + 0.26 * s + 0.018 * h); p.head(-0.18 + 0.22 * s + 0.02 * h, 0, 0.06); for (const x of SIDES) p.shrug(x, 0.1 + 0.03 * h, 0.05); const f = front(c); p.touch('R', 0.06, f.y + 0.03, 0.17 * c.m.k + (c.posture === 'chair' ? CHAIR_Z + 0.06 : 0.02) + s * 0.05, { palm: 0.9, elbow: [0.9, -0.5, -0.2] }); gesture(p, c, 'L', [0.35, 0.35, 0.3, 1.1, 0.2], 0.7 * s); },

@@ -1,3 +1,4 @@
+import { LENT } from '@/art/drawn/commands';
 import { current, isDraft, original } from 'immer';
 import { defineCommand, reject, Rejection, runWithin, type CommandMap, type CommandType } from '@/core/store';
 import type { GameState, House, Id, Recipe } from '@/core/types';
@@ -44,7 +45,7 @@ function clear(s: GameState, friend: Id | null): void {
 }
 
 /** Friends' hand-drawn prints are marked with whose they are, and go home with them unless we have used one. */
-const PRINT = 'net.print.';
+const PRINT = LENT;
 function dropPrints(s: GameState, of: (friend: Id) => boolean, keep: GameState['prints'] = {}): void {
   const lent = Object.keys(s.facts).filter((k) => k.startsWith(PRINT) && of(String(s.facts[k])) && !Object.hasOwn(keep, k.slice(PRINT.length)));
   if (!lent.length) return;
