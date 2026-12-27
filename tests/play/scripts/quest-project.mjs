@@ -16,7 +16,10 @@ export default async (t) => {
   await settle(1.5);
   await t.tap('Walls'); await settle(1.5); await t.shot('paint');
   await t.tap('.dock [aria-label="More colours"]'); await t.tap('[aria-label="Buoy red"]'); await t.tap('Close');
-  await t.tap('Roofs'); await t.tap('.dock .swatch'); await settle(1); await t.see('That works.');
+  // The note is up for under five seconds, which a slow machine can spend on one frame, so listen for it instead of looking.
+  await ev(() => { window.notes = []; window.game.bus.on('toast', (n) => window.notes.push(n.text)); });
+  await t.tap('Roofs'); await t.tap('.dock .swatch'); await settle(1);
+  t.ok((await ev(() => window.notes)).some((n) => n.startsWith('That works.')), 'a note that the painting is done');
   const quest = () => t.state((s) => s.quests['boathouse-1']);
   await t.tap('Done'); await settle(3.4); await t.shot('show'); t.same((await quest()).step, 'end', 'step once it is painted');
   await t.tap('Talk to Mara'); await listen(); await t.shot('goodbye'); await hear(); await t.wait(200); await settle(1.5); await t.shot('gift');
