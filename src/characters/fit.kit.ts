@@ -15,7 +15,7 @@ export interface Flat { p: Float32Array; index: ArrayLike<number>; tag: Uint8Arr
 export function posed(b: Built, r: Resident, stance: Stance, t = 1): Flat[] {
   const { m, rig } = b, p = new Poser(m, rig), walk = stance.startsWith('walk') ? Number(stance.slice(4)) : null;
   pose(p, (stance.startsWith('do:') ? stance.slice(3) : walk !== null ? 'walk' : stance === 'stand' ? 'idle' : 'sit') as Anim, { m, t, now: t, seed: 0.3, speed: walk !== null && stance !== 'chair' ? 1.2 : 0, way: 0, step: walk ?? 0, walk: r.walk, posture: stance === 'sit' || stance === 'chair' ? stance : 'stand', seat: 0.45, cane: false, elder: m.elder, child: m.child });
-  const at = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), M = rig.names.map((n, i) => { p.world(n, at, q); return new Matrix4().compose(at, q, one).multiply(rig.bind[i].clone().invert()).elements; });
+  p.drape(); const at = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), M = rig.names.map((n, i) => { p.world(n, at, q); return new Matrix4().compose(at, q, one).multiply(rig.bind[i].clone().invert()).elements; });
   return b.parts.map(({ key, geometry: g }) => {
     const P = g.attributes.position.array, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, out = new Float32Array(P.length);
     for (let i = 0; i < P.length / 3; i++) for (let k = 0; k < 4; k++) { const w = W[i * 4 + k]; if (!w) continue; const e = M[I[i * 4 + k]], x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (let a = 0; a < 3; a++) out[i * 3 + a] += w * (e[a] * x + e[a + 4] * y + e[a + 8] * z + e[a + 12]); }

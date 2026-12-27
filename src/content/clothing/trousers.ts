@@ -21,7 +21,7 @@ const leg = (t: Tailor, p: Cut, s: 0 | 1) => { const a = [...p.legs[s]], ys = a.
 const near = (t: Tailor, s: 0 | 1) => (p: V3) => t.limb('leg', s, p[1], 9).w;
 /** Drawstring: two ends hanging from a bow at the waist. */
 function cord(t: Tailor, p: Cut, y: number, ink: Ink, long = 0.07): void {
-  const at = (x: number, d: number, h: number): V3 => p.p.at(x * t.m.g, y - d * t.m.k, h).p, w = (q: V3) => t.skirtW(q), r = 0.0032; if (t.hidden('torso', t.rowAtY(y - 0.03), 0)) return;
+  const at = (x: number, d: number, h: number): V3 => p.p.at(x * t.m.g, y - d * t.m.k, h).p, w = (q: V3) => t.legsW(q), r = 0.0032; if (t.hidden('torso', t.rowAtY(y - 0.03), 0)) return;
   for (const s of [1, -1]) { t.cord([at(0, 0, 0.008), at(s * 0.014, 0.018, 0.0085), at(s * 0.02, long * 0.6, 0.006), at(s * (0.021 + 0.003 * s), long * (s > 0 ? 1 : 0.88), 0.006)], r, w, ink, 5, 6); t.cord([at(0, 0, 0.009), at(s * 0.02, -0.006, 0.013), at(s * 0.034, 0.008, 0.011), at(s * 0.018, 0.012, 0.01), at(0, 0.001, 0.009)], r, w, ink, 5, 8); }
   t.disc({ p: at(0, 0.001, 0.01), n: [0, 0, 1], w: w(at(0, 0, 0)) }, 0.0065, 0.004, ink);
 }
@@ -61,7 +61,7 @@ garments.add(
       for (const c of [-half * 0.6, half * 0.6]) { const o = at(top - 0.03 * k, 9 + c, 0.016 + pk * 0.013); t.disc(o, 0.0068, 0.003, { colour: 2, surface: 'plastic' }); }
       applique(t, (x, y, l) => { const u = (x - 0.5) * 2, v = (y - 0.5) * 2, r = Math.max(Math.abs(u), Math.abs(v)) / (Math.hypot(u ** 3, v ** 3) ** (1 / 3) || 1); return at(t.m.knee + v * r * 0.085 * k, 3.5 + u * r * 2.4, l).p; }, 6, 6, 0.0042, wt, { colour: 1 }); backPocket(t, p.p, s ? -1 : 1, sew);
       // Slanted hip pockets
-      const e = yq(t, 0.33), x = (q: number) => (s ? -1 : 1) * num(0.062, 0.115, q) * g; t.cord([0, 0.5, 1].map((q) => p.p.at(x(q), e - q * 0.06 * k, 0.001).p), 0.0022, (v) => t.skirtW(v), sew, 4, 5);
+      const e = yq(t, 0.33), x = (q: number) => (s ? -1 : 1) * num(0.062, 0.115, q) * g; t.cord([0, 0.5, 1].map((q) => p.p.at(x(q), e - q * 0.06 * k, 0.001).p), 0.0022, (v) => t.legsW(v), sew, 4, 5);
     }
     t.button(p.p, 0, yq(t, 0.39), 0.008, 0.005, { colour: 2, surface: 'plastic' });
   } },

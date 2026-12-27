@@ -1,6 +1,5 @@
 import { AC, LC, TC } from './body';
-import { blendW, tidy, type Buf, type W } from './buf';
-import { B } from './rig';
+import { blendW, type Buf, type W } from './buf';
 import { hullRadius, supportToRadius, type Ink, type Panel, type Tailor } from './tailor';
 import { add, bell, cross, dot, len, lumps, mad, mix, mul, norm, num, path, step, sub, type V3 } from './vec';
 
@@ -128,8 +127,8 @@ export function tail(t: Tailor, p: Panel, y1: number, o: TailCut): number[][][] 
 }
 /** Bones for cloth over the lap. It folds at the hip along the same line the legs do, so nothing shows through when sitting. */
 function lapW(t: Tailor, p: V3): W {
-  const { m } = t, l = step(-0.09, 0.09, p[0] / m.g), d = m.hip[1] - p[1] + (Math.min(Math.abs(p[0]), 0.13 * m.g) - m.hip[0]) * 0.4 + (p[2] > 0 ? 0.02 : 0), h = step(-0.055 * m.k, 0.075 * m.k, d), knee = step(m.knee + 0.05, m.knee - 0.09, p[1]) * 0.85;
-  return tidy([[B.hips, 1 - h], [B.thighL, h * l * (1 - knee)], [B.thighR, h * (1 - l) * (1 - knee)], [B.shinL, h * l * knee], [B.shinR, h * (1 - l) * knee]]);
+  const { m } = t, d = m.hip[1] - p[1] + (Math.min(Math.abs(p[0]), 0.13 * m.g) - m.hip[0]) * 0.4 + (p[2] > 0 ? 0.02 : 0), h = step(-0.055 * m.k, 0.075 * m.k, d);
+  return t.hangW(p, h);
 }
 export function hemTail(t: Tailor, p: Panel, segs: number[][][], ink: Ink, depth = 0.13 * t.m.k): void { for (const s of segs) facing(t, p.buf, { edge: end(s), next: s[s.length - 2] }, ink, depth, 0.009); }
 

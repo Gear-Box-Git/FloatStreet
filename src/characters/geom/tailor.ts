@@ -246,7 +246,14 @@ export class Tailor {
     return out;
   }
   rowAtY(y: number): number { const n = this.bs.torso.rows.length - 1; let lo = 0, hi = n; for (let i = 0; i < 14; i++) { const r = (lo + hi) / 2; if ((this.torso(r, 0).p[1] + this.torso(r, TC / 2).p[1]) / 2 < y) lo = r; else hi = r; } return (lo + hi) / 2; }
-  skirtW(p: V3): W {
+  /** Cloth that hangs round both legs: the sides go with their own leg and the middle with the bones made for it. `t` is how much of it hangs free of the hips. */
+  hangW(p: V3, t: number): W {
+    const { m } = this, x = p[0] / m.g, l = step(0.02, 0.14, x), r = step(0.02, 0.14, -x), mid = 1 - l - r, f = step(-0.05, 0.05, p[2] + 0.01), knee = step(m.knee + 0.05, m.knee - 0.09, p[1]) * 0.85, up = t * (1 - knee), low = t * knee;
+    return tidy([[B.hips, 1 - t], [B.thighL, up * l], [B.shinL, low * l], [B.thighR, up * r], [B.shinR, low * r], [B.skirtF, up * mid * f], [B.hemF, low * mid * f], [B.skirtB, up * mid * (1 - f)], [B.hemB, low * mid * (1 - f)]]);
+  }
+  skirtW(p: V3): W { const { m } = this; return this.hangW(p, step(m.hip[1] + 0.05 * m.k, m.hip[1] - 0.12 * m.k, p[1] - 0.02 * step(0.03, -0.03, p[2]))); }
+  /** What is sewn to the front of trousers, which go with the legs. */
+  legsW(p: V3): W {
     const { m } = this, l = step(-0.09, 0.09, p[0] / m.g), t = step(m.hip[1] + 0.05 * m.k, m.hip[1] - 0.12 * m.k, p[1] - 0.02 * step(0.03, -0.03, p[2])), knee = step(m.knee + 0.05, m.knee - 0.09, p[1]) * 0.85;
     return tidy([[B.hips, 1 - t], [B.thighL, t * l * (1 - knee)], [B.thighR, t * (1 - l) * (1 - knee)], [B.shinL, t * l * knee], [B.shinR, t * (1 - l) * knee]]);
   }
