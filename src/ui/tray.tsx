@@ -30,6 +30,9 @@ export function FavourNote({ low }: { low?: boolean }) {
   return q && q.tool === mode.value.id ? <p class={`favour card ${low ? 'low' : ''} ${done ? 'met' : ''}`} role="status"><Icon name={done ? 'tick' : 'flag'} size={22} /><span>{q.hint ?? q.task}</span></p> : null;
 }
 
+/** Things you can have now come first, so a shelf never opens on something you can't pick. */
+export const lockedLast = <T,>(list: T[], locked: (d: T) => boolean): T[] => [...list.filter((d) => !locked(d)), ...list.filter(locked)];
+
 /* ---------- Tiles ---------- */
 /**
  * A picture tile. Tap it to place or choose. Pull it out of the tray and the building tool takes
@@ -64,7 +67,7 @@ export const CATEGORIES: { id: ItemCategory; name: string }[] = [
 ];
 export function ItemTiles({ of, caption }: { of: ItemCategory[]; caption?: boolean }) {
   const s = state.value;
-  return <>{items.all().filter((d) => of.includes(d.category)).map((d) => <Tile key={d.id} name={d.name} price={d.price} caption={caption} locked={isLocked(s, 'item', d) ? d.locked : undefined} drag={{ kind: 'item', def: d.id }}
+  return <>{lockedLast(items.all().filter((d) => of.includes(d.category)), (d) => isLocked(s, 'item', d)).map((d) => <Tile key={d.id} name={d.name} price={d.price} caption={caption} locked={isLocked(s, 'item', d) ? d.locked : undefined} drag={{ kind: 'item', def: d.id }}
     picture={<Thumb kind="item" def={d.id} look={d.look} />} onPick={() => place({ kind: 'item', def: d.id })} />)}</>;
 }
 /** The room being decorated. Tapped furniture stays in it, because a rug that lands in the next room looks lost. */

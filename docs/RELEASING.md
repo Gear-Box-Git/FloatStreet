@@ -27,7 +27,7 @@ The build looks for a key in this order:
 ## Making a release
 1. Raise `version` in `package.json`. Android's own version number comes from it (1.2.3 becomes 1002003), and it must go up each time.
 2. If an old save would no longer make sense, raise `SAVE_VERSION` in `src/save/migrate.ts` and add a step with a test.
-3. Merge to `main`, then `git tag v0.2.0 && git push origin v0.2.0`.
+3. Merge to `main`, then `git tag v0.3.0 && git push origin v0.3.0`.
 4. The Release workflow builds the app and drafts a GitHub release. Install that file on a real tablet over the last version, check your save is still there, then publish the draft.
 
 To sign on GitHub, add these repository secrets (Settings, Secrets and variables, Actions):
@@ -39,7 +39,7 @@ To sign on GitHub, add these repository secrets (Settings, Secrets and variables
 | `ANDROID_KEY_ALIAS` | `floatstreet` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `keystore.properties` |
 
-Without them the workflow still works and makes a `-debug-key` file.
+Without them a tag stops before it builds. Running the workflow by hand still works, and makes a `-debug-key` file for trying things.
 
 ## For the Play Store
 Make a new upload key with `node tools/make-key.mjs ~/float-street-upload` and turn on Play App Signing, so Google keeps the real key and a lost upload key can be replaced. The store takes a bundle, not an APK: run `./gradlew bundleRelease` in `android/`. An app from the store can't update a sideloaded one unless both are signed with the same key, so choose that before giving the game to many people: Play App Signing lets you hand over an existing key.
