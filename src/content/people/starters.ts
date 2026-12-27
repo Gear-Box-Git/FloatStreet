@@ -3,7 +3,7 @@ import { look } from '@/data/palette';
 
 /** The eight people in the concept picture, as fresh residents. Homes and spots are filled in by newGame. */
 const body = (b: Partial<Body>): Body => ({ height: 0.5, weight: 0.5, muscle: 0.5, shoulders: 0.5, hips: 0.5, chest: 0.5, age: 'adult', skin: 'skin4', eyes: 'eyebrown', face: {}, freckles: 0, ...b });
-const make = (id: string, name: string, pronouns: Resident['pronouns'], b: Partial<Body>, r: Partial<Resident> & { everyday: Outfit }): Resident => {
+export const make = (id: string, name: string, pronouns: Resident['pronouns'], b: Partial<Body>, r: Partial<Resident> & { everyday: Outfit }): Resident => {
   const { everyday, ...rest } = r;
   return {
     id, name, pronouns, body: body(b), hair: { def: 'hair-crop', look: look('hairdark') }, aids: [], voice: 'voice-warm', voicePitch: 0.5, walk: 'walk-easy',
@@ -11,7 +11,7 @@ const make = (id: string, name: string, pronouns: Resident['pronouns'], b: Parti
     spot: { house: '', x: 0, z: 0, y: 0, heading: 0 }, ...rest,
   };
 };
-const piece = (def: string, ...c: [string, string?, string?, (string | null)?, Record<string, number>?]) => ({ def, look: look(c[0], c[1], c[2], c[3] ?? null, c[4] ?? {}) });
+export const piece = (def: string, ...c: [string, string?, string?, (string | null)?, Record<string, number>?]) => ({ def, look: look(c[0], c[1], c[2], c[3] ?? null, c[4] ?? {}) });
 
 export const PEOPLE: Record<string, Resident> = Object.fromEntries([
   make('mara', 'Mara', 'she', { skin: 'skin6', height: 0.5, hips: 0.55, chest: 0.72, shoulders: 0.42, face: { jaw: 0.4, lips: 0.72, noseWidth: 0.62, eyeSize: 0.62, cheeks: 0.6 } }, {

@@ -26,7 +26,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Look in Pip’s bucket', talk: { with: 'pip', start: 'hello' }, marker: () => ({ resident: 'pip' }) },
     {
-      id: 'shelf', phase: 1, task: 'Give Pip’s collection a shelf, in a colour that isn’t boring', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'shelf', phase: 1, task: 'Give Pip a shelf in a bright colour', talk: { with: 'pip', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => { const s = game.store.state, m = museums(s); return checklist([[m.length > 0, 'Add a shelf or a cabinet, or paint one you have.'], [m.some(painted), 'Paint it. Pip says brown is not a museum colour.']]); },
       then: [{ do: 'run', fn: (g) => { const m = museums(g.store.state).find(painted); if (m) setVars(g, ID, { colour: colourWord(m.look.c[0]) }); } }, { do: 'step', step: 'end' }],
     },

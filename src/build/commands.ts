@@ -2,14 +2,14 @@ import { current, isDraft } from 'immer';
 import { defineCommand, reject, Rejection } from '@/core/store';
 import type { Access, GameState, House, Id, Look, PlacedItem, Room } from '@/core/types';
 import { newId } from '@/core/util';
-import { cloneLook, floorStyles, items as itemDefs, openings as openingDefs, porches, railings, roofs, rooms as roomDefs, sidings, wallStyles } from '@/data/defs';
+import { cloneLook, decks, floorStyles, items as itemDefs, openings as openingDefs, porches, railings, roofs, rooms as roomDefs, sidings, wallStyles } from '@/data/defs';
 import { look as makeLook } from '@/data/palette';
 import { boxOf, overlaps } from './boxes';
 import type { BuildOutcome, RoomSpot } from './contracts';
 import { deriveLayout, houseToRoom, itemBox, roomRect, roomToHouse, stairBox, turnSide } from './layout';
 import { moveAlong } from './people';
 import { makeRoom } from './rooms';
-import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingProblem, removeProblem, restingOn, roomPrice, roomProblem, isCurtain } from './rules';
+import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isSite, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingProblem, removeProblem, restingOn, roomPrice, roomProblem, isCurtain } from './rules';
 import { accessBoxes, accessObstacle, doorOf, groundGroups, raisedDoors, roomName } from './wayUp';
 
 const NOT_YOURS = 'This is not your house to change.';
@@ -189,12 +189,12 @@ defineCommand('room.remove', { undo: true }, (s, a) => {
   if (!mayEdit(s, a.house)) return reject(NOT_YOURS);
   const h = s.houses[a.house], before = plain(h), room = before.rooms[a.room];
   if (!room) return reject('That room is not here.');
-  if (isLent(s, a.house)) return reject(`That room belongs at ${before.name}. Move it if you like, but it stays.`);
+  if (isLent(s, a.house) && !isSite(s, a.house)) return reject(`That room belongs at ${before.name}. Move it if you like, but it stays.`);
   const bad = removeProblem(before, a.room);
   if (bad) return reject(bad);
   const stored: Id[] = [];
   for (const it of Object.values(before.items)) if (it.at.kind === 'room' && it.at.id === a.room && h.items[it.id]) {
-    if (a.keep) { stored.push(...pack(s, h, it.id)); } else delete h.items[it.id];
+    if (a.keep && !isSite(s, a.house)) { stored.push(...pack(s, h, it.id)); } else delete h.items[it.id];
   }
   delete h.rooms[a.room];
   const after = plain(h);
@@ -202,7 +202,7 @@ defineCommand('room.remove', { undo: true }, (s, a) => {
   const out = settle(s, h, before, [a.room]);
   if (out instanceof Rejection) return out;
   // Half back on the bare room only: furniture kept in storage must never turn into profit.
-  s.shells += Math.round(roomPrice(room.def, false) / 2);
+  if (!isLent(s, a.house)) s.shells += Math.round(roomPrice(room.def, false) / 2);
   out.stored.push(...stored);
   return out;
 });
@@ -258,6 +258,7 @@ defineCommand('item.add', { undo: true }, (s, a) => {
   if (!def || !goodLook(it.look)) return reject('That is not made yet.');
   if (h.items[it.id]) return reject('That is already here.');
   if (a.stored) {
+    if (isSite(s, a.house)) return reject('Keep that for home. There is plenty here to use.');
     if (s.storage[a.stored]?.def !== it.def) return reject('That is not in storage any more.');
     delete s.storage[a.stored];
   } else {
@@ -300,10 +301,13 @@ defineCommand('item.look', { undo: true }, (s, a) => {
   shift(h, a.item, spot);
 });
 
+/** Pieces at a site cost nothing, so they go back on the pile and never into the player's own chest. */
+function scrap(h: House, id: Id): void { for (const it of [...restingOn(plain(h), id), { id }]) delete h.items[it.id]; }
 defineCommand('item.store', { undo: true }, (s, a) => {
   if (!mayEdit(s, a.house)) return reject(NOT_YOURS);
   const h = s.houses[a.house], it = h.items[a.item];
   if (!it) return reject('That is not here any more.');
+  if (isSite(s, a.house)) { scrap(h, a.item); return; }
   if (isLent(s, a.house)) return reject(`The ${itemName(it)} belongs here. Move it if you like.`);
   return { stored: pack(s, h, a.item) };
 });
@@ -311,6 +315,7 @@ defineCommand('item.remove', { undo: true }, (s, a) => {
   if (!mayEdit(s, a.house)) return reject(NOT_YOURS);
   const h = s.houses[a.house], it = h.items[a.item];
   if (!it) return reject('That is not here any more.');
+  if (isSite(s, a.house)) { scrap(h, a.item); return; }
   if (isLent(s, a.house)) return reject(`The ${itemName(it)} belongs here. Move it if you like.`);
   // What stood on it is not being thrown out, so it goes to storage.
   for (const child of restingOn(plain(h), a.item)) if (h.items[child.id]) pack(s, h, child.id);
@@ -318,7 +323,7 @@ defineCommand('item.remove', { undo: true }, (s, a) => {
 });
 
 /* ---------- Outside ---------- */
-const STYLES = { roof: roofs, porch: porches, siding: sidings, railing: railings } as const;
+const STYLES = { roof: roofs, porch: porches, siding: sidings, railing: railings, deck: decks } as const;
 defineCommand('exterior.set', { undo: true }, (s, a) => {
   if (!mayEdit(s, a.house)) return reject(NOT_YOURS);
   const h = s.houses[a.house], before = plain(h);

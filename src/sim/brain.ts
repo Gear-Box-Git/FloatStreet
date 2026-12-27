@@ -1,4 +1,5 @@
 /** What people choose to do when nobody has told them to do anything. */
+import { isSite } from '@/build/rules';
 import type { NeedId } from '@/core/types';
 import { items as itemDefs } from '@/data/defs';
 import { canChat, chat, eat, placeFor, potter, seated, sleep, slotKey, stationFor, useItem, usesHere, wash } from './acts';
@@ -58,8 +59,13 @@ export function decide(c: Ctx, m: Mind): Script | null {
   const home = m.actor.house === r.home, late = isBedtime(c, m);
   if (!h) return goHome(c, m);
   if (!home) {
-    const now = c.game.store.state.clock, over = !m.visit || now.day * 1440 + now.minute >= m.visit.until;
-    if (over || late || r.needs.rest < 25) return goHome(c, m);
+    const now = c.game.store.state.clock;
+    // Whoever the player is steering came to a building project to look at it, so they stop a while.
+    if (!m.visit && !late && m.id === c.game.store.state.player.active && isSite(c.game.store.state, h.id)) m.visit = { house: h.id, until: now.day * 1440 + now.minute + 60, act: 'look' };
+    const over = !m.visit || now.day * 1440 + now.minute >= m.visit.until;
+    // Somebody here with a favour to ask is about to be told to wait. They should not wander off first.
+    const asking = m.visit?.act !== 'visit' && !late && c.game.store.state.facts[`visit.${m.id}`] === m.actor.house;
+    if (!asking && (over || late || r.needs.rest < 25)) return goHome(c, m);
   } else {
     m.visit = null;
     if (late) { const [, up] = bedtime(c, m); return hasBed(c, m) ? sleep(c, m, () => !within(c.minute(), bedtime(c, m)[0], up)) : lodgeElsewhere(c, m); }
@@ -80,7 +86,7 @@ function leisure(c: Ctx, m: Mind): Script | null {
     const box = nav?.boxes.get(it.id);
     if (!box || (it.at.kind === 'room' && !nav!.roomReachable(it.at.id, area, m.wheels))) continue;
     const like = m.fx.reduce((n, f) => n + (f.likes?.[use.anim] ?? 0), 0), far = Math.hypot(box.x - m.actor.x, box.z - m.actor.z);
-    const stale = (since(slotKey(it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
+    const stale = (since(slotKey(m.actor.house, it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
     // The spot somebody made for them is where they would rather be.
     const mine = m.id === 'ellis' && c.game.store.state.facts['nook.item'] === it.id;
     options.push({

@@ -124,7 +124,7 @@ describe('Oda’s way up', () => {
   it('begins too steep, and handles make it right', () => {
     b.designAccess('oda-house', 'ramp');
     expect(game.mode).toMatchObject({ id: 'build', args: { house: 'oda-house', task: 'ramp' } });
-    expect(b.accessReport('oda-house')).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10 or gentler.' }); expect(oda().access['oda.steps']).toBeUndefined();
+    expect(b.accessReport('oda-house')).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10, so make it 2.7 m longer.' }); expect(oda().access['oda.steps']).toBeUndefined();
     wait(0.1);
     const pull = (from: [number, number, number], ...to: [number, number, number][]) => { expect(fake.finger.down(from, { kind: 'deck', house: 'oda-house' })).toBe(true); to.forEach((t) => { fake.finger.move(t); game.tick(1 / 30); }); fake.finger.up(); };
     pull([5.8, 9.7, 0.12], [5.8, 9, 0.12], [4.9, 8.9, 0.12], [3, 8.9, 0.12], [1.3, 8.9, 0.12]);
@@ -135,6 +135,18 @@ describe('Oda’s way up', () => {
     b.designAccess('oda-house', 'ramp'); for (const a of ['shorter', 'shorter', 'add-leg', 'longer', 'longer', 'longer', 'longer', 'longer', 'rail'] as const) b.ramp(a);
     expect(b.accessReport('oda-house')).toMatchObject({ ok: true }); expect(Object.values(oda().access)[0].rail).toBe(true);
     b.ramp('narrower'); b.ramp('narrower'); expect(b.accessReport('oda-house').text).toMatch(/Too narrow/);
+  });
+  it('turns a corner by itself when “Longer” runs out of deck', () => {
+    b.designAccess('oda-house', 'ramp'); let taps = 0;
+    for (; taps < 12 && !b.accessReport('oda-house').ok; taps++) b.ramp('longer');
+    expect(b.accessReport('oda-house').ok).toBe(true); expect(taps).toBeLessThan(8); expect(Object.values(oda().access)[0].legs!.length).toBe(2);
+    for (let i = 0; i < 14; i++) b.ramp('shorter');
+    expect(Object.values(oda().access)[0].legs).toEqual([{ length: 0.5, turn: 0 }]);
+  });
+  it('folds a ramp that was dragged into the sea back onto the raft', () => {
+    b.designAccess('oda-house', 'ramp'); const a = Object.values(oda().access)[0];
+    game.store.dispatch('access.set', { house: 'oda-house', access: { ...a, legs: [{ length: 8, turn: 0 }] } }); expect(b.accessReport('oda-house').text).toMatch(/runs off the raft/);
+    b.ramp('longer'); expect(b.accessReport('oda-house')).toMatchObject({ ok: true });
   });
   it('slides the hoist to the door', () => {
     b.designAccess('oda-house', 'hoist'); wait(0.1); const h = Object.values(oda().access)[0]; expect(b.accessReport('oda-house').text).toMatch(/Slide it across/);

@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'preact/hooks';
 import { newGame } from '@/app/newGame';
 import { Btn, Modal } from '../bits';
+import { startGuide } from '../guide';
 import { game, overlay } from '../ctx';
 import { ago, enter, open, refreshSaves, slots } from './saves';
 
 export function Title() {
   const [naming, setNaming] = useState(false), [name, setName] = useState(''), latest = [...(slots.value ?? [])].sort((a, b) => b.savedAt - a.savedAt)[0];
   useEffect(() => { void refreshSaves(); }, []);
-  const begin = () => { const was = game.store.state.settings, s = newGame(Date.now() % 2147483647, name.trim() || 'Neighbour'); enter({ ...s, settings: was }, true); };
+  const begin = () => { const was = game.store.state.settings, s = newGame(Date.now() % 2147483647, name.trim() || 'Neighbour'); enter(startGuide({ ...s, settings: was }), true); };
   return <div class="title">
     <div class="title-in">
       <Logo />
       <p class="strap">Every house floats. Bring your own curtains.</p>
+      {/* The buttons wait for the list, or “New harbour” would jump out from under a quick finger. */}
+      {slots.value && <>
       {latest && <Btn class="big coral" icon="play" onClick={() => void open(latest)}><span>Carry on<small>{latest.name}, {ago(latest.savedAt)}</small></span></Btn>}
       <Btn class={`big ${latest ? 'sunny' : 'coral'}`} icon="plus" onClick={() => setNaming(true)}>New harbour</Btn>
       <div class="line">{!!slots.value?.length && <Btn class="chip card" icon="book" size={20} onClick={() => { overlay.value = 'saves'; }}>Saved games</Btn>}<Btn class="chip card" icon="gear" size={20} onClick={() => { overlay.value = 'settings'; }}>Settings</Btn></div>
+      </>}
     </div>
     {naming && <Modal title="Moving in" onClose={() => setNaming(false)} class="naming"><form onSubmit={(e) => { e.preventDefault(); begin(); }}>
       <label>What should the neighbours call you?<input value={name} maxLength={18} autocomplete="off" placeholder="Neighbour" onInput={(e) => setName(e.currentTarget.value)} /></label>

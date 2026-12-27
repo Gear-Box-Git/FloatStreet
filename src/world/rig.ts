@@ -87,6 +87,17 @@ export class Rig implements CameraRig {
     this.framed = { centre: [...centre], size: [...size], yaw, pitch };
     return this.start({ yaw, pitch, ...this.fit(centre, size, yaw, pitch) }, opts.seconds ?? 0.9);
   }
+  private tracked: { at: () => Vec | null; size: Vec; yaw: number; pitch: number } | null = null;
+  follow(at: () => Vec | null, size: Vec, opts: { yaw?: number; pitch?: number } = {}): void {
+    this.stop(); this.framed = null;
+    this.tracked = { at, size, yaw: opts.yaw ?? this.now.yaw, pitch: opts.pitch ?? this.now.pitch };
+  }
+  private keepUp(dt: number): void {
+    const f = this.tracked!, c = f.at();
+    if (!c) return;
+    const s = this.fit(c, f.size, f.yaw, f.pitch), k = 1 - Math.exp(-dt * 2), n = this.now, near = (a: number, b: number) => a + (b - a) * k;
+    this.now = { target: [0, 1, 2].map((i) => near(n.target[i], s.target[i])) as Vec, distance: near(n.distance, s.distance), yaw: near(n.yaw, f.yaw), pitch: near(n.pitch, f.pitch) };
+  }
   private fit(centre: Vec, size: Vec, yaw: number, pitch: number): { target: Vec; distance: number } {
     const i = this.insets, focal = this.h / 2 / Math.tan(FOV * RAD / 2), pad = 0.94;
     const fw = Math.max(80, this.w - i.left - i.right), fh = Math.max(80, this.h - i.top - i.bottom);
@@ -95,7 +106,7 @@ export class Rig implements CameraRig {
   }
 
   private start(shot: Partial<CameraShot>, seconds: number): Promise<void> {
-    this.stop();
+    this.stop(); this.tracked = null;
     const to: CameraShot = { ...this.now, ...shot, target: [...(shot.target ?? this.now.target)] };
     to.pitch = clamp(to.pitch, this.limits.minPitch, this.limits.maxPitch);
     to.distance = clamp(to.distance, this.limits.minDistance, this.limits.maxDistance);
@@ -115,7 +126,8 @@ export class Rig implements CameraRig {
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 9), s = this.shown, i = this.insets;
     for (const side of ['top', 'right', 'bottom', 'left'] as const) s[side] += (i[side] - s[side]) * k;
     const t = this.tween;
-    if (t) {
+    if (this.tracked) this.keepUp(dt);
+    else if (t) {
       t.t = Math.min(1, t.t + dt / t.seconds);
       const e = t.t < 0.5 ? 4 * t.t ** 3 : 1 - (-2 * t.t + 2) ** 3 / 2, mix = (a: number, b: number) => a + (b - a) * e;
       this.now = {
@@ -145,7 +157,8 @@ export class Rig implements CameraRig {
     // Tall framings can put the target below the deck; the camera itself never goes under.
     cam.position.y = Math.max(1.2, cam.position.y);
     cam.up.set(0, 1, 0); cam.lookAt(...n.target);
-    cam.aspect = this.w / this.h; cam.near = clamp(n.distance * 0.06, 0.3, 4);
+    cam.aspect = this.w / this.h; // At eye height, lamp wires and the next boat along can hang right in front of the lens.
+    cam.near = n.pitch < 0.3 ? n.distance * 0.42 : clamp(n.distance * 0.06, 0.3, 4);
     // Shifting the lens keeps the subject in the middle of the space the panels leave.
     cam.setViewOffset(this.w, this.h, (s.right - s.left) / 2, (s.bottom - s.top) / 2, this.w, this.h);
     cam.updateMatrixWorld();
@@ -154,7 +167,7 @@ export class Rig implements CameraRig {
   /* ---------- Fingers. Pixels are measured from the top left of the view. ---------- */
   still(): void { this.coast.x = this.coast.z = this.coast.yaw = this.coast.pitch = 0; }
   /** A finger has taken hold: drop any move and forget automatic framing. */
-  grab(): void { this.stop(); this.framed = null; }
+  grab(): void { this.stop(); this.framed = null; this.tracked = null; }
 
   /** Ray through a pixel. */
   ray(x: number, y: number): { origin: Vector3; dir: Vector3 } {

@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Every permission the app may ask for. Adding one is a decision, so it has to be written here too. */
-const ALLOWED = ['android.permission.INTERNET', 'com.gearboxgit.floatstreet.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'];
+const ALLOWED = ['android.permission.INTERNET', 'android.permission.ACCESS_LOCAL_NETWORK', 'com.gearboxgit.floatstreet.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'];
 
 const root = fileURLToPath(new URL('../', import.meta.url)), args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };

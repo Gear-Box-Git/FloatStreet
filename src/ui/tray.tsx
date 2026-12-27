@@ -1,22 +1,30 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Id, Look } from '@/core/types';
+import { isSite } from '@/build/rules';
 import { items, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, MenuRow, Thumb } from './bits';
-import { buildTick, game, onFrame, state, tap, toast } from './ctx';
+import { buildTick, game, mode, onFrame, questTick, state, tap, toast } from './ctx';
 import { Icon } from './icons';
 import { layout, useCover } from './stage';
 import { isLocked, shells } from './lib/words';
 
 /* ---------- The bar along the top of every editing screen ---------- */
-export function EditBar({ icon, title, menu, onDone, done = 'Done', disabled, history = true }: { icon: string; title: string; menu?: (close: () => void) => ComponentChildren; onDone: () => void; done?: string; disabled?: boolean; history?: boolean }) {
+export function EditBar({ icon, title, menu, onDone, done = 'Done', later, history = true }: { icon: string; title: string; menu?: (close: () => void) => ComponentChildren; onDone: () => void; done?: string; /** Not finished yet, so the way out says so instead of cheering. */ later?: boolean; history?: boolean }) {
   void state.value;
   const st = game.store, wide = layout.value === 'tablet', ref = useCover<HTMLElement>('top');
   const undo = history && <Btn class="bar-btn" icon="undo" label="Undo" size={wide ? 38 : 26} disabled={!st.canUndo} sound="back" onClick={() => st.undo()} />;
   const redo = history && (wide || st.canRedo) && <Btn class="bar-btn" icon="redo" label="Redo" size={wide ? 38 : 26} disabled={!st.canRedo} onClick={() => st.redo()} />;
   const pill = <Menu class="title-pill card" label={`${title}. Change`} align={wide ? 'start' : 'centre'} expandable={!!menu} trigger={<>{wide && <Icon name={icon} size={38} />}<span>{title}</span>{menu && <Icon name="down" size={20} class="caret" />}</>}>{menu ?? (() => null)}</Menu>;
-  const tick = <Btn class="bar-done" icon={wide ? undefined : 'tick'} label={wide ? undefined : done} size={28} sound="confirm" disabled={disabled} onClick={onDone}>{wide && done}</Btn>;
+  const tick = <Btn class={`bar-done ${later ? 'later' : ''}`} icon={wide ? undefined : later ? 'close' : 'tick'} label={wide ? undefined : done} size={28} sound={later ? 'back' : 'confirm'} onClick={onDone}>{wide && done}</Btn>;
   return wide ? <header class="bar" ref={ref}>{pill}<span class="grow" />{undo}{redo}{tick}</header> : <header class="bar small" ref={ref}><span class="bar-side">{undo}{redo}</span>{pill}<span class="bar-side end">{tick}</span></header>;
+}
+
+/** What the favour in hand still needs, kept in sight while they work on it. `low` leaves room for a chip under the bar. */
+export function FavourNote({ low }: { low?: boolean }) {
+  void questTick.value;
+  const q = game.services.find('quests')?.pinned(), done = !!q?.met;
+  return q && q.tool === mode.value.id ? <p class={`favour card ${low ? 'low' : ''} ${done ? 'met' : ''}`} role="status"><Icon name={done ? 'tick' : 'flag'} size={22} /><span>{q.hint ?? q.task}</span></p> : null;
 }
 
 /* ---------- Tiles ---------- */
@@ -26,6 +34,8 @@ export type Piece = { kind: 'room'; def: string; furnished: boolean } | { kind: 
  * scrolls, and the building tool takes over the same finger.
  */
 export function Tile({ name, price, picture, on, locked, drag, onPick, caption = true }: { name: string; price?: number | null; picture: ComponentChildren; on?: boolean; locked?: string; drag?: Piece; onPick: () => void; caption?: boolean }) {
+  // The street pays for what goes into its own buildings.
+  if (isSite(state.value, mode.value.args.house ?? '')) price = null;
   const from = useRef<{ x: number; y: number } | null>(null), dragged = useRef(false);
   const pull = (e: PointerEvent) => {
     const b = game.services.find('build'), p = from.current;
@@ -66,7 +76,7 @@ export function Scroll({ children, class: c, reset }: { children: ComponentChild
     el.addEventListener('scroll', check, { passive: true }); check();
     return () => { ro.disconnect(); el.removeEventListener('scroll', check); };
   });
-  useEffect(() => { ref.current!.scrollTop = 0; }, [reset]);
+  useEffect(() => { const el = ref.current!; el.scrollTop = 0; for (const s of el.querySelectorAll('.tiles.strip')) s.scrollLeft = 0; }, [reset]);
   return <div ref={ref} class={`scroll ${more ? 'has-more' : ''} ${c ?? ''}`}>{children}</div>;
 }
 

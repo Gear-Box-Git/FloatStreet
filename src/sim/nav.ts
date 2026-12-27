@@ -449,6 +449,8 @@ export class HouseNav {
       }
       const reasons = good.map((w) => this.faultOf(w, wheels)).filter((r): r is string => !!r);
       if (reasons.length === good.length) return reasons[0];
+      const cut = good.find((w) => !this.path(start, { x: w.foot.x + DIR[w.foot.dir][0] * 0.5, z: w.foot.z + DIR[w.foot.dir][1] * 0.5, y: 0 }, wheels));
+      if (cut) return `The ${cut.kind} shuts off its own bottom end from the gangway. Turn it the other way, or leave a metre to get round.`;
     }
     const stray = !raised && this.ways.find((w) => !w.room);
     if (stray) return `The old ${stray.kind} ${stray.kind === 'steps' ? 'are' : 'is'} still in front of the door. Take ${stray.kind === 'steps' ? 'them' : 'it'} away.`;
