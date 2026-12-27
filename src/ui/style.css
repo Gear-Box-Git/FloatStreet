@@ -89,7 +89,7 @@
 .stand-in { display: grid; place-items: center; color: #fff; } .stand-in .icon { padding: 14px; width: 62px; height: 62px; border-radius: 18px; background: linear-gradient(135deg, var(--a) 55%, var(--b) 55.5%); stroke: #fff; filter: drop-shadow(0 1px 1px #0004); }
 .tag { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border-radius: 8px; background: #ffffffe8; font-size: 13px; font-weight: 800; } .tag .icon { color: var(--coral); }
 .none { position: absolute; inset: 0; display: grid; place-items: center; opacity: .5; }
-.split .paint { width: min(39%, 460px); flex: none; border-left: 2px solid var(--wash); padding-left: 18px; max-height: 176px; }
+.split .paint { width: min(39%, 460px); flex: none; border-left: 2px solid var(--wash); padding-left: 18px; max-height: 214px; }
 .paint-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .paint-head .round { height: 38px; width: 42px; }
 .upright .tray { padding: 13px var(--pad) 12px; } .upright .tray-top { flex-wrap: wrap; gap: 9px; margin-bottom: 11px; } .upright .tray-top .tabs { flex-basis: 100%; }
 .upright .tray-body { flex-direction: column; min-height: 0; gap: 12px; } .upright .tile { width: 112px; } .upright .tiles, .short .tiles { gap: 10px; } .upright .tray .tiles { flex: none; }
@@ -110,7 +110,7 @@
 
 /* ---------- Customiser ---------- */
 .customiser { display: flex; flex-direction: column; gap: 13px; }
-.parts { display: flex; gap: 9px; } .ui .part { flex: 1 1 auto; min-width: 0; height: 48px; justify-content: flex-start; padding: 0 12px 0 9px; gap: 9px; font-size: 1.03em; } .fit { overflow: hidden; text-overflow: ellipsis; }
+.parts { display: flex; gap: 9px; } .ui .part { flex: 1 1 auto; min-width: min-content; height: 48px; justify-content: flex-start; padding: 0 12px 0 9px; gap: 9px; font-size: 1.03em; } .part .fit { white-space: normal; text-align: left; line-height: 1.05; }
 .dot { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1px #1d34393b; }
 .part[aria-checked=true] { outline: 3px solid var(--coral); } .upright .part, .short .part { height: 38px; gap: 6px; padding: 0 8px 0 7px; } .upright .dot, .short .dot { width: 24px; height: 24px; }
 .swatches { display: flex; justify-content: space-between; margin: 0 -3px; touch-action: pan-y; } .swatch { flex: 1; max-width: 50px; height: 48px; display: grid; place-items: center; }

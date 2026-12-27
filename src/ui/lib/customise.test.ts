@@ -4,7 +4,7 @@ import { rng } from '@/core/util';
 import { clothing, items, openings } from '@/data/defs';
 import { hexOf, look } from '@/data/palette';
 import { applyRecipe, hexToHsl, hslToHex, recipeName, surprise, variants, withColour } from './customise';
-import { openingAt, openingSpot } from './openings';
+import { openingAt, openingSpots } from './openings';
 import { targetOf } from './targets';
 import { wearSteps } from './wardrobe';
 import { deriveLayout } from '@/build/layout';
@@ -49,7 +49,7 @@ describe('openings', () => {
       const h = structuredClone(newGame().houses.home); h.rooms = { a: { ...h.rooms['home.bed'], id: 'a', openings: {}, rot } };
       const have = () => deriveLayout(h).walls.flatMap((w) => w.openings).filter((o) => !o.auto).length;
       for (let i = 0; i < 4; i++) {
-        const spot = openingSpot(h, 'a', 'win-small')!;
+        const spot = openingSpots(h, 'a', 'win-small')[0];
         h.rooms.a.openings[`o${i}`] = { ...spot, def: 'win-small', look: openings.get('win-small').look };
         expect(have()).toBe(i + 1);
       }

@@ -1,6 +1,8 @@
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Id, Look } from '@/core/types';
+import type { TrayPiece } from '@/build/contracts';
+import type { Id } from '@/core/types';
 import { items, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, MenuRow, Thumb } from './bits';
 import { buildTick, game, onFrame, state, tap, toast } from './ctx';
@@ -21,12 +23,11 @@ export function EditBar({ icon, title, menu, onDone, done = 'Done', disabled, hi
 }
 
 /* ---------- Tiles ---------- */
-export type Piece = { kind: 'room'; def: string; furnished: boolean } | { kind: 'item'; def: string; look?: Look; stored?: Id };
 /**
  * A picture tile. Tap it to place or choose. Pull it out of the tray and the building tool takes
  * over the same finger.
  */
-export function Tile({ name, price, picture, on, locked, drag, onPick, caption = true }: { name: string; price?: number | null; picture: ComponentChildren; on?: boolean; locked?: string; drag?: Piece; onPick: () => void; caption?: boolean }) {
+export function Tile({ name, price, picture, on, locked, drag, onPick, caption = true }: { name: string; price?: number | null; picture: ComponentChildren; on?: boolean; locked?: string; drag?: TrayPiece; onPick: () => void; caption?: boolean }) {
   const dragged = useRef(false);
   const move = (e: PointerEvent) => {
     const b = game.services.find('build'), what = tileMove(e, !!drag && !locked && !!b);
@@ -56,8 +57,11 @@ export function ItemTiles({ of, caption }: { of: ItemCategory[]; caption?: boole
   return <>{items.all().filter((d) => of.includes(d.category)).map((d) => <Tile key={d.id} name={d.name} price={d.price} caption={caption} locked={isLocked(s, 'item', d) ? d.locked : undefined} drag={{ kind: 'item', def: d.id }}
     picture={<Thumb kind="item" def={d.id} look={d.look} />} onPick={() => place({ kind: 'item', def: d.id })} />)}</>;
 }
-export function place(p: Piece): void {
-  if (game.services.find('build')?.placeForMe(p) === false) toast('No clear spot for that. Try dragging it in.');
+/** The room being decorated. Tapped furniture stays in it, because a rug that lands in the next room looks lost. */
+export const workRoom = signal<Id | null>(null);
+export function place(p: TrayPiece): void {
+  const outside = p.kind === 'item' && items.find(p.def)?.category === 'outdoor', here = game.mode.id === 'decorate' && !outside ? workRoom.value ?? undefined : undefined;
+  if (game.services.find('build')?.placeForMe(p, here) === false) toast(`No clear spot for that${here ? ' in this room' : ''}. Try dragging it in.`);
 }
 
 /** Lets the end of a scrolling panel fade while there is more below, so nothing hides unnoticed. */
@@ -83,7 +87,7 @@ export function SelectionFrame({ tools }: { tools: Tool[] }) {
     const follow = () => {
       const b = game.services.find('build'), r = b?.dragLabel() ? null : b?.selectionBox(), el = box.current, t = bar.current;
       if (!el || !t) return;
-      el.hidden = t.hidden = !r;
+      el.hidden = !r; t.hidden = !r || !t.childElementCount;
       if (!r) return;
       const pad = 8;
       el.style.transform = `translate(${r.x - pad}px,${r.y - pad}px)`; el.style.width = `${r.w + pad * 2}px`; el.style.height = `${r.h + pad * 2}px`;

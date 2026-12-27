@@ -79,8 +79,8 @@ export interface BuildService {
   selectionBox(): { x: number; y: number; w: number; h: number } | null;
   /** The interface calls this when a finger pulls a tile out of the tray. The tool follows that finger from here. */
   dragFromTray(what: TrayPiece, clientX: number, clientY: number, pointerId: number): void;
-  /** Tap a tile instead of dragging: put it in the first good place, selected. */
-  placeForMe(what: TrayPiece): boolean;
+  /** Tap a tile instead of dragging: put it in the first good place, selected. With `room`, furniture goes there or nowhere. */
+  placeForMe(what: TrayPiece, room?: Id): boolean;
   /** Speech card beside the thing in hand, for example "Bathroom block / Let go to drop it in". */
   dragLabel(): DragLabel | null;
   rotate(): void; duplicate(): void; store(): void;

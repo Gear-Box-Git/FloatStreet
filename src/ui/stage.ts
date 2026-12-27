@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { DEFAULT_PITCH } from '@/world/rig';
 import { roomFloorY, roomRect } from '@/build/layout';
 import type { Id } from '@/core/types';
 import { game } from './ctx';
@@ -54,7 +55,7 @@ export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open', /** Below 1 
   if (!w || !h) return;
   viewing.value = id;
   w.focus(id, cut);
-  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w * near, (cut === 'closed' ? 6 : 2.6) * near, h.raft.d * near], { seconds: seconds() });
+  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w * near, (cut === 'closed' ? 6 : 2.6) * near, h.raft.d * near], { seconds: seconds(), pitch: cut === 'closed' ? 0.4 : DEFAULT_PITCH });
 }
 export function frameRoom(house: Id, room: Id): void {
   const w = game.services.find('world'), r = game.store.state.houses[house]?.rooms[room];

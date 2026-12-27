@@ -11,14 +11,13 @@ import { Icon } from '../icons';
 import { variants } from '../lib/customise';
 import { targetOf, type Target } from '../lib/targets';
 import { frameHouse, frameRoom, layout, useCover } from '../stage';
-import { CATEGORIES, DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
+import { CATEGORIES, DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, workRoom, type Tool } from '../tray';
 import { dockEdge, leave, StyleTile, subject, useFreshHistory } from './build';
 
 type Shelf = ItemCategory | 'chest';
 const shelf = signal<Shelf>('seating');
 /** The brush: on shows colours for the selected piece, off shows the shelves. */
 const painting = signal(true);
-const room = signal<Id | null>(null);
 
 const roomOf = (h: House, sel: Selection | null): Id | null => {
   if (!sel) return null;
@@ -39,20 +38,20 @@ export function Decorate() {
   const s = state.value, args = mode.value.args, hid = args.house ?? s.player.house, h = s.houses[hid], b = game.services.find('build'), sel = b?.selection() ?? null, target = targetOf(s, sel);
   useFreshHistory();
   // Start close, in one room, because this is work for the hands. The whole house is one tap away.
-  useEffect(() => { const start = h && startRoom(h, args.room); room.value = start ?? null; if (start) frameRoom(hid, start); else frameHouse(hid); }, [hid, args.room]);
+  useEffect(() => { const start = h && startRoom(h, args.room); workRoom.value = start ?? null; if (start) frameRoom(hid, start); else frameHouse(hid); }, [hid, args.room]);
   // Touching something in another room steps over to it, unless the player is looking at the whole house.
   const touched = h ? roomOf(h, sel) : null;
-  useEffect(() => { if (touched && room.value && touched !== room.value) { room.value = touched; frameRoom(hid, touched); } }, [touched]);
+  useEffect(() => { if (touched && workRoom.value && touched !== workRoom.value) { workRoom.value = touched; frameRoom(hid, touched); } }, [touched]);
   // Back lets go of the piece first, and leaves the room second.
   useEffect(() => (sel ? pushBack(() => b?.select(null)) : undefined), [!!sel]);
   useEffect(() => { painting.value = true; }, [target?.key]);
   if (!h) return null;
-  const here = roomOf(h, sel) ?? room.value, at = here ? h.rooms[here] : null, title = at ? rooms.get(at.def).name : sel?.kind === 'exterior' || (sel?.kind === 'item' && !at) ? 'On deck' : h.name;
-  const go = (id: Id | null) => { b?.select(null); room.value = id; if (id) frameRoom(hid, id); else frameHouse(hid); };
+  const here = roomOf(h, sel) ?? workRoom.value, at = here ? h.rooms[here] : null, title = at ? rooms.get(at.def).name : sel?.kind === 'exterior' || (sel?.kind === 'item' && !at) ? 'On deck' : h.name;
+  const go = (id: Id | null) => { b?.select(null); workRoom.value = id; if (id) frameRoom(hid, id); else frameHouse(hid); };
   const tools: Tool[] = !sel || !b ? [] : sel.kind === 'item' ? [
     { icon: 'rotate', label: 'Turn', run: () => b.rotate() }, { icon: 'brush', label: 'Colours', on: painting.value, run: () => { painting.value = !painting.value; } },
     { icon: 'copy', label: 'Make another', run: () => b.duplicate() }, { icon: 'box', label: 'Pack away', run: () => b.store() },
-  ] : [{ icon: 'brush', label: 'Colours', on: painting.value, run: () => { painting.value = !painting.value; } }];
+  ] : [];
   return <>
     <EditBar icon="armchair" title={title} onDone={leave} menu={(close) => <><MenuRow name="Whole house" on={!here} onClick={() => { go(null); close(); }} />{Object.values(h.rooms).map((r) => <MenuRow key={r.id} name={rooms.get(r.def).name} on={here === r.id} onClick={() => { go(r.id); close(); }} />)}</>} />
     <SelectionFrame tools={tools} />
@@ -64,7 +63,7 @@ export function Decorate() {
 function Paint({ t }: { t: Target }) {
   const ref = useCover<HTMLElement>(dockEdge()), s = subject(t), cat = t.kind === 'item' ? items.get(t.def.id).category : null;
   return <section class="dock panel card" ref={ref} aria-label={t.title}>
-    <div class="panel-head"><h2>{t.title}</h2><Surprise s={s} />{t.owned && <span class="owned">Owned</span>}</div>
+    <div class="panel-head"><Btn icon="back" label="Back to furniture" class="round wash" sound="back" onClick={() => game.services.find('build')?.select(null)} /><h2>{t.title}</h2><Surprise s={s} />{t.owned && <span class="owned">Owned</span>}</div>
     <Scroll reset={t.key}>
       <Customiser of={s} order={['parts', 'colours', 'tiles', 'prints', 'shape', 'recipes']} slots={{ tiles: <div class="tiles four strip">
         {cat ? <>

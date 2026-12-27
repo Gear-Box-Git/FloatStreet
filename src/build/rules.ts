@@ -234,3 +234,9 @@ export function openingProblem(house: House, after: House, room: Id, id: Id): st
   if (seg && !seg.other && def.kind === 'door') return me.level === 1 ? 'That is a long step down.' : 'That door would open onto the water.';
   return 'It does not fit on that wall.';
 }
+/** Is anything standing or hanging where the new window or door would be? */
+export function openingBlocked(house: House, after: House, room: Id, id: Id): string | null {
+  const o = after.rooms[room].openings[id], hung = Object.values(after.items).find((it) => it.at.kind === 'room' && it.at.id === room && it.wall === o.side && itemDefs.has(it.def) && !isCurtain(itemDefs.get(it.def)) && itemProblem(after, it) && !itemProblem(house, it));
+  if (hung) return `The ${itemName(hung)} is hanging there.`;
+  return openingDefs.get(o.def).kind === 'door' && doorsBlocked(after) > doorsBlocked(house) ? 'Something is standing in front of it.' : null;
+}
