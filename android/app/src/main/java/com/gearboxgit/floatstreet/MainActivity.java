@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(ShellPlugin.class);
+        registerPlugin(NearbyPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         fillScreen();

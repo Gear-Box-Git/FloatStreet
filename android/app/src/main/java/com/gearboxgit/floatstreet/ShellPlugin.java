@@ -18,7 +18,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Hands a save to the player as a file. The web side is src/app/platform.ts. */
+/** Hands a save to the player as a file, or an invitation as words. The web side is src/app/platform.ts. */
 @CapacitorPlugin(name = "Shell")
 public class ShellPlugin extends Plugin {
 
@@ -77,6 +77,18 @@ public class ShellPlugin extends Plugin {
             finish(call, true);
         } catch (IOException | RuntimeException e) {
             call.reject("The copy couldn’t be sent.", e);
+        }
+    }
+
+    /** A few words, such as an invitation, sent whichever way the player likes. */
+    @PluginMethod
+    public void shareText(PluginCall call) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.getString("text", ""));
+            getActivity().startActivity(Intent.createChooser(send, null));
+            finish(call, true);
+        } catch (RuntimeException e) {
+            call.reject("That couldn’t be sent.", e);
         }
     }
 

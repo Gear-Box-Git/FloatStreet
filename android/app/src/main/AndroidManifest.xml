@@ -7,6 +7,8 @@
 
     <!-- Friends mooring alongside connect device to device. Nothing else goes online. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- From Android 17, reaching another device on the same Wi-Fi needs this. Asked for only when somebody wants to moor. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- fullUser: all four ways up, unless the player has locked rotation. -->
     <application
