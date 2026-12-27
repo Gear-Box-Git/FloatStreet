@@ -46,7 +46,7 @@ export function player({ page, context, size, base, pictures }) {
     /** Touches something in the harbour itself. */
     async touch(what) { const p = await t.look(what); t.ok(p, `${JSON.stringify(what)} in sight`); await t.tapAt(...p); await t.step(0.3); return p; },
     /** Waits until no picture on screen is still a stand-in. Pictures are drawn one at a time, so a new shelf takes a moment. */
-    pictures: () => page.waitForFunction(() => ![...document.querySelectorAll('.stand-in')].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < innerWidth && r.top < innerHeight; })),
+    tilesDrawn: () => page.waitForFunction(() => ![...document.querySelectorAll('.stand-in')].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < innerWidth && r.top < innerHeight; })),
     /** Moves the game on. For pages opened with ?freeze. */
     step: (seconds, slice = 1 / 15) => page.evaluate(([s, d]) => { for (let left = s; left > 0; left -= d) window.game.tick(Math.min(d, left)); }, [seconds, slice]),
     /** The same, but draws only the last moment, which is far quicker without a graphics card. Good for walks and waits. */
