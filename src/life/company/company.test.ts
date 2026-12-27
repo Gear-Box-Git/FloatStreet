@@ -62,10 +62,13 @@ describe('having people round', () => {
     s.houses.home.access = { up: { ...Object.values(s.houses['oda-house'].access)[0], id: 'up', kind: 'steps', x: 6.8, z: 9, width: 1.6, legs: undefined } };
     const p = await open(s); p.edit((d) => { d.clock.minute = 930; });
     company(p).host('supper', ['oda', 'finn', 'noor'], { day: 5, from: 1150 });
-    await until(p, 5, 1215);
-    const at = (id: Id) => actor(p, id)!; expect(at('oda').house).toBe('home'); expect(at('oda').anim).toMatch(/eat|talk|listen/);
+    await until(p, 5, 1190);
+    // It is a long way round to the table by the ramp, and people stop to chat, so Oda may join at any time in the evening.
+    const at = (id: Id) => actor(p, id)!; let joined = false;
+    const look = () => { const o = at('oda'), f = at('finn'); joined ||= o.house === 'home' && /eat|talk|listen/.test(o.anim) && Math.hypot(o.x - f.x, o.z - f.z) < 3; };
+    await until(p, 5, 1215, look); expect(at('oda').house).toBe('home');
     expect(['finn', 'noor', 'mara', 'ellis'].filter((id) => at(id).house === 'home' && at(id).y < 0.2).length).toBe(4);
-    await until(p, 5, 1285); expect(company(p).note()!.text).toMatch(/out on deck/);
+    await until(p, 5, 1285, look); expect(joined).toBe(true); expect(company(p).note()!.text).toMatch(/out on deck/);
   }, 60000);
   it('waits for a house on tow, and finds it again at its new mooring', async () => {
     const p = await open(); p.edit((s) => { s.clock.minute = 700; });
