@@ -29,7 +29,13 @@ export interface CharacterView {
   readonly headHeight: number;
   dispose(): void;
 }
-export interface CharacterService { create(r: Resident): CharacterView; view(id: string): CharacterView | undefined }
+export interface CharacterService {
+  create(r: Resident): CharacterView; view(id: string): CharacterView | undefined;
+  /** Makes someone on another thread, so that `create` is quick afterwards. */
+  prepare(r: Resident): Promise<void>;
+  /** Someone who should be in view is still being made. */
+  readonly waiting: boolean;
+}
 declare module '@/core/services' { interface ServiceMap { characters: CharacterService } }
 
 declare module '@/core/store' {

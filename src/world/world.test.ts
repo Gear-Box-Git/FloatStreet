@@ -5,7 +5,7 @@ import type { GestureHandler, Hit } from './contracts';
 import { daylightAt, followMinute } from './daylight';
 import { Gestures, HOLD_MS } from './gestures';
 import { pickAlong } from './picking';
-import { FrameWatch, LADDER, stepFor } from './quality';
+import { FrameWatch, LADDER, Pace, stepFor } from './quality';
 import { Rig, fitBox } from './rig';
 
 const project = (rig: Rig, p: Vector3, w: number, h: number) => { const q = p.clone().project(rig.camera); return { x: (q.x + 1) / 2 * w, y: (1 - q.y) / 2 * h }; };
@@ -47,6 +47,14 @@ describe('daylight', () => {
 });
 
 describe('quality', () => {
+  it('draws at 60 while used and 30 while left alone, whatever the screen does', () => {
+    const drawn = (p: Pace, hz: number, seconds: number) => { let n = 0; for (let i = 0; i < hz * seconds; i++) if (p.due(1 / hz)) n++; return n / seconds; };
+    for (const hz of [60, 120]) {
+      const p = new Pace(); expect(drawn(p, hz, 4)).toBeCloseTo(60, -1);
+      drawn(p, hz, 2); expect(drawn(p, hz, 4)).toBeCloseTo(30, -1);
+      p.stir(); expect(drawn(p, hz, 4)).toBeCloseTo(60, -1);
+    }
+  });
   it('steps down only after a sustained slow spell', () => {
     const w = new FrameWatch(); let hits = 0;
     for (let i = 0; i < 600; i++) if (w.sample(17)) hits++;

@@ -1,4 +1,20 @@
-import { Color } from 'three';
+import { Color, ShaderChunk } from 'three';
+
+/**
+ * Plain AgX keeps bright things from burning out, but it also greys them: marigold turns to straw
+ * and white walls to putty. This adds a little contrast and a good deal of colour in the middle of
+ * the curve, for everything that is drawn. Import this file before anything compiles a shader.
+ */
+const PUNCH = 1.12, COLOUR = 1.25, LUMA = [0.2126, 0.7152, 0.0722];
+const HOOK = 'color = AgXOutsetMatrix * color;';
+if (!ShaderChunk.tonemapping_pars_fragment.includes(HOOK)) throw new Error('three changed its AgX curve; tone.ts needs another look');
+ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace(HOOK, `color = pow( max( color, vec3( 0.0 ) ), vec3( ${PUNCH} ) );
+	color = max( vec3( 0.0 ), mix( vec3( dot( color, vec3( ${LUMA.join(', ')} ) ) ), color, ${COLOUR} ) );
+	${HOOK}`);
+const unpunched = (v: number[]): number[] => {
+  const l = v[0] * LUMA[0] + v[1] * LUMA[1] + v[2] * LUMA[2];
+  return v.map((x) => Math.max(0, l + (x - l) / COLOUR) ** (1 / PUNCH));
+};
 
 /**
  * AgX backwards: the scene colour that ends up on screen as `hex`. Skies and seas are chosen by
@@ -8,7 +24,7 @@ import { Color } from 'three';
 export function untoned(hex: string, exposure: number): Color {
   const c = new Color(hex);
   let v = times(TO_REC2020, [c.r, c.g, c.b]).map((x) => Math.max(0, x) ** (1 / 2.2));
-  v = times(OUTSET_INVERSE, v).map((y) => 2 ** (unsigmoid(y) * 16.5 - 12.47393));
+  v = unpunched(times(OUTSET_INVERSE, v)).map((y) => 2 ** (unsigmoid(y) * 16.5 - 12.47393));
   v = times(TO_SRGB, times(INSET_INVERSE, v));
   return c.setRGB(...(v.map((x) => x / exposure) as [number, number, number]));
 }

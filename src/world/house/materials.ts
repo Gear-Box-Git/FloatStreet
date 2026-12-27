@@ -1,4 +1,4 @@
-import { AdditiveBlending, Material, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import { AdditiveBlending, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import type { ArtService, Surface } from '@/art/contracts';
 import { nightUniform } from '@/art/materials';
 import { WALL_H } from '@/build/contracts';
@@ -143,13 +143,27 @@ function haloMaterial(u: CutUniforms | null): Material {
   });
 }
 
-/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `shade` or `halo`. */
-export const SHADE = 'shade', HALO = 'halo';
+/** What the water and the sun see instead of the real thing: colour and form, no textures. */
+function standInMaterial(lit: boolean, u: CutUniforms | null): Material {
+  const m = new MeshLambertMaterial({ vertexColors: true, name: 'stand-in' });
+  m.customProgramCacheKey = () => `stand-in ${lit} ${!!u}`;
+  m.onBeforeCompile = (sh) => {
+    if (u) { sh.uniforms.cuts = u.cuts; sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN); }
+    if (!lit) return;
+    sh.uniforms.houseNight = nightUniform;
+    sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', '#include <common>\nuniform float houseNight;'), 'emissivemap_fragment', 'totalEmissiveRadiance += vec3(1.3, 0.78, 0.33) * houseNight;');
+  };
+  return m;
+}
+
+/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `stand-in`, `stand-in lit`, `shade` or `halo`. */
+export const SHADE = 'shade', HALO = 'halo', STAND_IN = 'stand-in';
+const plainFor = (key: string, u: CutUniforms | null): Material => (key.startsWith(STAND_IN) ? standInMaterial(key !== STAND_IN, u) : finishMaterial(key.slice(2), u, false));
 const outdoors = new Map<string, Material>();
 export function outdoorMaterial(key: string, art: ArtService): Material {
   if (key.startsWith('a:')) return artMaterial(key, art);
   let m = outdoors.get(key);
-  if (!m) outdoors.set(key, (m = key === SHADE ? shadeMaterial(null) : key === HALO ? haloMaterial(null) : finishMaterial(key.slice(2), null, false)));
+  if (!m) outdoors.set(key, (m = key === SHADE ? shadeMaterial(null) : key === HALO ? haloMaterial(null) : plainFor(key, null)));
   return m;
 }
 function artMaterial(key: string, art: ArtService): Material {
@@ -174,12 +188,12 @@ export class IndoorMaterials {
     const id = `${key}/${cut}`, from = key.startsWith('a:') ? artMaterial(key, this.art) : null, hit = this.made.get(id);
     if (hit && hit.from === from) return hit.m;
     hit?.m.dispose();
-    const m = key === SHADE ? (cut ? shadeMaterial(this.uniforms) : outdoorMaterial(SHADE, this.art)) : key === HALO ? (cut ? haloMaterial(this.uniforms) : outdoorMaterial(HALO, this.art)) : from ? artVariant(from, this.uniforms, cut) : finishMaterial(key.slice(2), this.uniforms, cut);
+    const m = key === SHADE ? (cut ? shadeMaterial(this.uniforms) : outdoorMaterial(SHADE, this.art)) : key === HALO ? (cut ? haloMaterial(this.uniforms) : outdoorMaterial(HALO, this.art)) : key.startsWith(STAND_IN) ? (cut ? plainFor(key, this.uniforms) : outdoorMaterial(key, this.art)) : from ? artVariant(from, this.uniforms, cut) : finishMaterial(key.slice(2), this.uniforms, cut);
     this.made.set(id, { from, m });
     return m;
   }
   dispose(): void {
-    for (const [id, { m }] of this.made) if (id !== `${SHADE}/false` && id !== `${HALO}/false`) m.dispose();
+    for (const [id, { m }] of this.made) if (!/^(shade|halo|stand-in).*\/false$/.test(id)) m.dispose();
     this.depth.dispose(); this.made.clear();
   }
 }
