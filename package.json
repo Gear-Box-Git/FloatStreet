@@ -1,7 +1,7 @@
 {
   "name": "float-street",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "A cosy life sim for tablets and phones, set in a harbour where every house floats.",
   "type": "module",
   "license": "UNLICENSED",
