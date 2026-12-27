@@ -27,6 +27,7 @@ describe('looks', () => {
   it('names recipes and keeps shapes when applying them', () => {
     expect(recipeName(look('mist', 'marigold'), [])).toBe('Mist and marigold');
     expect(recipeName(look('mist', 'marigold'), ['Mist and marigold'])).toBe('Mist and marigold 2');
+    expect(recipeName(look('#80999f', 'marigold'), [])).toBe('Mist and marigold');
     const out = applyRecipe({ ...sofa, printable: false }, look('red', 'red', 'red', null, { width: 1 }), { id: 'r', name: '', maker: '', createdDay: 0, look: look('sun', 'ink', 'ink', 'dots', { width: 0 }) });
     expect(out).toEqual(look('sun', 'ink', 'ink', null, { width: 1 }));
   });

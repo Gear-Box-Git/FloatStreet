@@ -63,7 +63,7 @@ export function Decorate() {
 function Paint({ t }: { t: Target }) {
   const ref = useCover<HTMLElement>(dockEdge()), s = subject(t), cat = t.kind === 'item' ? items.get(t.def.id).category : null;
   return <section class="dock panel card" ref={ref} aria-label={t.title}>
-    <div class="panel-head"><Btn icon="back" label="Back to furniture" class="round wash" sound="back" onClick={() => game.services.find('build')?.select(null)} /><h2>{t.title}</h2><Surprise s={s} />{t.owned && <span class="owned">Owned</span>}</div>
+    <div class="panel-head"><Btn icon="back" label="Back to furniture" class="round wash" sound="back" onClick={() => game.services.find('build')?.select(null)} /><h2>{t.title}</h2><Surprise s={s} />{t.kind === 'item' && t.owned && <span class="owned">Owned</span>}</div>
     <Scroll reset={t.key}>
       <Customiser of={s} order={['parts', 'colours', 'tiles', 'prints', 'shape', 'recipes']} slots={{ tiles: <div class="tiles four strip">
         {cat ? <>
