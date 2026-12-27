@@ -1,6 +1,7 @@
 name: Release
 # Push a tag such as v0.2.0 to build the app and draft a release with it. Run by hand to get just the file, or tick
-# the box to draft the release as well: publishing the draft then makes the tag.
+# the box to draft the release as well. Publishing that draft makes the tag, which starts this again, so a tag whose
+# release is already there is left alone.
 # Signing needs four repository secrets, listed in docs/RELEASING.md. Without them the app is signed
 # with a throwaway debug key, the file name says so, and the draft has to be signed with `npm run sign`.
 on:
@@ -10,7 +11,28 @@ on:
 permissions: { contents: write }
 concurrency: { group: 'release-${{ github.ref }}' }
 jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs: { build: "${{ steps.look.outputs.build }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - id: look
+        name: Is this version released already?
+        env: { GH_TOKEN: '${{ github.token }}', DRAFT: '${{ inputs.release }}' }
+        run: |
+          tag="v$(node -p "require('./package.json').version")"; build=true
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ] || [ "$DRAFT" = true ]; then
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null; then
+              if [ "$GITHUB_REF_TYPE" != tag ]; then echo "::error::$tag already has a release or a draft. Raise the version in package.json, or delete the draft"; exit 1; fi
+              echo "::notice::$tag already has a release, so there is nothing to build"; build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
   apk:
+    needs: look
+    if: needs.look.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

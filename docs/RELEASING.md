@@ -27,7 +27,7 @@ The build looks for a key in this order:
 ## Making a release
 1. Raise `version` in `package.json`. Android's own version number comes from it (1.2.3 becomes 1002003), and it must go up each time.
 2. If an old save would no longer make sense, raise `SAVE_VERSION` in `src/save/migrate.ts` and add a step with a test.
-3. Merge to `main`, then `git tag v0.4.0 && git push origin v0.4.0`, or run the Release workflow on `main` with **Draft a release** ticked. Publishing the draft then makes the tag.
+3. Merge to `main`, then `git tag v0.4.0 && git push origin v0.4.0`, or run the Release workflow on `main` with **Draft a release** ticked. Publishing the draft then makes the tag. That starts the workflow once more, and it stops by itself because the release is there.
 4. The Release workflow builds the app and drafts a GitHub release. Install that file on a real tablet over the last version, check your save is still there, then publish the draft.
 
 To sign on GitHub, add these repository secrets (Settings, Secrets and variables, Actions):
