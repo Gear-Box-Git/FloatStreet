@@ -212,8 +212,8 @@ quests.add({
       { who: 'wren', text: 'I’ve asked them for a small one of my own. To stand next to.' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 180 }, { do: 'raft', rooms: 8 }],
-  rewardText: 'Room on your raft for eight rooms. 180 shells.',
+  rewards: [{ do: 'shells', amount: 180 }, { do: 'raft', rooms: 8 }, { do: 'unlock', key: 'clothing:hat-souwester' }],
+  rewardText: 'Room on your raft for eight rooms, and a sou’wester for the view from it. 180 shells.',
 });
 
 /* ---------- 3. Lighting it ---------- */

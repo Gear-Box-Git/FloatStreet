@@ -6,10 +6,10 @@ import { Icon } from '../icons';
 const log = () => { void questTick.value; return game.services.find('quests')?.log() ?? { open: [], done: [] }; };
 const close = () => { overlay.value = null; };
 
-/** The way in, under the card. It says how many other things are waiting. */
+/** The way in, under the card. It says how many other things are waiting, and keeps out of the way while the card says it all. */
 export function JournalButton() {
   const { open, done } = log(), more = open.length - 1;
-  if (!open.length && !done.length) return null;
+  if (more < 1 && !done.length) return null;
   return <Btn class="chip card journal-open" icon="book" size={20} onClick={() => { overlay.value = 'journal'; }}>{more > 0 ? `${more} more waiting` : 'Favours'}</Btn>;
 }
 

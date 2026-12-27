@@ -397,10 +397,10 @@ quests.add({
     ] },
   ],
   rewards: [
-    { do: 'shells', amount: 240 }, { do: 'unlock', key: 'print:scallops' }, ...fonder(20, 30),
+    { do: 'shells', amount: 240 }, { do: 'unlock', key: 'print:scallops' }, { do: 'unlock', key: 'clothing:dress-party' }, { do: 'unlock', key: 'clothing:hat-flowers' }, ...fonder(20, 30),
     { do: 'recipe', id: 'gift.small-boat', name: 'Both bowls', maker: 'Finn and Oda', look: look('navy', 'salmon', 'sun', 'scallops') },
   ],
-  rewardText: 'The Scallops print, and the colours of both bowls to use on anything. 240 shells.',
+  rewardText: 'The Scallops print, a party dress, a flower crown, and the colours of both bowls. 240 shells.',
   after: { title: 'Just married', task: 'Have a look at the flags. Somebody has been changing them.' },
 });
 function married(g: Game): void {
@@ -437,8 +437,8 @@ function guests(g: Game, h: House, at: NonNullable<ReturnType<typeof altar>>): v
 }
 /** Their best clothes on for it, and back in their ordinary ones after. */
 const BEST = {
-  finn: { top: piece('top-shirt', 'white', 'white', 'navy'), coat: piece('coat-blazer', 'navy', 'navy', 'sun'), legs: piece('legs-trousers', 'slate', 'slate', 'slate'), shoes: piece('shoes-loafers', 'bark', 'ink', 'ink') },
-  oda: { dress: piece('dress-tiered', 'sun', 'marigold', 'white'), shoes: piece('shoes-loafers', 'white', 'cream', 'ink'), glasses: piece('glasses-round', 'sun', 'sun', 'sun') },
+  finn: { top: piece('top-waistcoat', 'sun', 'white', 'navy'), coat: piece('coat-blazer', 'navy', 'navy', 'sun'), legs: piece('legs-trousers', 'slate', 'slate', 'slate'), shoes: piece('shoes-loafers', 'bark', 'ink', 'ink') },
+  oda: { dress: piece('dress-party', 'sun', 'white', 'marigold'), hat: piece('hat-flowers', 'white', 'sun', 'fern'), shoes: piece('shoes-loafers', 'white', 'cream', 'ink'), glasses: piece('glasses-round', 'sun', 'sun', 'sun') },
 };
 const dressUp = (g: Game, on: boolean): void => {
   // Whatever the player chose for them comes first. Failing that, they each had something at the back of a cupboard.

@@ -1,6 +1,8 @@
 /** Things that only go wrong when life goes on around a quest: other quests, other tools, older saves. */
 import { describe, expect, it } from 'vitest';
 import '@/characters/commands';
+import { sites } from './contracts';
+import { cutTo } from './sites';
 import { newGame } from '@/app/newGame';
 import { play } from '../../tests/support/play';
 import { readyFor } from '../../tests/support/quests';
@@ -26,6 +28,14 @@ describe('quests among everything else', () => {
     await p.run(1); expect(q.pinned()).toMatchObject({ id: 'small-boat-3', acting: true });
     expect(p.s.residents.finn.wearing).toBe('party'); expect([...p.game.actors.values()].filter((a) => a.held === 'scene').length).toBeGreaterThan(5);
     q.follow(); await p.run(1); expect(p.s.residents.finn.wearing).toBe('everyday'); expect(q.pinned()!.id).not.toBe('small-boat-3');
+  });
+  it('keeps everybody at a building site when the game is closed before the last word', async () => {
+    const p = await play(readyFor('boathouse-1')), cut = cutTo('boathouse', ['mara', 'oda']);
+    p.edit((s) => { s.houses.boathouse = sites.get('boathouse').make(); });
+    p.game.store.dispatch('quest.apply', { quest: 'boathouse-1', key: 'over', effects: [{ do: 'gather', who: ['mara', 'oda'], house: 'boathouse' }] });
+    if (cut.do === 'run') cut.fn(p.game);
+    const next = await p.reload();
+    for (const id of ['mara', 'oda', p.s.player.active]) expect(next.game.actors.get(id)?.house, id).toBe('boathouse');
   });
   it('drops a walk to a talk when a tool is picked up instead', async () => {
     const { p, q } = await begun('finn-scarf');
