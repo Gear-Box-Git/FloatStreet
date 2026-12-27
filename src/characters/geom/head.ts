@@ -138,7 +138,7 @@ const mould = (p: V3, list: Push[]): V3 => {
   return o;
 };
 
-const EB = { c0: 3, c1: EYE.r > 0.095 ? 12 : EYE.r > 0.084 ? 11 : 10, r0: 0, r1: 0 }, MB = { c: 6 };
+const EB = { c0: 2, c1: 13 }, MB = { c: 6 };
 /** Row heights as skull row numbers. The eye and mouth gaps sit between the marked rows. */
 const EVEN = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.9, /* nose */ 7.17, 7.42, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17], MOVE = (EYE.y - 0.462) * 14, GROW = (EYE.r / 0.074) * Math.max(1, HEAD.eye.open) ** 0.6, LO = 10.05 + MOVE - 1.25 * GROW, HI = 10.05 + MOVE + 1.2 * GROW;
 /** The gap for the eye goes where the eye is and grows with it; the rows above and below share out what is left. */
@@ -227,16 +227,17 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     for (let r = ER0; r < ER1; r++) loop.push(G(r, col(EB.c1)));
     const n = loop.length, k = H.scale, ringRows: number[][] = [loop];
     const ang = loop.map((i) => { const q = out.p[i], x = ((q[0] - m.chin[0]) / k) * sd - ex, y = (q[1] - m.chin[1]) / k - ey; return Math.atan2(y / 1.9, x / 2.1); });
+    const xy = loop.map((i) => [((out.p[i][0] - m.chin[0]) / k) * sd - ex, (out.p[i][1] - m.chin[1]) / k - ey]), room = [-Math.min(...xy.map((q) => q[0])), Math.max(...xy.map((q) => q[0]))];
     // Lid line: an almond, fuller towards the nose on top and towards the ear below.
     const edge = (a: number, grow: number): [number, number] => {
       const c = Math.cos(a), sn = Math.sin(a), w = 1.52 * size * (1 + (grow - 1) * 0.42), upH = (0.73 + wide * 0.22) * size, dnH = (0.6 + wide * 0.1 - squint * 0.3) * size;
       const lean = 1 - c * (sn > 0 ? 0.12 : -0.16), body0 = Math.abs(sn) ** 0.9;
       let y = sn > 0 ? upH * body0 * lean : -dnH * body0 * lean;
       if (sn > 0) y = num(y, -dnH * 0.62 * body0, blink);
-      const x = c * w;
+      // The corners stay on the ball and short of the gap's border, or the skin between them would fold over itself.
+      const lim = Math.min(room[c > 0 ? 1 : 0] * (grow > 1 ? 0.94 : 0.86), er * (1.05 + (grow - 1) * 0.6)), x = c * Math.min(w * (c < 0 ? 0.93 : 1), lim);
       return [x, y + (sn > 0 ? 1 : -1) * (grow - 1) * (sn > 0 ? 0.85 + blink * 0.35 : 0.62) * body0 + x * tilt * 0.35];
     };
-    const xy = loop.map((i) => [((out.p[i][0] - m.chin[0]) / k) * sd - ex, (out.p[i][1] - m.chin[1]) / k - ey]);
     // Halfway rings run between the gap's border and the lid crease, so they never cross whatever the sliders say.
     // Full lids: the skin keeps to the brow and cheek until it is nearly at the eye.
     const hug = 0.25 + 0.75 * HEAD.eye.socket, steps = [[1.28, 0.35, 0.42], [1.28, 0.72, 0.76], [1.28, 0.95, 1], [1.08, 1, 1], [1, 1, 1]] as const;
@@ -246,7 +247,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
         const a = ang[i], ed = edge(a, grow), dx = num(xy[i][0], ed[0], near), dy = num(xy[i][1], ed[1], near), over = Math.sin(a) > 0, f = H.face(sd * (ex + dx), ey + dy);
         const R = er * (over ? 1.075 : 1.05), d2 = R * R - dx * dx - dy * dy, ball = d2 > 0 ? ez + Math.sqrt(d2) : -9;
         // Skin follows the face away from the eye and wraps the ball near it.
-        const soft = Math.max(ball, num(f[2], ball > 0 ? ball : f[2], own * hug)) + (j === 1 && over ? -0.1 * hug : 0), z = j >= 2 ? Math.max(ball, ez + er * 0.45) : soft;
+        const soft = Math.max(ball, num(f[2], ball > 0 ? ball : f[2], own * hug)) + (j === 1 && over ? -0.1 * hug : 0), z = j >= 2 ? Math.max(ball, Math.min(ez + er * 0.45, f[2] + 0.12)) : soft;
         const q: V3 = [sd * (ex + dx), ey + dy, z], line = j >= 3 ? (over ? 0.85 : 0.35) : j === 1 && over ? 0.22 : 0;
         row.push(v(q, HB, tint(colour(q), j === 4 && !over ? [base[0] * 0.8, base[1] * 0.45, base[2] * 0.45] : [0.02, 0.01, 0.008], line)));
       }

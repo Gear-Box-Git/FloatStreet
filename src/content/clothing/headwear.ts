@@ -43,6 +43,11 @@ garments.add(
   } },
   { id: 'hat-hijab', hair: 'hide', cut(t) {
     const d = t.s('drape'), ink: Ink = { colour: 0, print: true }, C: V3 = [0, 11.2, -1], M = 30, R = 10;
+    const clear = (p: V3, gap: number): V3 => {
+      const o = t.head.place([0, 0, 0]), k = t.head.scale, at = Math.atan2(p[0], p[2] + 1), far = Math.hypot(p[0], p[2] + 1); if (p[1] < 6 || p[1] > 22.5) return t.head.place(p);
+      let a = at, r = 0; for (let i = 0; i < 6; i++) { const s = t.head.skull(a, p[1], gap * k), x = (s[0] - o[0]) / k, z = (s[2] - o[2]) / k + 1; r = Math.hypot(x, z); a += Math.atan2(Math.sin(at - Math.atan2(x, z)), Math.cos(at - Math.atan2(x, z))); }
+      const g = Math.max(1, r / far); return t.head.place([p[0] * g, p[1], (p[2] + 1) * g - 1]);
+    };
     // Rings run from the edge around the face back to a point behind the crown.
     const ring = (q: number, inner = 0): V3[] => Array.from({ length: M + 1 }, (_, i) => {
       const a = (i / M) * Math.PI * 2, sx = Math.sin(a), cy = Math.cos(a), open = cy > 0 ? 6.1 : 11.7;
@@ -50,7 +55,9 @@ garments.add(
       const w = q < 0.4 ? Math.sin((q / 0.4) * Math.PI * 0.5) : 1, b = q < 0.4 ? 0 : (q - 0.4) / 0.6, rx = num(6.15, 8.75, w) * Math.cos(b * Math.PI * 0.5), up = num(open, cy > 0 ? 13.9 : 12.2, w) * Math.cos(b * Math.PI * 0.5) ** (cy > 0 ? 0.8 : 0.55);
       const face = 9.25 - Math.abs(sx) ** 1.5 * 3.1 + (cy > 0 ? 0 : cy * 1.5), z = q < 0.4 ? num(face, -0.6, 1 - Math.cos((q / 0.4) * Math.PI * 0.5)) : num(-0.6, -11.6 - d * 0.7, Math.sin(b * Math.PI * 0.5));
       const fold = (0.1 + d * 0.16) * Math.sin(q * 26 + cy * 2.4 + sx * 1.2) * step(0.02, 0.2, q) * step(1, 0.8, q);
-      return t.head.place([sx * (rx + fold - inner), C[1] + cy * (up + fold - inner), z + (inner ? -0.6 : 0)]);
+      // Fuller at the temples than an egg, and never inside the head it is wrapped round.
+      const x = Math.sign(sx) * Math.abs(sx) ** (cy > 0 ? 0.86 : 1) * (rx + fold - inner), y = C[1] + cy * (up + fold - inner);
+      return clear([x, y, z + (inner ? -0.6 : 0)], inner ? 0.12 : 0.42);
     });
     t.grid(Array.from({ length: R + 1 }, (_, r) => ring(r / R)), headW, ink); t.grid([ring(0.08, 0.35), ring(0, 0.3), ring(0)], headW, { colour: 2, shade: -0.04 });
     cowl(t, 0.036 + d * 0.012, 3, ink, 0.012);

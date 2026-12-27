@@ -10,7 +10,7 @@ style('beard-full', 'Full beard', 'hairwhite', [long], (b) => {
   const l = b.s('length'), size = 1.25, drop = num(0.3, 4.6, l), jaw = b.beardBones;
   const top = (a: number) => { const x = Math.abs(a); return x < 0.24 ? 3.55 : x < 0.46 ? num(3.55, 6.4, step(0.24, 0.42, x)) : num(6.4, 10.2, step(0.5, 1.35, x)); };
   const at = (q: number, a: number): V3 => {
-    const x = Math.abs(a), t = top(a), low = num(-0.2, 5.0, step(0.5, 1.5, x)), y = num(t, low, Math.min(1, q * 1.35)), under = Math.max(0, q - 0.74) / 0.26, full = num(0.7, 1.7, l) * Math.sin(Math.PI * Math.min(0.5, q * 1.6 + 0.04)) * (1 - 0.45 * step(0.7, 1.45, x));
+    const x = Math.abs(a), t = top(a), low = num(-0.2, 6.6, step(0.5, 1.45, x)), y = num(t, low, Math.min(1, q * 1.35)), under = (Math.max(0, q - 0.74) / 0.26) * (1 - 0.85 * step(0.8, 1.4, x)), full = num(0.7, 1.7, l) * Math.sin(Math.PI * Math.min(0.5, q * 1.6 + 0.04)) * (1 - 0.45 * step(0.7, 1.45, x));
     const p = b.skull(a, Math.max(0.4, y), full), mz = x < 0.7 ? 0.35 : 0;
     const g: V3 = [p[0] * (1 - under * 0.45), Math.min(p[1], y) - drop * step(0.25, 0.85, q) * (1 - step(0.3, 1.3, x)) - under * 0.6, p[2] + mz - under * 3.4 + 0.4 * (1 - under) * bell(x, 0.6)];
     const o = (curls(g, size) - 0.4) * 0.5 * step(0, 0.12, q); return [g[0] * (1 + o / 9), g[1], g[2] + o * 0.8];
@@ -23,13 +23,13 @@ style('beard-full', 'Full beard', 'hairwhite', [long], (b) => {
 /** Top of a beard by angle: under the lip in the middle, round the mouth, then up to the ear. */
 const edge = (a: number): number => { const x = Math.abs(a); return x < 0.2 ? 3.5 : x < 0.42 ? num(3.5, 5.6, step(0.2, 0.38, x)) : num(5.6, 10.4, step(0.5, 1.35, x)); };
 /** Bottom of it: the jaw line, a little under the chin. */
-const base = (a: number): number => num(-0.5, 5.2, step(0.55, 1.42, Math.abs(a)));
+const base = (a: number): number => num(-0.2, 6.6, step(0.5, 1.42, Math.abs(a)));
 /** Close beard: a sheet on the skin of the face itself, so it follows any jaw. */
 function close(b: Barber, o: { arc: number; thick: number; dark: number; top?: (a: number) => number; low?: (a: number) => number; curl?: boolean; drop?: number; cols?: number }): void {
   const top = o.top ?? edge, low = o.low ?? base, on = (a: number, y: number, out: number): V3 => { const p = b.skull(a, Math.max(0.3, y), out), f = b.head.face(p[0], Math.max(0.6, y)), k = step(1.0, 0.7, Math.abs(a)); return [p[0], Math.min(y, p[1]), num(p[2], Math.max(f[2] + out, p[2]), k)]; };
   b.shell(around(o.cols ?? 34, o.arc, -o.arc), 9, (q, a) => {
     const x = Math.abs(a) / o.arc, t = Math.min(1, q * 1.3), y = num(top(a), low(a), t), under = Math.max(0, q - 0.77) / 0.23, e = Math.min(step(-0.02, 0.2, q), step(1.02, 0.86, x)), g = on(a, y, 0.05 + o.thick * e), c = o.curl ? (curls(g, 1.15) - 0.45) * 0.34 * e : 0;
-    return [g[0] * (1 - under * 0.22 + c * 0.05), g[1] - (o.drop ?? 0) * step(0.3, 0.9, q) * step(0.9, 0.2, x) - under * 0.35, g[2] - under * 2.6 + c];
+    return [g[0] * (1 - under * 0.22 + c * 0.05), g[1] - (o.drop ?? 0) * step(0.3, 0.9, q) * step(0.9, 0.2, x) + under * 0.55, g[2] - under * num(2.6, 0.6, step(0.8, 1.4, Math.abs(a))) + c];
   }, { curly: true, w: b.beardBones, colour: (q, a, p) => tint(tint(b.skin, tint(b.main, b.tip, step(0.35, 0.8, q)), o.dark * step(-0.06, 0.16, q) * step(1.0, 0.8, Math.abs(a) / o.arc) * step(1.04, 0.86, q)), [0, 0, 0], o.curl ? 0.4 - 0.4 * curls(p, 1.15) : 0) });
 }
 /** Moustache: two combed halves from under the nose. `turn` lifts the ends. */
@@ -48,7 +48,7 @@ style('beard-short', 'Short beard', 'hairbrown', [GROWN], (b) => {
 style('beard-moustache', 'Moustache', 'hairbrown', [{ id: 'full', name: 'Fullness', def: 0.6, low: 'Neat', high: 'Bushy' }, { id: 'turn', name: 'Ends', def: 0.35, low: 'Down', high: 'Curled up' }], (b) => { const t = b.s('turn'), f = b.s('full'); moustache(b, { wide: num(2.6, 3.5, Math.max(f * 0.6, t)), drop: num(1.5, 0.55, t), turn: num(0, 1.7, step(0.3, 1, t)), full: num(0.25, 1.3, f) }); }, O);
 style('beard-goatee', 'Goatee', 'hairblack', [GROWN], (b) => {
   const l = b.s('length'), arc = 0.44;
-  close(b, { arc, thick: num(0.35, 0.8, l), dark: 1, curl: true, drop: num(0.1, 2.6, l), cols: 22, top: (a) => { const x = Math.abs(a); return x < 0.16 ? 3.5 : num(3.5, 5.7, step(0.16, 0.34, x)); }, low: () => -0.5 }); moustache(b, { wide: 2.7, drop: 1.5, turn: 0, full: num(0.15, 0.5, l) });
+  close(b, { arc, thick: num(0.35, 0.8, l), dark: 1, curl: true, drop: num(0.1, 2.6, l), cols: 22, top: (a) => { const x = Math.abs(a); return x < 0.16 ? 3.5 : num(3.5, 5.7, step(0.16, 0.34, x)); }, low: () => -0.1 }); moustache(b, { wide: 2.7, drop: 1.5, turn: 0, full: num(0.15, 0.5, l) });
 }, O);
 style('beard-plaited', 'Plaited beard', ['hairred', 'sun'], [long], (b) => {
   const l = num(3.5, 13, b.s('length')); close(b, { arc: 1.42, thick: 0.95, dark: 1, curl: true, drop: 1.3, cols: 40 }); moustache(b, { wide: 3.3, drop: 2.2, turn: 0, full: 1 });
