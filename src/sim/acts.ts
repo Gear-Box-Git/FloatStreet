@@ -12,6 +12,8 @@ import { doingWith } from './words';
 import { toWorld } from './gangway';
 
 export const seated = (use: Use): boolean => use.anim.startsWith('sit') || use.anim === 'sleep' || (use.spot.y ?? 0) > 0.1;
+/** Somewhere to stand that is part of the piece, such as a shower tray. */
+export const stepsIn = (use: Use): boolean => !seated(use) && (use.spot.y ?? 0) > 0.02;
 /** Two houses can hold things with the same id, so the house is part of the name. */
 export const slotKey = (house: Id | null, item: Id, use: string): string => `${house}:${item}:${use}`;
 /** Sitting, reading and napping in one chair are different uses of the same seat, so nearby spots count as taken too. */
@@ -33,14 +35,14 @@ export function stationFor(c: Ctx, m: Mind, nav: HouseNav, box: ItemBox, use: Us
   const at = { x: p.x, z: p.z, y: floor }, free = roomFor(c, m);
   const here = nav.nearest(m.perch ?? m.actor, m.wheels, 1.2);
   if (!here) return null;
-  const area = nav.areaOf(here, m.wheels), sits = !m.wheels && seated(use);
+  const area = nav.areaOf(here, m.wheels), sits = !m.wheels && (seated(use) || stepsIn(use));
   // The side they get in from: in front of the seat if there is room there.
   const front = { x: p.x + Math.sin(box.rot + use.face) * (sits ? 0.45 : 0), z: p.z + Math.cos(box.rot + use.face) * (sits ? 0.45 : 0), y: floor };
   const open = (x: number, z: number) => free(x, z) && Math.abs(nav.heightAt(x, z, nav.levelOf(floor)) - floor) < 0.1 && nav.openLine({ x, z, y: floor }, at);
   const stand = nav.nearest(front, m.wheels, m.wheels ? 1.7 : 1.5, area, open);
   if (!stand) return null;
   const turn = m.wheels || !sits ? (seated(use) ? box.rot + use.face : angleTo(stand, Math.hypot(box.x - stand.x, box.z - stand.z) > 0.2 ? box : at)) : box.rot + use.face;
-  return { stand, at: sits ? { ...at, y: floor + (use.anim === 'sleep' ? use.spot.y ?? 0 : 0) } : stand, face: turn, sits };
+  return { stand, at: sits ? { ...at, y: floor + (use.anim === 'sleep' || stepsIn(use) ? use.spot.y ?? 0 : 0) } : stand, face: turn, sits };
 }
 
 export interface UseOptions { minutes?: number; anim?: string; doing?: string; until?: () => boolean; gives?: Use['gives'] }
@@ -59,7 +61,7 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     const again = houseOf(c, m.actor.house)?.items[item];
     if (!box || !again || moved(placed, again)) return false;
     if (st.sits) { yield* face(m, st.face); m.perch = { ...st.stand }; yield* shift(m, st.at, st.face); m.claim = { x: st.stand.x, z: st.stand.z }; } else yield* face(m, st.face);
-    const anim = o.anim ?? use.anim;
+    const anim = o.anim ?? use.animFor?.(again.look.shape) ?? use.anim;
     Object.assign(m.actor, { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) });
     m.gain = { ...(o.gives ?? use.gives) };
     m.light = anim !== 'sleep'; m.asleep = anim === 'sleep';

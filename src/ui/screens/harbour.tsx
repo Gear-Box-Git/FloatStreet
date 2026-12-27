@@ -5,6 +5,7 @@ import { game, slowTick, state } from '../ctx';
 import { FLAGS, moodFlag } from '../lib/words';
 import { frameHouse, layout, useCover, viewing } from '../stage';
 import { EditBar } from '../tray';
+import { friendAt } from './friends';
 
 export function Harbour() {
   void slowTick.value;
@@ -23,7 +24,7 @@ export function Harbour() {
         return <article key={h.id} id={`berth-${h.id}`} class={`berth ${at === h.id ? 'on' : ''}`}>
           <button type="button" class="berth-pick" aria-pressed={at === h.id} aria-label={`${h.name}, ${FLAGS[flag].label}`} onClick={() => { game.bus.emit('ui.tap', { kind: 'select' }); setAt(h.id); }}>
             <span class="berth-pic"><MiniHouse h={h} /><FlagTag flag={flag} /></span>
-            <span class="berth-text"><b>{h.name}</b><small>{mine ? 'Your house' : who.map((r) => r.name).join(' and ') || 'Nobody home'}</small><small class="why">{sim?.flagReason(h.id) || FLAGS[flag].label.replace(/^./, (c) => c.toUpperCase())}</small></span>
+            <span class="berth-text"><b>{h.name}</b><small>{mine ? 'Your house' : `${friendAt(h.id) ? `Moored with you: ${friendAt(h.id)}` : who.map((r) => r.name).join(' and ') || 'Nobody home'}`}</small><small class="why">{sim?.flagReason(h.id) || FLAGS[flag].label.replace(/^./, (c) => c.toUpperCase())}</small></span>
           </button>
           {at === h.id && <Btn class="chip coral" icon="walk" size={20} sound="confirm" onClick={leave}>{mine ? 'Go home' : 'Visit'}</Btn>}
         </article>;

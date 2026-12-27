@@ -9,7 +9,11 @@ import { Harbour } from './screens/harbour';
 import { Title } from './screens/title';
 import { SettingsCard } from './screens/settings';
 import { SavesCard } from './screens/saves';
+import { FriendsLayer } from './screens/friends';
 import { Toasts } from './toasts';
+import { studio } from './prints/state';
+import { Studio } from './prints/studio';
+import './friends.css';
 
 export function App() {
   const s = state.value.settings, m = mode.value.id;
@@ -20,6 +24,8 @@ export function App() {
     {talking ? <Talk /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'harbour' ? <Harbour /> : m === 'title' ? <Title /> : <Live />}
     {!talking && m === 'live' && <Bubbles />}
     {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    {studio.value && <Studio job={studio.value} />}
+    <FriendsLayer quiet={talking} />
     <Toasts />
   </div>;
 }
