@@ -1,5 +1,5 @@
 import { garments, type Ink, type Panel, type Spot, type Tailor } from '@/characters/geom/tailor';
-import { add, bell, mad, norm, num, step, sub, type V3 } from '@/characters/geom/vec';
+import { add, bell, mad, mul, norm, num, step, sub, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 
@@ -16,7 +16,9 @@ export function finishTop(t: Tailor, p: Panel, trim: Ink, neckBand = 0.014): voi
 export function rollNeck(t: Tailor, p: Panel, from: (c: number) => number, tall: number, ink: Ink): void {
   const edge = last(p.rows), below = p.rows[p.rows.length - 2], v = p.buf.verts, span = yq(t, 1) - yq(t, 0), w = new Map<V3, Spot['w']>(), off = (c: number) => (c > 18 ? c - 36 : c);
   const pin = (q: V3, by: Spot['w']) => { w.set(q, by); return q; };
-  const up = (share: number, lift: number) => edge.map((_, c) => { const s = t.torso(t.row(from(off(c)) + (tall * share) / span), c); return pin(mad(s.p, s.n, lift), s.w); });
+  // The trunk stops at the foot of the neck, so a tall roll goes on up the way the neck leans.
+  const TOP = 1.12, mid = (q: number) => mul(add(t.torso(t.row(q), 0).p, t.torso(t.row(q), 18).p), 0.5), lean = norm(sub(mid(TOP), mid(1.07)));
+  const up = (share: number, lift: number) => edge.map((_, c) => { const q = from(off(c)) + (tall * share) / span, s = t.torso(t.row(Math.min(q, TOP)), c); return pin(mad(mad(s.p, lean, Math.max(0, q - TOP) * span), s.n, lift), s.w); });
   const seam = edge.map((i, c) => { const a = v[i], d = norm(sub(v[below[c]].p, a.p)), n = t.torso(t.row(from(off(c))), c).n; return pin(mad(mad(a.p, d, 0.008), n, 0.0015), a.w); });
   const lip = edge.map((i, c) => pin(mad(v[i].p, t.torso(t.row(from(off(c))), c).n, 0.0035), v[i].w));
   t.grid([seam, lip, up(0.35, 0.0105), up(0.7, 0.009), up(0.95, 0.009), up(1, 0.0065), up(0.94, 0.001)], (q) => w.get(q)!, ink);

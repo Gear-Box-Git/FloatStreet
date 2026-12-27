@@ -54,6 +54,8 @@ export class Tailor {
   level = 0;
   /** Worn beneath a bib and straps, so it must lie flat. */
   tucked = false;
+  /** A thick scarf goes round the neck over this, so a hood lies flat beneath it. */
+  wrapped = false;
   /** Cut for someone who is always sitting: less cloth in the skirt, so it lies on the lap. */
   seated = false;
   /** A top with a buttoned coat over it: hoods stay in and long hems hang close. An apron counts for hems only. */

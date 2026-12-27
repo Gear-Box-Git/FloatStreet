@@ -186,8 +186,8 @@ export function knot(t: Tailor, at: V3, size: number, drop: number, ink: Ink, bo
  */
 export function hood(t: Tailor, p: Panel, o: { size: number; ink: Ink; lining: Ink; from?: number; ease: number }): void {
   const k = t.m.k, g = t.m.g, first = o.from ?? 2, V = p.buf.verts, cols = Array.from({ length: TC + 1 - first * 2 }, (_, i) => first + i), big = 0.75 + o.size * 0.5, ease = o.ease + (t.hidden('torso', t.row(0.9), 18) ? 0.03 : t.level);
-  const tall = t.m.pit - t.m.crotch, info = cols.map((c) => { const e = V[end(p.rows)[c]].p, s = bell(c - 18, 17), b = bell(c - 18, 9.5), rise = num(0.012, 0.05, s) * k * big, drop = (0.03 + 0.135 * big * b ** 1.2) * k, fat = num(0.010, 0.036, s) * g * big, d = norm([e[0], 0, e[2] + 0.022]); return { c, e, s, b, rise, drop, fat, d }; });
-  const outer = Array.from({ length: 9 }, (_, i) => { const u = i / 8; return info.map(({ c, e, s, b, rise, drop, fat, d }) => {
+  const N = t.wrapped ? 6 : 8, tall = t.m.pit - t.m.crotch, info = cols.map((c) => { const e = V[end(p.rows)[c]].p, s = bell(c - 18, 17), b = bell(c - 18, 9.5), rise = num(0.012, 0.05, s) * k * big, drop = (0.03 + 0.135 * big * b ** 1.2) * k, fat = num(0.010, 0.036, s) * g * big * (t.wrapped ? 0.25 : 1), d = norm([e[0], 0, e[2] + 0.022]); return { c, e, s, b, rise, drop, fat, d }; });
+  const outer = Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return info.map(({ c, e, s, b, rise, drop, fat, d }) => {
     // From the fold down to the back, narrowing to a soft point. It follows the body down, so the sides rest on the shoulders and do not cut into them.
     const y = e[1] + rise * Math.cos(Math.min(1, u * 2.2) * Math.PI * 0.5) - drop * step(0.12, 1.05, u), over = mad([e[0], y, e[2]], d, fat * Math.sin(Math.min(1, u * 1.9 + 0.12) * Math.PI * 0.5) * 1.15), cc = 18 + (c - 18) * num(1, 0.55, step(0.35, 1, u) * b), q = t.torso(t.row(num(1.05, 1.1, s) - (drop * step(0.12, 1.05, u)) / tall), cc), lie = mad(q.p, q.n, ease * num(1, 0.3, step(0.72, 1, u)) + fat * num(1, 0.55, step(0.72, 1, u) * (1 - b)) * 0.95 * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.72)) ** 0.8);
     return mix(over, lie, step(0.25, 0.7, u));
