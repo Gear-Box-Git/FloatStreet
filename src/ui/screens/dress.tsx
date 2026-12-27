@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { ClothingLayer, Look, Occasion, Resident } from '@/core/types';
 import { aids, clothing, cloneLook, hairs, type Customisable } from '@/data/defs';
 import { Menu, Segments, Tabs, Thumb } from '../bits';
@@ -7,7 +7,7 @@ import { act, game, mergeKey, mode, state } from '../ctx';
 import { Customiser, pickSlot, Surprise, type Subject } from '../customiser';
 import { Icon } from '../icons';
 import { isLocked } from '../lib/words';
-import { LAYER_NAMES, LAYERS, OPTIONAL, outfitOf, wearSteps, type DressTab } from '../lib/wardrobe';
+import { dye, LAYER_NAMES, LAYERS, newCut, OPTIONAL, outfitOf, shelf, wearSteps, type DressTab } from '../lib/wardrobe';
 import { useCover } from '../stage';
 import { EditBar, FavourNote, MenuRow, Scroll, Tile } from '../tray';
 import { dockEdge, useFreshHistory } from './build';
@@ -43,6 +43,9 @@ export function Dress() {
   }, [r.id]);
   const o = outfitOf(r), sorts: Sort[] = t === 'hair' ? ['hair', ...(hairs.all().some((h) => h.kind === 'beard') ? ['beard' as const] : [])] : [...LAYERS[t].filter((l) => clothing.all().some((c) => c.layer === l)), ...(t === 'extras' && aids.all().length ? ['aid' as const] : [])];
   const now = sorts.includes(sort.value[t]!) ? sort.value[t]! : sorts.find((l) => l in o) ?? sorts[0], subject = now && worn(r, now);
+  // The shelves are long, so start at what they have on.
+  const tiles = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = tiles.current, on = el?.querySelector<HTMLElement>('[aria-pressed=true]'); if (el) el.scrollLeft = on ? on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2 : 0; }, [r.id, t, now, r.wearing]);
   const leave = () => { game.store.clearHistory(); game.setMode('live'); };
   return <>
     <EditBar icon="tee" title={r.name} onDone={leave} menu={(close) => Object.values(s.residents).filter((p) => p.home === s.player.house).map((p) => <MenuRow key={p.id} name={p.name} on={p.id === r.id} onClick={() => { game.setMode('dress', { resident: p.id }); close(); }} />)} />
@@ -55,7 +58,7 @@ export function Dress() {
         {sorts.length > 1 && <div class="line">
           <Segments label="Sort of piece" value={now} onPick={(v) => { sort.value = { ...sort.value, [t]: v }; }} options={sorts.map((l) => ({ id: l, name: l in SORT_NAMES ? SORT_NAMES[l as 'hair'] : LAYER_NAMES[l as ClothingLayer] }))} />
         </div>}
-        {now ? <div class="tiles strip small"><Pieces r={r} sort={now} /></div> : <p class="note">Nothing on this shelf yet.</p>}
+        {now ? <div class="tiles strip small" ref={tiles}><Pieces r={r} sort={now} /></div> : <p class="note">Nothing on this shelf yet.</p>}
         {subject && <><Customiser of={subject} order={['shape', 'prints', 'parts', 'colours', 'recipes']} /><Surprise s={subject} wide /></>}
       </Scroll>
     </section>
@@ -65,8 +68,8 @@ export function Dress() {
 /** The piece being worn of this sort, in the Customiser's terms. */
 function worn(r: Resident, sort: Sort): Subject | null {
   const make = (def: Customisable | undefined, look: Look | undefined, onLook: Subject['onLook'], hair?: boolean): Subject | null => (def && look ? { key: `${r.id}:${sort}`, def, look, hair, onLook } : null);
-  if (sort === 'hair') return make(hairs.find(r.hair.def), r.hair.look, (look, m) => void act('resident.hair', { resident: r.id, hair: { ...r.hair, look } }, m), true);
-  if (sort === 'beard') return make(r.beard && hairs.find(r.beard.def), r.beard?.look, (look, m) => void act('resident.hair', { resident: r.id, beard: { ...r.beard!, look } }, m), true);
+  if (sort === 'hair') return make(hairs.find(r.hair.def), r.hair.look, (look, m) => void act('resident.hair', { resident: r.id, hair: { ...r.hair, look: dye(r.hair.look, look) } }, m), true);
+  if (sort === 'beard') return make(r.beard && hairs.find(r.beard.def), r.beard?.look, (look, m) => void act('resident.hair', { resident: r.id, beard: { ...r.beard!, look: dye(r.beard!.look, look) } }, m), true);
   if (sort === 'aid') return make(r.aids[0] && aids.find(r.aids[0].def), r.aids[0]?.look, (look, m) => void act('resident.aid', { resident: r.id, aids: r.aids.map((a, i) => (i ? a : { ...a, look })) }, m));
   const o = outfitOf(r), w = o[sort];
   // What they already have on is offered too, scarf first, so it is easy to make things go together.
@@ -80,8 +83,7 @@ function Pieces({ r, sort: k }: { r: Resident; sort: Sort }) {
   if (k === 'hair' || k === 'beard') {
     const mine = k === 'hair' ? r.hair : r.beard;
     return <>{k === 'beard' && none(!mine, () => void act('resident.hair', { resident: r.id, beard: null }))}{hairs.all().filter((h) => h.kind === k).map((h) => {
-      // A new cut keeps the hair colour; it is still their hair.
-      const look = { ...cloneLook(h.look), c: [...(mine ?? r.hair).look.c] as Look['c'] };
+      const look = newCut(h, (mine ?? r.hair).look);
       return <Tile key={h.id} name={h.name} on={mine?.def === h.id} locked={isLocked(s, k, h) ? h.locked : undefined} picture={<Thumb kind={k} def={h.id} look={mine?.def === h.id ? mine.look : look} />} onPick={() => void act('resident.hair', { resident: r.id, [k]: { def: h.id, look } })} />;
     })}</>;
   }
@@ -90,7 +92,7 @@ function Pieces({ r, sort: k }: { r: Resident; sort: Sort }) {
     return <Tile key={a.id} name={a.name} on={!!mine} picture={<Thumb kind={a.kind} def={a.id} look={mine?.look ?? a.look} />} onPick={() => void act('resident.aid', { resident: r.id, aids: mine ? r.aids.filter((x) => x !== mine) : [{ def: a.id, look: cloneLook(a.look) }, ...r.aids.filter((x) => aids.find(x.def)?.kind !== a.kind)] })} />;
   })}</>;
   const o = outfitOf(r), mine = o[k];
-  return <>{OPTIONAL.includes(k) && none(!mine, () => void act('resident.wear', { resident: r.id, occasion: r.wearing, layer: k, piece: null }))}{clothing.all().filter((c) => c.layer === k).map((c) =>
+  return <>{OPTIONAL.includes(k) && none(!mine, () => void act('resident.wear', { resident: r.id, occasion: r.wearing, layer: k, piece: null }))}{shelf(k, r.wearing).map((c) =>
     <Tile key={c.id} name={c.name} on={mine?.def === c.id} locked={isLocked(s, 'clothing', c) ? c.locked : undefined} picture={<Thumb kind={k} def={c.id} look={mine?.def === c.id ? mine.look : c.look} />}
       onPick={() => { if (mine?.def === c.id) return; const m = mergeKey('wear'); for (const step of wearSteps(o, c.id)) act('resident.wear', { resident: r.id, occasion: r.wearing, ...step }, m); }} />)}</>;
 }

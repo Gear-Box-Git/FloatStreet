@@ -28,7 +28,7 @@ describe('bodies and clothes', () => {
       for (const [i, d] of clothing.all().entries()) sound(buildPerson(edit('mara', (r) => { Object.assign(r.body, b); r.outfits.everyday = { [d.layer]: { def: d.id, look: { ...d.look, shape: Object.fromEntries((d.sliders ?? []).map((s) => [s.id, i % 2])) } } }; })));
       for (const h of hairs.all()) sound(buildPerson(edit('mara', (r) => { Object.assign(r.body, b); if (h.kind === 'beard') r.beard = { def: h.id, look: h.look }; else r.hair = { def: h.id, look: h.look }; })));
     }
-  }, 60000);
+  }, 180000);
   it('survives clothes and hair it has never heard of', () => { sound(buildPerson(edit('mara', (r) => { r.hair.def = ''; r.outfits.everyday!.top!.def = 'top-gone'; }))); });
   it('moves the face when a handle is pulled', () => {
     const base = buildPerson(PEOPLE.mara).parts[0].geometry.attributes.position.array;

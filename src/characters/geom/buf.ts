@@ -26,7 +26,7 @@ export function tidy(w: W): W {
 }
 export const blendW = (a: W, b: W, t: number): W => (t <= 0 ? a : t >= 1 ? b : tidy([...a.map(([i, s]) => [i, s * (1 - t)] as [number, number]), ...b.map(([i, s]) => [i, s * t] as [number, number])]));
 
-export interface Vert { p: V3; uv: [number, number]; c: RGB; w: W; ink?: RGB; /** Corners in different groups keep their own shading. */ g?: number }
+export interface Vert { p: V3; uv: [number, number]; c: RGB; w: W; ink?: RGB; /** Corners in different groups keep their own shading. */ g?: number; /** Deep inside another layer. Faces with nothing but these are never seen. */ out?: boolean; /** Body of a garment, which trimmings lie on. */ base?: boolean }
 
 /** A growing skinned mesh. Corners at the same place in the same group share a normal, so seams do not show. */
 export class Buf {
@@ -79,6 +79,9 @@ export class Buf {
     return out;
   }
 
+  /** Leaves out faces nobody can see. */
+  drop(): void { let n = 0; const T = this.tris, V = this.verts; for (let t = 0; t < T.length; t += 3) { if (V[T[t]].out && V[T[t + 1]].out && V[T[t + 2]].out) continue; T[n * 3] = T[t]; T[n * 3 + 1] = T[t + 1]; T[n * 3 + 2] = T[t + 2]; this.tags[n++] = this.tags[t / 3]; } T.length = n * 3; this.tags.length = n; }
+
   geometry(morphNames: string[] = []): BufferGeometry {
     const used = new Int32Array(this.verts.length).fill(-1), list: number[] = [];
     for (const t of this.tris) if (used[t] < 0) used[t] = list.push(t) - 1;
@@ -109,7 +112,7 @@ export class Buf {
     }
     // Fixed bounds: working them out from bones every frame is slow, and people do not stray far from their root.
     g.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6);
-    g.userData.tags = Uint8Array.from(this.tags);
+    g.userData.tags = Uint8Array.from(this.tags); g.userData.base = Uint8Array.from(list, (s) => +!!this.verts[s].base);
     return g;
   }
 }
