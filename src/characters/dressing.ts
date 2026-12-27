@@ -99,7 +99,9 @@ export class Dressing implements DressingRoom {
     if (this.walking > 0) { this.walking -= dt; this.react = 0; now.play(this.walking > 0 ? 'walk' : 'idle', 0.3); now.lookAt(null); } else if (this.react > 0) {
       // A glance down at the new thing, then a smile for the mirror.
       this.react -= dt; const down = this.react > 1.7; if (!down) now.delight(0.3); now.play(down ? 'idle' : this.react > 0.3 ? 'pose' : 'idle', 0.45); now.lookAt(down ? new Vector3(Math.sin(this.yaw) * 0.8, 0.5, Math.cos(this.yaw) * 0.8) : this.camera.position);
-    } else now.lookAt(this.on !== 'close' && Math.abs(this.yaw) < 1.1 ? this.camera.position : null);
+    } else now.lookAt(Math.abs(this.yaw) < 1.1 ? this.camera.position : null);
+    // Dead ahead while a face is being shaped: a head that looks about takes the handles with it, and from the side the chin's can go altogether.
+    if (this.on === 'close') now.lookAt(new Vector3(Math.sin(this.yaw) * 2, now.headHeight - 0.1, Math.cos(this.yaw) * 2));
     this.yaw += (this.wantYaw - this.yaw) * (1 - Math.exp(-dt * 10)); now.root.rotation.y = this.yaw; now.root.position.y = 0.022; now.update(dt); now.root.updateMatrixWorld(true); this.frame(dt);
   }
   private frame(dt: number): void {

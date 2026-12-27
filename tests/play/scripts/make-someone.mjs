@@ -27,7 +27,9 @@ export default async (t) => {
   await t.page.evaluate(() => window.game.services.get('dressing').turn(-1.3));
   await tab('Hair'); await t.page.locator('.create .tile').nth(2).tap(); await t.step(1); await t.shot('hair');
   await tab('Clothes'); await t.step(1); await t.shot('clothes');
-  await tab('Aids'); await t.page.getByRole('button', { name: 'Wheelchair' }).tap(); await t.step(1); await t.shot('wheels'); t.same((await me()).aids.map((a) => a.def), ['aid-wheelchair'], 'their chair');
+  // One newcomer in eight arrives with an aid already. They keep it, and tapping a chair they have would take it away.
+  const aids = async () => (await me()).aids.map((a) => a.def), had = await aids(), chair = 'aid-wheelchair';
+  await tab('Aids'); if (!had.includes(chair)) await t.page.getByRole('button', { name: 'Wheelchair' }).tap(); await t.step(1); await t.shot('wheels'); t.same(await aids(), had.includes(chair) ? had : [chair, ...had], 'their chair');
   await tab('Quirks'); const old = (await me()).quirks, fresh = await t.page.evaluate((has) => [...document.querySelectorAll('.quirk-list button')].findIndex((b) => b.ariaPressed === 'false' && !has.includes(b.textContent)), old);
   await t.page.locator('.quirk-list button').nth(fresh).tap(); const q = (await me()).quirks; t.same([q.length, q[0], q[1]], [3, old[1], old[2]], 'still three quirks');
   await t.page.locator('.create .choices').scrollIntoViewIfNeeded(); await t.shot('quirks');

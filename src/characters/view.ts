@@ -115,7 +115,7 @@ export class Person implements CharacterView {
       yaw = Math.max(-1.25, Math.min(1.25, Math.atan2(v.x, v.z))); pitch = Math.max(-0.6, Math.min(0.7, -Math.atan2(v.y, Math.hypot(v.x, v.z)))); if (Math.abs(Math.atan2(v.x, v.z)) > 2.2) { yaw = pitch = 0; }
     }
     const k = 1 - Math.exp(-dt * 5), g = this.gaze; g.yaw += (yaw - g.yaw) * k; g.pitch += (pitch - g.pitch) * k;
-    if (Math.abs(g.yaw) + Math.abs(g.pitch) > 0.01) { if (this.target) { p.turn('head', 0).turn('neck', 0); } p.head(g.pitch * 0.75, g.yaw * 0.78, g.yaw * 0.06); }
+    const held = this.target && this.anim !== 'sleep'; if (held || Math.abs(g.yaw) + Math.abs(g.pitch) > 0.01) { if (this.target) { p.turn('head', 0).turn('neck', 0); } p.head(g.pitch * 0.75, g.yaw * 0.78, g.yaw * 0.06); }
     const [dx, dy] = this.face.dart, close = this.target ? 0.35 : 1, ex = (this.target ? Math.max(-0.42, Math.min(0.42, yaw - g.yaw * 0.78)) : 0) + dx * close, ey = (this.target ? Math.max(-0.3, Math.min(0.3, pitch - g.pitch * 0.75)) : 0) + dy * close; p.turn('eyeL', ey, ex).turn('eyeR', ey, ex);
   }
   /** What a ray hits, down to the piece of clothing. For the dressing room only; it is slow. */
