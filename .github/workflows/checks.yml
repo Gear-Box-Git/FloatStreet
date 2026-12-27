@@ -14,9 +14,21 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  scripts:
+    runs-on: ubuntu-latest
+    outputs: { names: "${{ steps.list.outputs.names }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: echo "names=$(ls tests/play/scripts | sed 's/\.mjs$//' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+  # One machine per script: software drawing is slow, and together they would take most of an hour.
   play:
+    needs: scripts
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { script: "${{ fromJSON(needs.scripts.outputs.names) }}" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,7 +37,8 @@ jobs:
       # Not in package.json: only the play scripts and picture tools need it.
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run play -- --dist
+      - run: npm run play -- "$SCRIPT" --dist
+        env: { SCRIPT: "${{ matrix.script }}" }
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: pictures, path: shots/play, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: "pictures-${{ matrix.script }}", path: shots/play, if-no-files-found: ignore, retention-days: 7 }
