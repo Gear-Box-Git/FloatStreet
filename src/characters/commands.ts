@@ -1,13 +1,28 @@
 import { defineCommand, reject } from '@/core/store';
-import type { ClothingLayer, GameState } from '@/core/types';
-import { aids, clothing, hairs, type Customisable } from '@/data/defs';
+import type { ClothingLayer, GameState, Resident, WornPiece } from '@/core/types';
+import { aids, clothing, hairs, quirks, type Customisable } from '@/data/defs';
+import { covering, HOUSEFUL } from './contracts';
 
 const who = (s: GameState, id: string) => s.residents[id];
 const gone = () => reject('They are not in the harbour just now');
+/** A new head covering goes with every outfit they have saved, and so do its colours. A hat is only for the outfit it was put on. */
+function carry(r: Resident, now: WornPiece | null): void {
+  const was = r.outfits.everyday?.hat, before = covering(was?.def), after = covering(now?.def); if (!before && !after) return;
+  for (const [k, o] of Object.entries(r.outfits)) {
+    if (k === 'everyday' || !o || (before ? o.hat?.def !== was!.def : !!o.hat)) continue;
+    if (after) o.hat = structuredClone(now!); else delete o.hat;
+  }
+}
 const locked = (s: GameState, kind: string, d: Customisable) => !!d.locked && !s.unlocks[`${kind}:${d.id}`];
 
+defineCommand('resident.outfits', { undo: true }, (s, a) => {
+  const r = who(s, a.resident); if (!r) return gone();
+  for (const o of Object.values(a.outfits)) for (const [layer, p] of Object.entries(o ?? {})) { const d = clothing.find(p!.def); if (d?.layer !== layer) return reject('That does not go there'); if (locked(s, 'clothing', d)) return reject(d.locked!); }
+  r.outfits = a.outfits; r.wearing = 'everyday';
+});
 defineCommand('resident.wear', { undo: true }, (s, a) => {
   const r = who(s, a.resident); if (!r) return gone();
+  if (a.layer === 'hat' && a.occasion === 'everyday') carry(r, a.piece);
   const outfit = (r.outfits[a.occasion] ??= JSON.parse(JSON.stringify(r.outfits.everyday ?? {})));
   if (!a.piece) { delete outfit[a.layer]; return; }
   const def = clothing.find(a.piece.def); if (!def || def.layer !== a.layer) return reject('That does not go there');
@@ -34,5 +49,23 @@ defineCommand('resident.aid', { undo: true }, (s, a) => {
 defineCommand('resident.about', { undo: true }, (s, a) => {
   const r = who(s, a.resident); if (!r) return gone();
   if (a.patch.name !== undefined && !a.patch.name.trim()) return reject('Everyone needs a name');
+  if (a.patch.quirks && (new Set(a.patch.quirks).size !== 3 || !a.patch.quirks.every((q) => quirks.has(q)))) return reject('Everyone has three quirks');
   Object.assign(r, a.patch); if (a.patch.name) r.name = a.patch.name.trim();
+});
+defineCommand('resident.add', {}, (s, { resident: r }) => {
+  const h = s.houses[r.home]; if (!h || h.owner !== 'player') return reject('They need a home of yours to move into');
+  if (s.residents[r.id]) return reject('They live here already');
+  const family = Object.values(s.residents).filter((p) => p.home === h.id);
+  if (family.length >= HOUSEFUL) return reject(`${h.name} is full. Eight is plenty for one kettle.`);
+  if (!r.name.trim()) return reject('Everyone needs a name');
+  if (r.quirks.length !== 3 || new Set(r.quirks).size !== 3 || !r.quirks.every((q) => quirks.has(q))) return reject('Everyone has three quirks');
+  const them = structuredClone(r); them.bonds = {}; s.residents[r.id] = them;
+  // Nobody moves in with strangers.
+  for (const p of family) { them.bonds[p.id] = { like: 35, love: 0, met: true }; p.bonds[r.id] = { like: 35, love: 0, met: true }; }
+});
+defineCommand('resident.remove', {}, (s, { resident: id }) => {
+  const r = who(s, id); if (!r) return gone();
+  const next = Object.values(s.residents).find((p) => p.home === r.home && p.id !== id); if (!next || s.houses[r.home]?.owner !== 'player') return reject('Somebody has to stay');
+  delete s.residents[id]; for (const p of Object.values(s.residents)) delete p.bonds[id];
+  if (s.player.active === id) s.player.active = next.id;
 });

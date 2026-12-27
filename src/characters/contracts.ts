@@ -38,22 +38,40 @@ export interface CharacterService {
 }
 declare module '@/core/services' { interface ServiceMap { characters: CharacterService } }
 
+/** Hats that are worn all day, whatever the outfit. */
+export const covering = (def?: string): boolean => /hijab|turban|headwrap|headscarf/.test(def ?? '');
+/** Most people in one house. */
+export const HOUSEFUL = 8;
+
 declare module '@/core/store' {
   interface CommandMap {
+    /** Everything they own at once, for a new person who is still being made. */
+    'resident.outfits': { resident: Id; outfits: Resident['outfits'] };
     'resident.wear': { resident: Id; occasion: Occasion; layer: ClothingLayer; piece: WornPiece | null };
     'resident.occasion': { resident: Id; occasion: Occasion };
     'resident.hair': { resident: Id; hair?: { def: string; look: Look }; beard?: { def: string; look: Look } | null };
     'resident.body': { resident: Id; patch: Partial<Body> };
     'resident.aid': { resident: Id; aids: { def: string; look: Look }[] };
+    /** Someone new comes to live in one of the player's houses. */
+    'resident.add': { resident: Resident };
+    /** Takes back a `resident.add`. The last person in a house cannot go. */
+    'resident.remove': { resident: Id };
     'resident.about': { resident: Id; patch: Partial<Pick<Resident, 'name' | 'pronouns' | 'voice' | 'voicePitch' | 'walk' | 'quirks' | 'tint'>> };
   }
 }
-/** The dressing room with the mirror. Opens when mode is 'dress' ({ resident }) and follows the save while open. */
+/** A place on the face that can be pulled, where it is on the screen now. */
+export interface FaceSpot { id: string; name: string; x: number; y: number; /** Screen direction, y up, that raises the value. Shorter when the part is pulled partly towards the eye. */ pull: [number, number] }
+/** The dressing room with the mirror. Opens when mode is 'dress' or 'create' ({ resident }) and follows the save while open. */
 export interface DressingRoom {
   turn(byRadians: number): void;
-  focus(on: 'whole' | 'face' | 'top' | 'feet'): void;
-  /** Lift the hat off while looking at hair. Only the picture changes. */
-  hatOff(off: boolean): void;
+  /** 'close' fills the view with the face, for pulling it about. 'scale' never moves in on small people, so height shows. */
+  focus(on: 'whole' | 'scale' | 'face' | 'close' | 'top' | 'feet'): void;
+  /** Take these off while looking at what is under them. Only the picture changes. */
+  bare(layers: ClothingLayer[]): void;
+  /** The pullable places that can be seen, and how tall the head is in pixels. */
+  face(): { spots: FaceSpot[]; tall: number };
+  /** Walk on the spot for a moment, to show how they go about. */
+  stroll(seconds: number): void;
   /** Which clothing part is under the finger, so a tap on the dress selects its colours. */
   pick(x: number, y: number): { layer: ClothingLayer | 'hair' | 'beard' | 'skin'; slot: 0 | 1 | 2 } | null;
 }

@@ -27,9 +27,10 @@ export function nearWindow(h: House, it: PlacedItem, reach: number): boolean {
     return Math.hypot(w.x0 + (w.x1 - w.x0) * t - p.x, w.z0 + (w.z1 - w.z0) * t - p.z) < reach;
   }));
 }
-export const worn = (s: Readonly<GameState>, who: Id, layer: ClothingLayer): WornPiece | undefined => { const r = s.residents[who]; return (r?.outfits[r.wearing] ?? r?.outfits.everyday)?.[layer]; };
+export const worn = (s: Readonly<GameState>, who: Id, layer: ClothingLayer): WornPiece | undefined => outfitOf(s, who)[layer];
 /** Everything they have on. An outfit for an occasion takes the place of everyday clothes, as it does on screen. */
-export const outfitOf = (s: Readonly<GameState>, who: Id): Outfit => { const r = s.residents[who]; return r?.outfits[r.wearing] ?? r?.outfits.everyday ?? {}; };
+/** What they have on. People at home put pyjamas on by themselves, so theirs never count, or a favour could finish itself at bedtime. */
+export const outfitOf = (s: Readonly<GameState>, who: Id): Outfit => { const r = s.residents[who]; return (r?.wearing === 'sleep' && s.houses[r.home]?.owner === 'player' ? undefined : r?.outfits[r.wearing]) ?? r?.outfits.everyday ?? {}; };
 export { colourWord };
 
 /** A goal made of parts, done when all are. The hint is the first one still missing. */

@@ -19,8 +19,8 @@ export const uiSystem: System = {
     if (!root) return;
     off = [connect(game), listenForToasts(), listenForSpeech(), followTrips(), followShows(), listenForGifts()];
     const size = () => { layout.value = layoutFor(innerWidth, innerHeight); };
-    // An open dialog hears Escape itself; everything else goes through the same stack as Android's back button.
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) goBack(); };
+    // An open dialog hears Escape itself; everything else goes through the same stack as Android's back button. The key is used up, or a dialog it has just opened would hear it too and close.
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) { if (goBack()) e.preventDefault(); } };
     size(); addEventListener('resize', size); addEventListener('keydown', key);
     // When the last line has been said and nothing else took over, go back to living.
     const over = questTick.subscribe(() => queueMicrotask(() => { if (mode.value.id === 'talk' && game.services.find('quests') && !game.services.get('quests').talk()) game.setMode('live'); }));
