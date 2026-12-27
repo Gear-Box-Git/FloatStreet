@@ -24,18 +24,19 @@ export function dome(t: Tailor, pts: V3[][], ink: Ink): number[][] {
 }
 /** Crown that follows the skull from the hat line to the top. `out` is in cm for q (0 edge, 1 top) and angle. */
 export function crown(t: Tailor, y: (a: number) => number, out: (q: number, a: number) => number, ink: Ink, cols = 32, rows = 7, squash = 1.05): (q: number, a: number, lift?: number) => V3 {
+  cols = t.n(cols, 20); rows = t.n(rows, 5);
   const at = (q: number, a: number, lift = 0): V3 => { if (q > 0.999) return t.head.place([0, 23.85 + out(1, 0) + lift, -1.2]); const h = num(y(a), 23.7, Math.sin(q * Math.PI * 0.5) ** squash); return t.head.skull(a, h, (out(q, a) + lift) * t.head.scale); };
   dome(t, around(rows, 0, 1).map((q) => around(cols).map((a) => at(q, a))), ink); return at;
 }
 /** A brim or peak with real thickness between two angles: `out(a)` cm wide, `drop(a, q)` cm of curve from the hat line at q 0 to the edge at q 1. */
 export function brim(t: Tailor, y: (a: number) => number, o: { from?: number; to?: number; cols?: number; rows?: number; inset?: number; out: (a: number) => number; drop: (a: number, q: number) => number; thick?: number }, ink: Ink, under: Ink = { ...ink, shade: (ink.shade ?? 0) - 0.14 }): (a: number, q: number, lift?: number) => V3 {
-  const A = around(o.cols ?? 36, o.from ?? 0, o.to ?? TAU), Q = around(o.rows ?? 3, 0, 1), th = o.thick ?? 0.28, at = (a: number, q: number, lift = 0): V3 => rim(t, a, y(a), num(-(o.inset ?? 0), o.out(a), q), o.drop(a, q) + lift), top = Q.map((q) => A.map((a) => at(a, q, th / 2))), low = Q.map((q) => A.map((a) => at(a, q, -th / 2)));
+  const A = around(t.n(o.cols ?? 36, 16), o.from ?? 0, o.to ?? TAU), Q = around(t.n(o.rows ?? 3, 2), 0, 1), th = o.thick ?? 0.28, at = (a: number, q: number, lift = 0): V3 => rim(t, a, y(a), num(-(o.inset ?? 0), o.out(a), q), o.drop(a, q) + lift), top = Q.map((q) => A.map((a) => at(a, q, th / 2))), low = Q.map((q) => A.map((a) => at(a, q, -th / 2)));
   sheet(t, top, onHead, ink, () => [0, 1, 0]); sheet(t, low, onHead, under, () => [0, -1, 0]);
   const e = Q.length - 1; sheet(t, [top[e], A.map((a) => rim(t, a, y(a), o.out(a) + th * 0.35, o.drop(a, 1))), low[e]], onHead, ink, (p) => away(p, t)); return at;
 }
 /** A band of cloth or ribbon round the hat, given as profile points [up, out]. */
 export function wrap(t: Tailor, y: (a: number) => number, prof: [number, number][] | ((a: number) => [number, number][]), ink: Ink, cols = 36, a0 = 0, a1 = TAU): void {
-  const A = around(cols, a0, a1), p = typeof prof === 'function' ? prof : () => prof; sheet(t, p(0).map((_, i) => A.map((a) => { const [u, o] = p(a)[i]; return rim(t, a, y(a) + u, o); })), onHead, ink, (q) => away(q, t));
+  const A = around(cols > 48 ? cols : t.n(cols, 16), a0, a1), p = typeof prof === 'function' ? prof : () => prof; sheet(t, p(0).map((_, i) => A.map((a) => { const [u, o] = p(a)[i]; return rim(t, a, y(a) + u, o); })), onHead, ink, (q) => away(q, t));
 }
 /** Cord or seam through points given as (q, a) on a crown. */
 export function seam(t: Tailor, at: (q: number, a: number, lift?: number) => V3, pts: [number, number][], r: number, ink: Ink, lift = 0.02): void { t.cord(pts.map(([q, a]) => at(q, a, lift)), r * t.head.scale, onHead, ink, 4, pts.length * 2 - 2); }

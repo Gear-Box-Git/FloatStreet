@@ -25,7 +25,7 @@ export interface Shoe {
   /** Outline of the sole at a height. */ print(a: number, y: number, out?: number): V3;
   w(p: V3): W; mid: V3;
 }
-const TAU = Math.PI * 2, N = 24, turns = Array.from({ length: N + 1 }, (_, i) => (i / N) * TAU);
+const TAU = Math.PI * 2;
 /** How much a lifted heel raises a point of the foot. Nothing at the toes, nothing at the knee. */
 export const heelLift = (t: Tailor, rise: number) => (p: V3): V3 => { const { k, ankle } = t.m; return [p[0], p[1] + rise * k * step(0.115 * k, -0.03 * k, p[2]) * step(ankle + 0.26 * k, ankle + 0.02 * k, p[1]), p[2]]; };
 /** The body's leg at a height, seen from the bone: distance outwards for an angle from the front. */
@@ -34,7 +34,7 @@ export function calf(t: Tailor, side: 0 | 1, y: number): (a: number) => number {
   return (a) => { const f = ((((a / TAU + 0.25) * LC - 2) % LC) + LC) % LC, i = Math.floor(f); return num(r[i], r[(i + 1) % LC], f - i); };
 }
 export function cobble(t: Tailor, o: Last, extra: (shoe: Shoe) => void): void {
-  const { m } = t, { k, g } = m, z1 = o.toe ?? 0.2, z0 = -0.066, wide = o.wide ?? 1, rise = o.rise ?? 0, lift = heelLift(t, rise), top = o.shaft === undefined ? 0 : m.ankle / k + o.shaft, surface = o.surface ?? 'plastic';
+  const N = 2 * t.n(12, 8), turns = Array.from({ length: N + 1 }, (_, i) => (i / N) * TAU), { m } = t, { k, g } = m, z1 = o.toe ?? 0.2, z0 = -0.066, wide = o.wide ?? 1, rise = o.rise ?? 0, lift = heelLift(t, rise), top = o.shaft === undefined ? 0 : m.ankle / k + o.shaft, surface = o.surface ?? 'plastic';
   const bed = (o.sole - 0.003) * k, stand = (p: V3): V3 => { const q = lift(p), c = (p[0] < 0 ? -1 : 1) * m.hip[0] * 0.96, e = o.open ? 0 : 0.15 * step(m.ankle + 0.03 * k, m.ankle - 0.02 * k, p[1]); return [num(q[0], c, e), q[1] + bed * step(m.ankle + 0.26 * k, m.ankle + 0.02 * k, p[1]), num(q[2], 0.03 * k, e * 0.85)]; };
   if (o.bare || o.open) t.bare = { stand, hid: (p) => !o.open && (p[2] > (o.mouth.z + 0.012) * k || p[1] + bed < (Math.min(o.mouth.side, o.mouth.back) - 0.01) * k) };
   for (const side of [0, 1] as const) {

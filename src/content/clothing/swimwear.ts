@@ -22,7 +22,7 @@ function sidePanel(t: Tailor, p: ReturnType<Tailor['trunk']>, c0: (i: number, n:
 garments.add(
   { id: 'top-rash', cut(t) {
     const ink: Ink = { colour: 0, print: true }, sl: Ink = { colour: 1 }, line: Ink = { colour: 2 }, p = t.trunk({ hem: num(0.26, 0.02, t.s('length')), neck: crew(1.075, 1.115), ease: 0.005, flare: 0.001, taut: 0.35, drape: 0.08, folds: 0.0006, ink });
-    t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); ribbon(t, p.buf, p.rows[0] ? { edge: p.rows[0], next: p.rows[1] } : neckEdge(p), { width: 0.012, lift: 0.0014, ink: { colour: 0, shade: -0.12 } });
+    t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); ribbon(t, p.buf, { edge: p.rows[0], next: p.rows[1] }, { width: 0.012, lift: 0.0014, ink: { colour: 0, shade: -0.12 } });
     // Stand-up neck to keep the sun off.
     ribbon(t, p.buf, neckEdge(p), { width: 0.03, over: 0.02, lift: 0.0026, segs: 2, smooth: 2, ink: sl });
     sleeves(t, p, { to: num(0.34, 0.99, t.s('sleeve')), ease: 0.0045, folds: 0.0006, ink: sl, cuff: { width: 0.01, lift: 0.0014, ink: { colour: 1, shade: -0.12 } } });

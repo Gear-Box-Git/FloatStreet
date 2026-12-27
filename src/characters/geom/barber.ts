@@ -23,7 +23,7 @@ interface Paint { mat?: Mat; colour?: (t: number, s: Strand, p: V3) => RGB; w?: 
 export class Barber {
   readonly straight = new Buf(); readonly curly = new Buf(); /** Fine braiding, drawn by its own surface. */ readonly plaited = new Buf();
   readonly root: RGB; readonly main: RGB; readonly tip: RGB; /** The tie, bead or clip. */ readonly tie: RGB;
-  constructor(readonly head: HeadSurf, readonly look: Look, private defaults: Record<string, number>, readonly skin: RGB, tag: number, private squash: { front: number; back: number; out: number } | null, private under: Under | null = null) {
+  constructor(readonly head: HeadSurf, readonly look: Look, private defaults: Record<string, number>, readonly skin: RGB, tag: number, private squash: { front: number; back: number; out: number; open?: boolean } | null, private under: Under | null = null, /** Share of the usual detail. */ private fine = 1) {
     this.main = rgb(look.c[0]); this.tip = rgb(look.c[1]); this.root = tint(this.main, [0, 0, 0], 0.45); this.tie = rgb(look.c[2]); this.straight.tag = this.curly.tag = this.plaited.tag = tag * 4;
   }
   s(id: string): number { return this.look.shape[id] ?? this.defaults[id] ?? 0.5; }
@@ -81,9 +81,14 @@ export class Barber {
     return m ? [p[0], p[1], p[2] + m] : p;
   }
 
+  /** Height of the hat line at this depth. */
+  private brow(p: V3): number { const q = this.squash!; return num(q.front, q.back, sat((8 - p[2]) / 17)); }
+  /** Well up inside a closed crown, where no one can look. */
+  private capped(p: V3): boolean { return !!this.squash && !this.squash.open && p[1] > this.brow(p) + 1.8; }
   private press(p: V3): V3 {
     const q = this.squash; if (!q) return p;
-    const line = num(q.front, q.back, sat((8 - p[2]) / 17)), k = step(line - 4.5, line - 0.4, p[1]); if (!k) return p;
+    // An open band only grips what it goes round: hair springs back above it.
+    const line = this.brow(p), k = step(line - 4.5, line - 0.4, p[1]) * (q.open ? step(line + 4.2, line + 1.6, p[1]) : 1); if (!k) return p;
     const d = sub(p, MID), r = len(d) || 1, lim = this.reach(mul(d, 1 / r)) + q.out; if (r <= lim) return p;
     return mad(MID, d, num(1, lim / r, k));
   }
@@ -91,10 +96,12 @@ export class Barber {
   private bones = (p: V3): W => { const n = step(1.5, -5, p[1]) * 0.8; return n ? [[B.head, 1 - n], [B.neck, n * 0.45], [B.chest, n * 0.55]] : [[B.head, 1]]; };
   beardBones = (p: V3): W => { const j = step(7.4, 3.4, p[1]); return [[B.jaw, j], [B.head, 1 - j]]; };
 
-  vert(p: V3, c: RGB, uv: [number, number], curly = false, w: (p: V3) => W = this.bones): number { const q = this.press(p); return (curly ? this.curly : this.straight).v(this.head.place(q), c, w(q), uv); }
+  vert(p: V3, c: RGB, uv: [number, number], curly = false, w: (p: V3) => W = this.bones): number { const q = this.press(p); return this.put(curly ? this.curly : this.straight, q, c, w(q), uv); }
+  private put(b: Buf, q: V3, c: RGB, w: W, uv: [number, number]): number { const i = b.v(this.head.place(q), c, w, uv); if (this.capped(q)) b.verts[i].out = true; return i; }
 
   /** Sheet of hair. `at(q, a)` places it: q runs 0 at the edge to 1 at the crown. */
   shell(cols: number[], rows: number, at: (q: number, a: number) => V3, o: { curly?: boolean; colour?: (q: number, a: number, p: V3) => RGB; w?: (p: V3) => W; flip?: boolean; keep?: (q: number, a: number) => boolean } = {}): number[][] {
+    if (this.fine < 1) { const n = Math.max(16, Math.round((cols.length - 1) * this.fine)), all = cols; if (n < all.length - 1) cols = Array.from({ length: n + 1 }, (_, i) => all[Math.round((i / n) * (all.length - 1))]); rows = Math.max(Math.min(rows, 5), Math.round(rows * this.fine)); }
     const out: number[][] = [];
     for (let r = 0; r <= rows; r++) { const q = r / rows; out.push(cols.map((a) => { const p = at(q, a); return this.vert(p, o.colour?.(q, a, p) ?? tint(this.root, this.main, step(0, 0.35, q)), o.curly ? this.crownUv(p) : [a * 0.085, q * 0.2 + Math.sin(a * 5) * 0.03], o.curly, o.w); })); }
     // Close the crown, where every column meets.
@@ -112,7 +119,8 @@ export class Barber {
    * as thick as hair and not like paper. `close` gathers every root into one point.
    */
   pelt(ss: Strand[], ts: number[] | number, at: (s: Strand, t: number) => V3, o: Paint & { tuck?: number; close?: boolean; shade?: number; fade?: number; gap?: number } = {}): void {
-    const T = typeof ts === 'number' ? Array.from({ length: ts + 1 }, (_, i) => i / ts) : ts, mat = o.mat ?? 'straight', P = T.map((t) => ss.map((s) => this.clear(at(s, t), o.gap))), wide = P[P.length >> 1], us = [0], vs = ss.map(() => 0), rows: number[][] = [];
+    if (typeof ts === 'number') ts = Math.max(Math.min(ts, 5), Math.round(ts * this.fine));
+    const N = ts, T = typeof N === 'number' ? Array.from({ length: N + 1 }, (_, i) => i / N) : N, mat = o.mat ?? 'straight', P = T.map((t) => ss.map((s) => this.clear(at(s, t), o.gap))), wide = P[P.length >> 1], us = [0], vs = ss.map(() => 0), rows: number[][] = [];
     for (let i = 1; i < ss.length; i++) us.push(us[i - 1] + len(sub(wide[i], wide[i - 1])) * 0.01);
     // Braided and matted sheets are drawn one strand to a repeat.
     const fine = mat === 'plaited' ? 62 : 1; if (mat === 'plaited') { let n = 0; ss.forEach((s, i) => { us[i] = s.h ? n + 0.5 : n++ ? n - 1 : 0; }); }
@@ -124,7 +132,7 @@ export class Barber {
     });
     this.lay(mat, rows, P, (r) => [0, num(12, P[r][0][1], 0.6), -1]);
   }
-  private lay1(mat: Mat, p: V3, c: RGB, uv: [number, number], w: (p: V3) => W = this.bones): number { return this[mat].v(this.head.place(this.press(p)), c, w(p), uv); }
+  private lay1(mat: Mat, p: V3, c: RGB, uv: [number, number], w: (p: V3) => W = this.bones): number { return this.put(this[mat], this.press(p), c, w(p), uv); }
   /** Colour along a strand: darker at the root and in the grooves, tips in their own colour. `fade` lets skin show through at the root. */
   hue(t: number, s: Strand, shade = 0.45, fade = 0): RGB {
     const c = tint(tint(this.root, this.main, step(-0.1, 0.22, t)), this.tip, step(0.45, 0.95, t)), tone = (s.r - 0.5) * 0.2, lit = tone > 0 ? tint(c, [1, 0.94, 0.86], tone * 0.35) : tint(c, [0, 0, 0], -tone);
@@ -132,7 +140,7 @@ export class Barber {
   }
   /** A round, closed length of hair. `out` keeps its flat side turned away from the head, `r` is the radius along it. */
   rope(pts: V3[], r: number | ((t: number) => number), o: Paint & { sides?: number; seg?: number; /** Depth against width. */ flat?: number; bump?: (t: number, g: number) => number; out?: (p: V3) => V3; /** `tip` rounds off the far end only. */ ends?: boolean | 'tip'; uv?: [number, number]; gap?: number } = {}): void {
-    const n = o.seg ?? 8, m = o.sides ?? 6, R = typeof r === 'number' ? () => r : r, mat = o.mat ?? 'straight', P: V3[][] = [], C: V3[] = [], rows: number[][] = [], V: number[] = [], T: number[] = [];
+    const n = Math.max(Math.min(4, o.seg ?? 8), Math.round((o.seg ?? 8) * this.fine)), m = Math.max(Math.min(4, o.sides ?? 6), Math.round((o.sides ?? 6) * this.fine)), R = typeof r === 'number' ? () => r : r, mat = o.mat ?? 'straight', P: V3[][] = [], C: V3[] = [], rows: number[][] = [], V: number[] = [], T: number[] = [];
     const cen = Array.from({ length: n + 1 }, (_, i) => { const p = path(pts, i / n).p; return this.clear(p, R(i / n) * (o.flat ?? 1) + (o.gap ?? 0.1)); }); let l = 0;
     const ring = (c: V3, i: number, k: number, t: number) => {
       const d = norm(sub(cen[Math.min(n, i + 1)], cen[Math.max(0, i - 1)])), rad = o.out ? o.out(c) : sub(c, [0, Math.min(13, c[1]), -1.5]), out = norm(sub(rad, mul(d, dot(rad, d)))), side = cross(d, out);

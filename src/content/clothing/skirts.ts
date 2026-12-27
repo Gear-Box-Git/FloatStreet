@@ -21,7 +21,7 @@ function drape(t: Tailor, y0: number, y1: number, off: (q: number, a: number) =>
 /** How far down the lining stops. */
 const IN = 0.7;
 /** Cloth between two heights, and the turned-in hem with a stretch of lining, so the inside is never a hole. */
-function fall(t: Tailor, d: Drape, cols: number[], qs: number[], ink: Ink): void { sheet(t, qs.map((q) => cols.map((a) => d.at(q, a))), d.w, ink, (p) => [p[0], 0, p[2]]); }
+function fall(t: Tailor, d: Drape, cols: number[], shares: number[], ink: Ink): void { const drop = d.y0 - d.y1, qs = t.rowsBy(shares.map((q) => d.y0 - q * drop), true).map((y) => (d.y0 - y) / drop); sheet(t, qs.map((q) => cols.map((a) => d.at(q, a))), d.w, ink, (p) => [p[0], 0, p[2]]); }
 function finish(t: Tailor, d: Drape, cols: number[], colour: 0 | 1 = 0): void {
   const few = cols.length < 50 ? cols : ring(36), row = (q: number, l: number, y = 0) => few.map((a) => { const p = d.at(q, a, l); return [p[0], p[1] + y, p[2]] as V3; });
   sheet(t, [row(1, 0), row(1, -0.0015, -0.0015), row(1, -0.005, 0.0005)], d.w, { colour }, (p) => [p[0], -0.4, p[2]]); sheet(t, [row(1, -0.005, 0.0005), row(IN, -0.014)], d.w, { colour: 0, shade: -0.45 }, (p) => [p[0], 0, p[2]], true);
