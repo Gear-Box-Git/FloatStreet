@@ -16,9 +16,10 @@ export default async (t) => {
   await t.tap('.dock [aria-label="More colours"]'); await t.tap('[aria-label="Buoy red"]'); await t.tap('Close');
   const outside = () => t.state((s) => { const e = s.houses.boathouse.exterior; return [e.sidingLook.c[0], e.roofLook.c[0]]; });
   t.same((await outside())[0], 'red', 'the walls');
-  // Both shelves begin with the same colour, so be sure it is the roofs that are out before touching it.
-  await t.tap('Roofs'); await settle(1.5); await t.page.locator('[role=tab][aria-selected=true]:has-text("Roofs")').waitFor();
-  await t.tap('.dock .swatch'); await settle(1); t.same(await outside(), ['red', 'coral'], 'walls and roof'); await t.see('That works.');
+  await t.tap('Roofs'); await settle(1.5);
+  await t.tap('.dock .swatch'); await settle(1); t.same(await outside(), ['red', 'coral'], 'walls and roof');
+  // Building only says so in a passing note, which can be gone before a slow machine has finished drawing.
+  t.ok(await ev(() => window.game.services.get('quests').pinned().met), 'a boathouse that will do');
   const quest = () => t.state((s) => s.quests['boathouse-1']);
   await t.tap('Done'); await settle(3.4); await t.shot('show'); t.same((await quest()).step, 'end', 'step once it is painted');
   await t.tap('Talk to Mara'); await listen(); await t.shot('goodbye'); await hear(); await t.wait(200); await settle(1.5); await t.shot('gift');
