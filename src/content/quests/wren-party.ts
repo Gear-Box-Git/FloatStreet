@@ -1,17 +1,19 @@
 import type { Game } from '@/core/game';
 import type { GameState } from '@/core/types';
 import { quests } from '@/quests/contracts';
-import { all, answerOf, canSit, checklist, colourWord, homeOf, isA, openTool, outfitOf, placeOf, setFacts, setVars, thank, varsOf } from '@/quests/goals';
+import { all, answerOf, canSit, checklist, colourWord, homeOf, isA, madeFor, noteWardrobes, openTool, outfitOf, placeOf, setFacts, setVars, thank, varsOf } from '@/quests/goals';
 
 const ID = 'wren-party';
 const family = (s: Readonly<GameState>) => Object.values(s.residents).filter((r) => r.home === s.player.house);
 const MAIN = ['dress', 'coat', 'top', 'legs', 'hat', 'scarf'] as const;
 /** The colour that most people at home are wearing somewhere obvious, and how many of them. */
-function theme(s: Readonly<GameState>): { colour: string; count: number } {
-  const votes = new Map<string, number>();
+function theme(s: Readonly<GameState>): { colour: string; count: number; made: boolean } {
+  const votes = new Map<string, number>(), made = new Set<string>();
+  for (const r of family(s)) for (const l of MAIN) { const p = outfitOf(s, r.id)[l]; if (p && madeFor(s, ID, r.id, l, p)) made.add(p.look.c[0]); }
   for (const r of family(s)) for (const c of new Set(MAIN.map((l) => outfitOf(s, r.id)[l]?.look.c[0]).filter((x): x is string => !!x))) votes.set(c, (votes.get(c) ?? 0) + 1);
-  const best = [...votes].sort((a, b) => b[1] - a[1])[0];
-  return best ? { colour: best[0], count: best[1] } : { colour: '', count: 0 };
+  // With a full house, two people often match by luck. The one idea has to be the player's.
+  const best = [...votes].sort((a, b) => Number(made.has(b[0])) - Number(made.has(a[0])) || b[1] - a[1])[0];
+  return best ? { colour: best[0], count: best[1], made: made.has(best[0]) } : { colour: '', count: 0, made: false };
 }
 const onDeck = (s: Readonly<GameState>) => all(homeOf(s)).filter((i) => placeOf(i) === 'deck');
 const seats = (s: Readonly<GameState>) => onDeck(s).filter((i) => canSit(i)).reduce((n, i) => n + (i.def.startsWith('sofa') ? 3 : i.def.startsWith('bench') ? 2 : 1), 0);
@@ -30,7 +32,7 @@ quests.add({
     { id: 'ask', phase: 0, task: 'Find out what Wren is up to', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
       id: 'colour', phase: 1, task: 'Dress two people at home in one colour', talk: { with: 'wren', start: 'again' }, tool: (s) => ({ mode: 'dress', args: { resident: s.player.active } }),
-      goal: (game) => { const s = game.store.state, t = theme(s); return checklist([[t.count >= 2, 'Pick one colour, then put it on two people. Tops, coats, dresses and hats all count.']]); },
+      goal: (game) => { const s = game.store.state, t = theme(s); return checklist([[t.count >= 2 && t.made, 'Pick one colour, then put it on two people. Tops, coats, dresses and hats all count.']]); },
       then: [{ do: 'run', fn: (g) => setVars(g, ID, { colour: colourWord(theme(g.store.state).colour) }) }, { do: 'step', step: 'end' }],
     },
     {
@@ -42,7 +44,7 @@ quests.add({
   ],
   talk: [
     {
-      id: 'hello', lines: [
+      id: 'hello', effects: [noteWardrobes(ID, family)], lines: [
         { who: 'wren', text: 'I’m having a party.' },
         { who: 'wren', text: 'It’s here. On your deck. I should have led with that.' },
         { who: 'wren', text: 'It needs one idea. One. Everybody else’s parties have four ideas and no chairs.', anim: 'talk-big' },

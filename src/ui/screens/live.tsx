@@ -12,6 +12,7 @@ import { Gift, gift } from '../gift';
 import { Guide, guideRing, guideTip } from '../guide';
 import { Icon } from '../icons';
 import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
+import { makeSomeone, roomForMore } from './create';
 import { frameHouse, framePerson, layout, useCover, viewing, whereIs } from '../stage';
 import { JournalButton } from './journal';
 
@@ -42,7 +43,8 @@ export function Live() {
     </header>
     <Btn class="hud-gear card" icon="gear" label="Settings and saves" size={26} onClick={() => { overlay.value = 'settings'; }} />
     <div class="hud-side">
-      <div class="crew" role="group" aria-label={`People at ${h.name}`}>{family.map((r) => { const f = moodFlag(r), on = r.id === s.player.active; return <button type="button" key={r.id} class="who" aria-pressed={on} aria-label={`${r.name}, ${FLAGS[f].label}${on ? '. Tap again for more' : ''}`} onClick={() => { tap('select'); pick(r.id); }}><Portrait r={r} /><FlagTag flag={f} /></button>; })}</div>
+      <div class="crew" role="group" aria-label={`People at ${h.name}`}>{family.map((r) => { const f = moodFlag(r), on = r.id === s.player.active; return <button type="button" key={r.id} class="who" aria-pressed={on} aria-label={`${r.name}, ${FLAGS[f].label}${on ? '. Tap again for more' : ''}`} onClick={() => { tap('select'); pick(r.id); }}><Portrait r={r} /><FlagTag flag={f} /></button>; })}
+        {roomForMore() && <button type="button" class="who more" aria-label="Someone new" title="Someone new" onClick={() => { tap(); makeSomeone(); }}><Icon name="plus" size={26} /></button>}</div>
       {card.value && s.residents[card.value] ? <PersonCard id={card.value} /> : quest && <QuestCard quest={quest} />}
       {!card.value && !acting && guideTip() === null && <JournalButton />}
     </div>
@@ -84,6 +86,7 @@ function PersonCard({ id }: { id: Id }) {
     {NEED_IDS.map((n) => { const v = r.needs[n], w = needWords(n, v); return <div class="need" key={n}><span><b>{w.name}</b>{w.word}</span><div class={`progress ${v < 35 ? 'low' : ''}`} role="img" aria-label={`${w.name}: ${w.word}`}><i style={{ width: `${Math.max(4, v)}%` }} /></div></div>; })}
     {r.quirks.length > 0 && <div class="quirks">{r.quirks.map((q) => { const k = quirkOf(q); return <span key={q} title={k.text}>{k.name}</span>; })}</div>}
     <Btn class="chip" icon="tee" size={20} onClick={() => game.setMode('dress', { resident: id })}>Change clothes</Btn>
+    <Btn class="chip" icon="person" size={20} onClick={() => game.setMode('create', { resident: id })}>Face, body and quirks</Btn>
   </section>;
 }
 
