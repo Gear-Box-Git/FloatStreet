@@ -183,8 +183,8 @@ quests.add({
       { who: 'juno', text: 'I said I’d think about it. That’s not like me. I’ve always just gone.', mood: 'surprised' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 140 }, { do: 'give', def: 'coat-hooks' }],
-  rewardText: 'Coat hooks from Juno, who recommends them. 140 shells.',
+  rewards: [{ do: 'shells', amount: 140 }, { do: 'give', def: 'coat-hooks' }, { do: 'unlock', key: 'clothing:coat-raincoat' }],
+  rewardText: 'Coat hooks from Juno, who recommends them, and a raincoat worth hanging up. 140 shells.',
 });
 
 /* ---------- 3. Ship’s papers ---------- */

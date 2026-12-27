@@ -212,8 +212,8 @@ quests.add({
       { who: 'oda', text: 'I didn’t say I was going anywhere.' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 180 }, { do: 'raft', rooms: 10 }],
-  rewardText: 'Room on your raft for ten rooms. 180 shells.',
+  rewards: [{ do: 'shells', amount: 180 }, { do: 'raft', rooms: 10 }, { do: 'unlock', key: 'clothing:scarf-shawl' }],
+  rewardText: 'Room on your raft for ten rooms, and Oda’s pattern for a shawl to wait in. 180 shells.',
 });
 
 /* ---------- 3. All aboard ---------- */
@@ -297,8 +297,8 @@ quests.add({
       { who: 'oda', text: 'There’s a mooring going spare by the landing. Put somebody there who can keep a secret. Or Wren.' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 300 }, { do: 'unlock', key: 'berth:landing-side' }],
-  rewardText: 'A new place to moor beside the landing. 300 shells.',
+  rewards: [{ do: 'shells', amount: 300 }, { do: 'unlock', key: 'berth:landing-side' }, { do: 'unlock', key: 'clothing:hat-captain' }],
+  rewardText: 'A new place to moor beside the landing, and a cap like the captain’s. 300 shells.',
   after: { title: 'The landing is open', task: 'Anybody can get on now. You can still move the furniture.' },
 });
 
