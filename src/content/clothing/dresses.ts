@@ -1,5 +1,6 @@
+import { neckEdge, ribbon, webbing } from '@/characters/geom/sewing';
 import { garments, type Ink } from '@/characters/geom/tailor';
-import { mad, num, step, sub, type V3 } from '@/characters/geom/vec';
+import { num, step } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 import { yq } from './tops';
@@ -34,11 +35,9 @@ garments.add(
     // Scooped neck with shoulder straps cut in one with the body.
     const neck = (c: number) => { const a = Math.abs(c); return a <= 5 ? num(0.795, 0.95, (a / 5) ** 2.2) : a < 7 ? num(0.95, 0.8, (a - 5) / 2) : a < 12 ? 0.79 : a < 14 ? num(0.8, 0.93, (a - 12) / 2) : num(0.93, 0.8, ((a - 14) / 4) ** 0.6); };
     const p = t.trunk({ hem: 0.3, neck, ease: 0.006, taut: 0.35, drape: 0.12, folds: 0.0012, ink, rows: 10 });
-    t.hem(p.buf, last(p.rows), p.rows[p.rows.length - 4], { colour: 0 }, 0.003, 0.01, true);
-    for (const s of [1, -1]) { // over the shoulder
-      const on = ([[0.925, 5], [0.97, 5.3], [1.035, 6.4], [1.05, 9], [1.03, 12.4], [0.97, 13.6], [0.9, 14]] as const).map(([q, c]) => t.torso(t.row(q), s * c)), near = (q: V3) => on.reduce((a, b) => (Math.hypot(...sub(b.p, q)) < Math.hypot(...sub(a.p, q)) ? b : a)).w;
-      t.cord(on.map((q) => mad(q.p, q.n, 0.0055)), 0.0115 * g, near, { colour: 2 }, 6, 14, 0.3);
-    }
+    ribbon(t, p.buf, neckEdge(p), { width: 0.009, lift: 0.0018, smooth: 1, ink: { colour: 0, shade: -0.06 } });
+    // Over the shoulders, tucked under the top edge at both ends.
+    for (const s of [1, -1]) webbing(t, ([[0.88, 4.9], [0.95, 5.1], [1.0, 5.7], [1.035, 7.2], [1.045, 9], [1.03, 11], [0.99, 12.6], [0.94, 13.5], [0.87, 13.9]] as const).map(([q, c]) => [q, s * c] as const), 0.0105 * g, 0.0045, { colour: 2 });
     const r = t.skirt(waist, end, { ease: 0.0065, start: -0.001, flare: 0.006 + fl * 0.13, ruffle: 0.002 + fl * 0.018, waves: 7, ink, rows: 13 }); t.hem(p.buf, last(r), r[r.length - 2], { colour: 0 }, 0.004, 0.02);
   } },
 );

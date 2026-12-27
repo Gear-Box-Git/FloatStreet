@@ -33,7 +33,7 @@ const WORN = new Set<ClothingLayer>(['scarf', 'coat', 'dress', 'top', 'legs']);
 
 /** Tops that need room under a coat, and tops that have to lie flat under a bib. */
 const THICK: Record<string, number> = { 'top-jumper': 0.008, 'top-hoodie': 0.01, 'top-waistcoat': 0.009, 'top-sailor': 0.004 };
-const FLAT = new Set(['top-hoodie', 'top-waistcoat', 'top-kurta', 'top-pyjama', 'top-blouse', 'top-sailor', 'top-polo', 'top-wrap', 'top-rash']);
+const FLAT = new Set(['top-jumper', 'top-shirt', 'top-hoodie', 'top-waistcoat', 'top-kurta', 'top-pyjama', 'top-blouse', 'top-sailor', 'top-polo', 'top-wrap', 'top-rash']);
 
 interface Bare { bs: BodySurf; heads: HeadPart[]; m: Measures; rig: Rig }
 const bare = new Map<string, Bare>();
@@ -55,7 +55,7 @@ export function buildPerson(r: Resident): Sewn {
   const many = order.filter((l) => out[l] && !hides.has(l)).length; t.fine = many < 4 ? 1 : many < 5 ? 0.85 : many < 6 ? 0.6 : 0.5;
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
-    const def = clothing.get(p.def); t.open(); t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = (layer !== 'top' && layer !== 'dress') || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
+    const def = clothing.get(p.def); t.open(); t.wrapped = out.scarf?.def === 'scarf-knit'; t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = (layer !== 'top' && layer !== 'dress') || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 + (t.wrapped ? (THICK[out.top?.def ?? ''] ?? 0) + (out.coat.def === 'coat-duffle' ? 0.012 : 0) : 0) : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
     if (WORN.has(layer)) t.shut(layer === 'legs' && !bib);
   }
   for (const b of t.bufs.values()) b.drop();
