@@ -16,7 +16,10 @@ export const screens = new Registry<{ id: ModeId; view: View }>('screens');
 export const panels = new Registry<{ id: string; view: View<{ args: Record<string, string>; close: () => void }> }>('panels');
 export const panel = signal<{ id: string; args: Record<string, string> } | null>(null);
 export const openPanel = (id: string, args: Record<string, string> = {}): void => { panel.value = panels.has(id) ? { id, args } : null; };
-/** Small things drawn over the main view: a card, a pill, a bubble. */
-export const hudParts = new Registry<{ id: string; view: View }>('hudParts');
+/**
+ * Small things drawn over the main view: a card, a pill, a bubble. `low` ones share the bottom corner
+ * and stack there, so two that turn up together never cover each other.
+ */
+export const hudParts = new Registry<{ id: string; low?: number; view: View }>('hudParts');
 /** More rows for the little menu beside a finger. Return null for things you have nothing to say about. */
 export const tapRows = new Registry<{ id: string; /** Makes other things worth tapping, by giving the menu their name. */ knows?(hit: Hit): string | null; view: View<{ hit: Hit; me: Id; close: () => void }> }>('tapRows');

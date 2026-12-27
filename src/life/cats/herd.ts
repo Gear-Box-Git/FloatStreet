@@ -55,7 +55,7 @@ export class Herd implements CatService, CatWorld {
   /* ---------- What cats can see ---------- */
   get people(): Ctx | null { return (this.game.services.find('sim') as unknown as Ctx | undefined) ?? null; }
   house(id: Id | null): House | undefined { return id ? this.game.store.state.houses[id] : undefined; }
-  adrift(house: Id): boolean { return this.loose.has(house); }
+  adrift(house: Id): boolean { return this.loose.has(house) || (this.game.services.find('moorings')?.loose(house) ?? false); }
   minute(): number { return this.game.store.state.clock.minute; }
   now(): number { return this.time; }
   person(id: Id): string { return this.game.store.state.residents[id]?.name ?? 'somebody'; }

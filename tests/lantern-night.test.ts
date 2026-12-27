@@ -98,8 +98,9 @@ describe('Lantern Night: making and floating', () => {
 describe('Lantern Night: the harbour’s moment', () => {
   it('needs the player, comes once, and leaves the stars up', async () => {
     const { w, p } = await alone(); p.ev.go(); await w.run(100, 0.25);
-    expect(p.lantern.tally().made).toBe(38); expect(p.ev.phase).toBe('quay');
-    p.floatOne(); p.floatOne(); await w.run(2);
+    expect(p.lantern.tally().made).toBe(39); expect(p.ev.phase).toBe('quay');
+    // One of ours is always enough. Nobody should go home on 39 without knowing why.
+    p.floatOne(); await w.run(2);
     expect(p.ev.phase).toBe('goal'); await w.run(24); expect(p.ev.phase).toBe('quay'); expect(p.ev.lit).toBe(true);
     await w.run(30, 0.25); expect(p.ev.phase).toBe('quay'); expect(readGlow(p.s)!.lit).toBe(true);
   });

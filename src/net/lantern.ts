@@ -64,7 +64,7 @@ export class LanternNight implements LanternService {
   }
   private start(): void {
     const players = this.friends.jetty?.members.size ?? 1;
-    this.begin({ id: newId('night'), goal: GOAL, neighbours: GOAL - 2 * players, lanterns: {} }, 0);
+    this.begin({ id: newId('night'), goal: GOAL, neighbours: GOAL - players, lanterns: {} }, 0);
     this.post({ t: 'lantern.night', night: this.now, at: 0 });
   }
   private begin(night: Night, seconds: number): void {

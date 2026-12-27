@@ -122,7 +122,7 @@ export class Puss {
       if (this.place?.from) {
         // Up on something. Only somebody who wants this very seat matters.
         if (!this.place.item) continue;
-        const wants = a.using?.item === this.place.item ? d < 0.42 : [...c.slots].some(([k, who]) => who === m.id && k.startsWith(`${this.place!.item}:`)) && this.sameSeat(m);
+        const wants = a.using?.item === this.place.item ? d < 0.42 : [...c.slots].some(([k, who]) => who === m.id && k.startsWith(this.seatKey)) && this.sameSeat(m);
         if (wants) return m;
         continue;
       }
@@ -136,11 +136,13 @@ export class Puss {
     }
     return null;
   }
+  /** How the sim's list of taken seats begins for the thing it is on. */
+  private get seatKey(): string { return `${this.house}:${this.place?.item}:`; }
   /** Will they sit where it is sitting, or further along? */
   private sameSeat(m: Mind): boolean {
     const c = this.w.people!, h = this.w.house(this.house), it = h?.items[this.place!.item!];
     if (!it || !this.nav) return true;
-    const key = [...c.slots].find(([k, who]) => who === m.id && k.startsWith(`${it.id}:`))?.[0].slice(it.id.length + 1), spot = seatOf(this.nav, it.def, it.id, key ?? '');
+    const key = [...c.slots].find(([k, who]) => who === m.id && k.startsWith(this.seatKey))?.[0].slice(this.seatKey.length), spot = seatOf(this.nav, it.def, it.id, key ?? '');
     return !spot || Math.hypot(spot.x - this.x, spot.z - this.z) < 0.42;
   }
   private *makeRoom(m: Mind): Script {

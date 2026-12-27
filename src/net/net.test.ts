@@ -344,8 +344,8 @@ describe('Lantern Night', () => {
     expect(p.lantern.open().ok).toBe(false); dusk(p);
     expect(p.lantern.open().ok).toBe(true);
     const made = p.lantern.make(paper); if (!made.ok) throw new Error(made.reason);
-    p.lantern.make(paper); await w.run(100, 0.5);
-    expect(p.lantern.tally()).toEqual({ made: 40, goal: 40 }); expect(p.events.filter((e) => e.type === 'lantern.goal')).toHaveLength(1);
+    await w.run(100, 0.5); expect(p.lantern.tally()).toEqual({ made: 40, goal: 40 });
+    p.lantern.make(paper); await w.run(1); expect(p.events.filter((e) => e.type === 'lantern.goal')).toHaveLength(1);
     expect(p.lantern.float(made.id)).toBe(true); expect(p.lantern.float(made.id)).toBe(false);
     p.lantern.close(); expect(p.lantern.due()).toBe(false); expect(p.s.facts['lantern.made']).toBe(2);
     p.game.store.dispatch('sim.write', { apply: (s) => { s.clock.day = 12; } }); expect(p.lantern.due()).toBe(true);

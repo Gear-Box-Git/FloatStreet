@@ -36,6 +36,10 @@ describe('settling in', () => {
     const again = await start(s), wrote: string[] = []; again.store.subscribe((_, c) => wrote.push(c.type)); await part.init!(again);
     expect(wrote).toEqual([]); expect(again.store.state).toEqual(s);
   });
+  it('fills in an old save that is opened while the game is running', async () => {
+    const g = await start(newGame()); g.store.replace(before());
+    expect(Object.keys(g.store.state.houses)).toEqual(expect.arrayContaining(OURS)); expect(isSettled(g.store.state)).toBe(true);
+  });
   it('gives a visitor who was already about a home, and keeps how they feel', () => {
     const s = before(); s.residents.finn = { ...structuredClone(PEOPLE.finn), bonds: { mara: { like: 71, love: 0, met: true }, oda: { like: -5, love: 0, met: true, feud: true } }, spot: { house: 'home', x: 5, z: 10, y: 0, heading: 1 } }; s.residents.finn.needs.rest = 12;
     s.facts['visit.finn'] = 'home'; settle(s);

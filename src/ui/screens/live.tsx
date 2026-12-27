@@ -114,6 +114,20 @@ export const listenForSpeech = (): (() => void) => game.bus.on('resident.says', 
   said.value = [...said.value.filter((b) => b.who !== resident), { id, who: resident, text }].slice(-4);
   setTimeout(() => { said.value = said.value.filter((b) => b.id !== id); }, 2600 + text.length * 60);
 });
+/** Where the cards and buttons are. Asked for a few times a second, since measuring every one of them each frame would cost more than drawing the bubbles. */
+let cards: DOMRect[] = [], measured = 0;
+function clearOf(x: number, y: number, w: number, h: number): { x: number; y: number } {
+  const now = performance.now();
+  if (now - measured > 200) { measured = now; cards = [...document.querySelectorAll('.ui .card, .ui .dock, .hud-top .portrait, .ln-visiting .portrait')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height); }
+  // Twice, because getting out from under one card can slide it under the next.
+  for (let pass = 0; pass < 2; pass++) for (const r of cards) {
+    if (x >= r.right + 6 || x + w <= r.left - 6 || y >= r.bottom + 6 || y + h <= r.top - 6) continue;
+    const ways = [{ x: r.left - w - 8, y }, { x: r.right + 8, y }, { x, y: r.bottom + 8 }, { x, y: r.top - h - 8 }].filter((p) => p.x >= 8 && p.x + w <= innerWidth - 8 && p.y >= 8 && p.y + h <= innerHeight - 8);
+    const best = ways.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (best) ({ x, y } = best);
+  }
+  return { x, y };
+}
 export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble key={b.id} who={b.who} text={b.text} />)}</div>;
 function Bubble({ who, text }: { who: Id; text: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -127,7 +141,8 @@ function Bubble({ who, text }: { who: Id; text: string }) {
       // The square corner points at the speaker; it swaps sides near the left edge.
       const flip = at.x - el.offsetWidth + 24 < 12, left = flip ? at.x - 24 : at.x - el.offsetWidth + 24;
       el.classList.toggle('flip', flip);
-      el.style.transform = `translate(${Math.min(innerWidth - el.offsetWidth - 12, Math.max(12, left))}px,${Math.max(8, at.y - el.offsetHeight - 6)}px)`;
+      const w0 = el.offsetWidth, h0 = el.offsetHeight, spot = clearOf(Math.min(innerWidth - w0 - 12, Math.max(12, left)), Math.max(8, at.y - h0 - 6), w0, h0);
+      el.style.transform = `translate(${spot.x}px,${spot.y}px)`;
     };
     onFrame.add(follow); follow();
     return () => void onFrame.delete(follow);

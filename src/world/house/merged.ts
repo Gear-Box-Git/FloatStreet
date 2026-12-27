@@ -9,7 +9,7 @@ import { outdoorMaterial, PANE_COLOUR } from './materials';
  * harbour. Each corner says which surface it is made of, and the textures sit in the layers of one
  * array, so a closed house is a single draw instead of twenty.
  */
-const SIZE = 512, MAX = 16;
+const SIZE = 512, MAX = 20;
 /** What the first few numbers of the `layer` attribute mean. Textures start at `FIRST`. */
 export const LAYER = { plain: 0, pane: 1, glow: 2 } as const;
 const FIRST = 3;
@@ -38,7 +38,7 @@ export function layerFor(key: string, art: ArtService): number {
   if (hit !== undefined) return hit;
   const m = (key.startsWith('a:') ? art.material(key.slice(2).split('|')[0] as Surface) : outdoorMaterial(key, art)) as MeshStandardMaterial;
   const at = [...known.values()].filter((v) => v >= FIRST).length;
-  if (!m.map || !m.normalMap || !m.roughnessMap || at >= MAX) { known.set(key, LAYER.plain); return LAYER.plain; }
+  if (!m.map || !m.normalMap || !m.roughnessMap || at >= MAX) { if (at >= MAX) console.warn(`No room left to draw ${key} with its texture. Raise MAX in merged.ts.`); known.set(key, LAYER.plain); return LAYER.plain; }
   tint ??= array(true); relief ??= array(false);
   const [map, nrm, rgh] = [m.map, m.normalMap, m.roughnessMap].map((t) => t.image as unknown as Pixels), house = key.startsWith('h:');
   const a = tint.image.data as Uint8Array, b = relief.image.data as Uint8Array, base = at * SIZE * SIZE * 4;

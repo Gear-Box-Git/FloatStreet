@@ -233,7 +233,7 @@ function Spot({ m, step, visit, tow, swap }: { m: Mooring; step: (by: number) =>
     </Scroll>
     {(h || m.state === 'free') && <footer class="hb-acts">
       {problem && m.state === 'free' && <p class="note">{problem}</p>}
-      {h ? <Btn class="hb-go coral" icon={mine ? 'home' : 'walk'} sound="confirm" onClick={() => visit(h.id)}>{mine ? 'Go home' : 'Visit'}</Btn> : <Btn class="hb-go coral" icon="tug" size={26} sound="confirm" disabled={!!problem} onClick={tow}>Tow the house here</Btn>}
+      {h ? <Btn class="hb-go coral" icon={mine ? 'home' : 'walk'} sound="confirm" onClick={() => visit(h.id)}>{mine ? 'Go home' : 'Have a look'}</Btn> : <Btn class="hb-go coral" icon="tug" size={26} sound="confirm" disabled={!!problem} onClick={tow}>Tow the house here</Btn>}
       {mine && <Btn class="hb-go wash" icon="pencil" size={20} onClick={() => setNaming(true)}>Rename</Btn>}
       {h && !mine && !problem && <Btn class="hb-go wash" icon="swap" size={22} onClick={swap}>Swap places</Btn>}
     </footer>}

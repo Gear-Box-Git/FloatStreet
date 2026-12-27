@@ -58,7 +58,7 @@ export default async (t) => {
   await t.tap('.moored [role=switch]'); await bo.until(() => window.game.mode.id === 'live'); await bo.see('would rather carry on alone');
 
   await t.tap('Close'); await t.wait(400);
-  await t.tap('[aria-label$="Friends"]'); await t.tap('Visit'); await t.wait(1600); await t.shot('8-visit');
+  await t.tap('[aria-label$="Friends"]'); await t.tap('Have a look'); await t.wait(1600); await t.shot('8-visit');
   await t.until(() => { const a = window.game.actors.get(window.game.store.state.player.active); return a.house?.includes('~'); }); await t.shot('9-there');
 
   // A recipe goes across.

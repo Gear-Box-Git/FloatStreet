@@ -41,7 +41,7 @@ function Invitation() {
     <Btn class="round" icon="close" size={20} label="Not now" sound="back" onClick={() => { folded.value = i.key; opened.value = ''; }} />
   </section>;
 }
-hudParts.add({ id: 'lantern-invite', view: Invitation });
+hudParts.add({ id: 'lantern-invite', low: 2, view: Invitation });
 
 /* ---------- On the quay ---------- */
 const leaving = signal(false);
@@ -60,6 +60,8 @@ function Quay({ ev }: { ev: EveningService }) {
   useEvening();
   const s = state.value, net = game.services.get('lantern'), { made, goal } = net.tally(), who = ev.visiting().filter((id) => s.residents[id]), hand = ev.inHand().length, left = ev.left(), mine = net.mine().length, busy = !!ev.act || ev.phase === 'goal', up = layout.value !== 'tablet';
   const shown = Math.min(made, goal), faces = who.slice(0, up ? 2 : 3);
+  // Nearly there, and only paper of ours will finish it.
+  const last = mine > 0 && !hand && left > 0 && made < goal && goal - made <= 3 && made - Object.keys(net.night()?.lanterns ?? {}).length >= (net.night()?.neighbours ?? 0);
   return <>
     <header class={`ln-banner card ${ev.phase === 'goal' ? 'away' : ''}`}>
       <h1>Lantern Night</h1>
@@ -73,8 +75,9 @@ function Quay({ ev }: { ev: EveningService }) {
       <span class="grow" />
       {!busy && <div class="ln-main">
         {mine === 0 && <p class="ln-hint card">Fold one, light it, and set it on the water with everyone else’s.</p>}
+        {last && <p class="ln-hint card">{goal - made === 1 ? 'One more would do it.' : `${goal - made} more would do it.`}</p>}
         {hand > 0 ? <Btn class="ln-float" icon="lantern" size={up ? 28 : 34} sound="confirm" onClick={() => ev.float()}>{hand > 1 ? 'Float the next one' : 'Float your lantern'}</Btn>
-          : left > 0 ? <Btn class={`ln-float ${mine ? 'quiet' : ''}`} icon="lantern" size={up ? 28 : 34} onClick={() => ev.make()}>{mine ? 'Make another' : 'Make a lantern'}</Btn>
+          : left > 0 ? <Btn class={`ln-float ${mine && !last ? 'quiet' : ''}`} icon="lantern" size={up ? 28 : 34} onClick={() => ev.make()}>{mine ? 'Make another' : 'Make a lantern'}</Btn>
           : <p class="ln-hint card">That was the last of your paper. The view is free.</p>}
       </div>}
     </footer>

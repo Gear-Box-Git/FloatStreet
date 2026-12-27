@@ -5,6 +5,7 @@ import { measure } from '@/characters/geom/rig';
 import type { GameState } from '@/core/types';
 import { grow, sameHeight, STAGES, stageAt, startDays, turn, voyageOf, voyageProblem, yearsAt, YEAR } from '@/life/ages/rules';
 import { settle } from '@/life/work/rules';
+import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { live, type Live } from '../support/life';
 
@@ -50,6 +51,11 @@ describe('growing older, switched on', () => {
     g.minutes(1100, () => { for (const a of g.game.actors.values()) seen.add(a.doing); cake ||= !!g.s.houses.home.items['birthday-cake']; crowd = Math.max(crowd, [...g.game.actors.values()].filter((a) => a.house === 'home' && /cake|sung|Singing|slice/.test(a.doing)).length); });
     expect(g.born).toEqual([{ resident: 'mara', years: yearsAt(84), grew: null }]); expect(cake).toBe(true); expect(crowd).toBeGreaterThanOrEqual(3); expect([...seen]).toContain('Having the big slice');
     tomorrow(g); expect(g.s.houses.home.items['birthday-cake']).toBeUndefined();
+  });
+  it('clears our own cake at midnight and leaves a friend’s where it is', async () => {
+    const g = await start((s) => { const cake = { id: 'birthday-cake', def: 'made-cake', look: look('blush', 'red', 'white'), at: { kind: 'deck' as const }, x: 3, z: 10, y: 0, rot: 0 }, theirs = structuredClone(s.houses.home); s.houses['ann~home'] = { ...theirs, id: 'ann~home', berth: 'f1', owner: 'guest', items: { 'birthday-cake': cake } }; s.houses.home.items['birthday-cake'] = structuredClone(cake); });
+    tomorrow(g);
+    expect(g.s.houses.home.items['birthday-cake']).toBeUndefined(); expect(g.s.houses['ann~home'].items['birthday-cake']).toBeDefined();
   });
   it('leaves hair alone for good once somebody has been to the wardrobe about it', () => {
     const s = newGame(), r = s.residents.mara;

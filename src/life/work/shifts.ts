@@ -107,7 +107,7 @@ export class Shifts {
     for (const m of c.minds.values()) if (m.kind === 'order' || m.actor.held) this.ordered.set(m.id, now);
     for (const r of Object.values(s.residents)) {
       const job = jobOf(r);
-      if (!job || job.where === 'home' || s.facts[key(r.id)] || !this.due(c, r, job)) continue;
+      if (!job || job.where === 'home' || String(s.facts[`voyage.${r.id}`] ?? '').startsWith('gone') || s.facts[key(r.id)] || !this.due(c, r, job)) continue;
       const home = houseOf(c, r.home), m = c.minds.get(r.id);
       if (this.needed(c, r.id, job.from, job.to) || (home?.owner === 'guest')) continue;
       if (!home) { this.neighbour(c, r, job, m); continue; }

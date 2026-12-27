@@ -166,6 +166,14 @@ describe('the cats', () => {
     expect(h.game.store.dispatch('cat.trust', { cat: 'cat-biscuit', resident: 'friend~r1', by: 5 }).ok).toBe(false);
   }, 60_000);
 
+  it('notice somebody on their way to the seat they are on', async () => {
+    const h = await harbour(), p = h.herd.all.get('cat-biscuit')!, nav = navOf(h.s.houses.home), sofa = Object.values(h.s.houses.home.items).find((i) => i.def.startsWith('sofa'))!, box = nav.boxes.get(sofa.id)!;
+    p.interrupt(); Object.assign(p, { house: 'home', x: box.x, z: box.z, y: 0.45, place: { item: sofa.id, from: { x: box.x, z: box.z + 1, y: 0 } } });
+    const sim = h.game.services.get('sim') as unknown as Sim, m = sim.minds.get('ellis')!; Object.assign(m.actor, { house: 'home', x: box.x, z: box.z + 1.2, using: undefined });
+    const way = () => (p as unknown as { inTheWay(): { id: Id } | null }).inTheWay(); sim.slots.clear(); expect(way()).toBe(null);
+    for (const use of ['sit', 'nap', 'relax']) sim.slots.set(`home:${sofa.id}:${use}`, 'ellis');
+    expect(way()?.id).toBe('ellis');
+  });
   it('stay on boards wherever two walkways meet', () => { for (const w of WALKWAYS) { expect(dry((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2)).toBe(true); expect(dry(w.x0 - 0.3, w.z1 + 0.5)).toBe(false); } });
 
   it('can be tapped by a finger that nearly misses, and win over the sofa they are sinking into', () => {

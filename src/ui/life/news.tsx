@@ -76,4 +76,4 @@ function Voyage({ args, close }: { args: Record<string, string>; close: () => vo
   </Modal>;
 }
 panels.add({ id: 'voyage', view: Voyage });
-hudParts.add({ id: 'folk', view: Hud });
+hudParts.add({ id: 'folk', low: 0, view: Hud });

@@ -41,9 +41,9 @@
 .short .gathering .ask { grid-template-columns: 1fr 1fr; gap: 18px; } .upright .gathering footer .big { width: 100%; } .upright .gathering footer .note { display: none; } .upright .gathering footer, .short .gathering footer { padding-top: 11px; } .short .gathering footer .big { min-height: 50px; } .ui.upright .gathering .days { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 3px 16px; touch-action: pan-x; } .upright .planned { flex-wrap: wrap; } .upright .planned > .chip { width: 100%; }
 
 /* ---------- Pill ---------- */
-.ui .gather-pill { position: absolute; z-index: 3; left: calc(var(--edge) + var(--sl)); bottom: calc(28px + var(--sb)); max-width: 340px; min-height: 62px; padding: 8px 18px 8px 9px; gap: 13px; justify-content: flex-start; text-align: left; animation: rise .28s cubic-bezier(.2, .8, .3, 1); } .gather-pill .badge { width: 46px; height: 46px; } .gather-pill small { line-height: 1.25; }
-.left .gather-pill { left: auto; right: calc(var(--edge) + var(--sr)); } .left .gather-pill.lift { bottom: calc(94px + var(--sb)); }
-.upright .gather-pill { bottom: calc(102px + var(--sb)); max-width: calc(100% - 2 * var(--edge)); } .upright .gather-pill.lift { bottom: calc(162px + var(--sb)); } .short .gather-pill { bottom: calc(12px + var(--sb)); max-width: min(38vw, 300px); min-height: 56px; }
+.ui .gather-pill { max-width: min(340px, 100%); min-height: 62px; padding: 8px 18px 8px 9px; gap: 13px; justify-content: flex-start; text-align: left; animation: rise .28s cubic-bezier(.2, .8, .3, 1); } .gather-pill .badge { width: 46px; height: 46px; } .gather-pill small { line-height: 1.25; }
+.short .gather-pill { min-height: 56px; }
 .calm .gather-pill { animation: none; }
 .ui .hud-round { position: absolute; z-index: 3; top: calc(153px + var(--st)); right: calc(var(--edge) + var(--sr)); width: 51px; height: 51px; background: var(--paper); border-radius: 13px; }
 .upright .hud-round, .short .hud-round { width: 48px; height: 48px; border-radius: 11px; top: calc(130px + var(--st)); } .short .hud-round { top: calc(124px + var(--st)); }
+.ui:has(.neighbour-at) .hud-round, .ui:has(.neighbour-at) .hud-friends { visibility: hidden; }

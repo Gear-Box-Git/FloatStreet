@@ -93,14 +93,14 @@ function Soon() {
   void slowTick.value;
   const c = company(), s = state.value;
   if (!c || panel.value) return null;
-  const g = c.plans().find((p) => p.state !== 'over'), n = c.note(), to = g ? (g.day - s.clock.day) * 1440 + g.from - s.clock.minute : 1e6, lift = viewing.value && viewing.value !== s.player.house ? 'lift' : '';
+  const g = c.plans().find((p) => p.state !== 'over'), n = c.note(), to = g ? (g.day - s.clock.day) * 1440 + g.from - s.clock.minute : 1e6;
   if (g && to < 75) {
     const here = g.coming.filter((id) => g.came.includes(id)), late = g.coming.filter((id) => !g.came.includes(id));
     const text = g.state !== 'on' ? `${among(g.coming.map(nameOf))} ${to < 25 ? 'will be here any minute' : 'will be round soon'}` : !here.length ? `Any minute now: ${among(late.map(nameOf))}` : late.length ? `${among(here.map(nameOf))} ${here.length > 1 ? 'are' : 'is'} here. ${among(late.map(nameOf))} to come` : `${among(here.map(nameOf))} ${here.length > 1 ? 'are' : 'is'} here`;
-    return <Btn class={`gather-pill card ${lift}`} onClick={() => openPanel('gathering')}><span class="badge"><Icon name={ICON[g.kind]} size={24} /></span><span class="grow"><b>{SHORT[g.kind]}</b><small>{text}</small></span></Btn>;
+    return <Btn class="gather-pill card" onClick={() => openPanel('gathering')}><span class="badge"><Icon name={ICON[g.kind]} size={24} /></span><span class="grow"><b>{SHORT[g.kind]}</b><small>{text}</small></span></Btn>;
   }
-  if (n && !n.seen) return <Btn class={`gather-pill card ${lift}`} onClick={() => openPanel('gathering')}><span class="badge"><Icon name={ICON[n.kind]} size={24} /></span><span class="grow"><b>How it went</b><small>{up(NAMES[n.kind].of)}, in a few words</small></span></Btn>;
+  if (n && !n.seen) return <Btn class="gather-pill card" onClick={() => openPanel('gathering')}><span class="badge"><Icon name={ICON[n.kind]} size={24} /></span><span class="grow"><b>How it went</b><small>{up(NAMES[n.kind].of)}, in a few words</small></span></Btn>;
   return null;
 }
-hudParts.add({ id: 'gathering', view: Soon });
+hudParts.add({ id: 'gathering', low: 1, view: Soon });
 hudParts.add({ id: 'have-round', view: () => (company() && !viewing.value?.includes('~') ? <Btn class="hud-round card" icon="bunting" label="Have people round" size={26} onClick={() => openPanel('gathering')} /> : null) });

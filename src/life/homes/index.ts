@@ -19,7 +19,9 @@ export const part: LifePart = {
   init(game) {
     const { store } = game, home = () => { if (!isSettled(store.state)) store.dispatch('street.settle', {}); };
     home();
-    off = store.watch((s) => s.quests['theo-lemon'], () => { const it = store.state.houses['theo-house']?.items[LEMON]; if (it && it.look.shape.crown && lemonGiven(store.state)) store.dispatch('street.cutting', {}); });
+    const again = store.subscribe((_, ch) => { if (ch.type === 'replace') home(); });
+    const watch = store.watch((s) => s.quests['theo-lemon'], () => { const it = store.state.houses['theo-house']?.items[LEMON]; if (it && it.look.shape.crown && lemonGiven(store.state)) store.dispatch('street.cutting', {}); });
+    off = () => { again(); watch(); };
   },
   dispose() { off?.(); off = null; },
 };

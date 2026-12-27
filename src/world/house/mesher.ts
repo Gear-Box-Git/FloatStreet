@@ -465,7 +465,7 @@ function ranks(pos: Float32Array, index: Uint32Array, leafy: boolean): Ranks {
 /** Space for the triangles as they are and for the coarse ones. */
 const room = (b: Buf, n: number) => (b.count > 65535 ? new Uint32Array(n * 2) : new Uint16Array(n * 2));
 /** Past this many metres the smallest things go, and past the second only the coarse shape is left. The water's mirror and shadows only have the big pieces. */
-const SMALL_TO = 17, SHAPE_FROM = 36;
+const SMALL_TO = 17, SHAPE_FROM = 29;
 const middle = new Vector3(), eyeAt = new Vector3(), sight = new Frustum(), through = new Matrix4(), around = new Box3();
 /** Lays the triangles out as coarse ones first, big pieces leading, then all of them with the small ones last, so each view is one stretch of the list. Hidden things are left out. */
 function order(g: BufferGeometry, b: Buf, only?: number[]): void {

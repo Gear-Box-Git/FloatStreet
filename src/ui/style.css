@@ -21,7 +21,7 @@
 :where(.ui button, .ui .card, .ui .dock, .ui label, .ui dialog) { pointer-events: auto; }
 .ui button:focus-visible, .ui input:focus-visible { outline: 3px solid #0f7c93; outline-offset: 3px; }
 .ui button:disabled { cursor: default; }
-.ui button:disabled > * { opacity: .35; }
+.ui button:disabled > * { opacity: .35; } .ui button.coral:disabled { background: #b9c7c8; } .ui button.coral:disabled > * { opacity: .8; }
 .ui .icon { flex: none; display: block; }
 .ui .grow { flex: 1; min-width: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

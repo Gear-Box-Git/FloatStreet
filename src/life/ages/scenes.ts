@@ -4,6 +4,7 @@ import { goHome } from '@/sim/brain';
 import { angleTo, navFor, resident, type Ctx, type Mind, type Script } from '@/sim/mind';
 import { face, freeSpot, PACE, shift, travel, wait, walkTo } from '@/sim/moves';
 import { STEP, type LaunchBoat } from '../work/launch';
+import { voyageOf } from './rules';
 import { FAREWELL, GREW, SUNG, THANKS, WAVED } from './words';
 
 const pick = <T,>(c: Ctx, l: T[]): T => l[Math.floor(c.rand() * l.length)];
@@ -62,6 +63,7 @@ export function farewell(c: Ctx, m: Mind, boat: LaunchBoat, others: Mind[]): voi
       yield* wait(3);
       if (!(yield* travel(c, m, null, STEP))) return false;
       m.gait = 'walk';
+      for (let t = 0; !boat.free; t += yield) if (t > 80) return false;
       boat.call(m.id, false);
       yield* face(m, Math.PI); c.says(m.id, FAREWELL[1], 'happy');
       for (let t = 0; boat.phase !== 'moored' || t < 24; t += yield) { m.actor.anim = t % 9 < 3 ? 'wave' : 'idle'; if (t > 80) return false; }
@@ -70,8 +72,10 @@ export function farewell(c: Ctx, m: Mind, boat: LaunchBoat, others: Mind[]): voi
       const p = boat.seat(); yield* shift(m, p, p.heading, 0.9); boat.aboard = m.id; m.actor.anim = 'wave'; boat.leave();
       const out = () => (boat.phase as string) === 'out';
       for (let t = 0; out(); t += yield) m.actor.anim = t % 11 < 6 ? 'wave' : 'sit';
-      done = true;
       c.game.store.dispatch('voyage.gone', { resident: m.id });
+      // Somebody has to mind the house, and that can change while the boat is loading.
+      if (voyageOf(c.game.store.state, m.id) !== 'gone') return false;
+      done = true;
       c.game.bus.emit('voyage.left', { resident: m.id });
       // Out of sight, and off the map with the next minute.
       for (;;) yield;

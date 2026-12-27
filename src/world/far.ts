@@ -12,7 +12,7 @@ import { WALKWAYS } from './berths';
  * on the far shore. Nobody can go there or tap it. It is one mesh for each side of the harbour.
  */
 const PLAINLY = `h:${PLAIN}`, BOARDS = 'h:side-board', SHINGLE = 'h:roof-shingle', GLASS = `h:${PANE}`;
-interface Plot { x: number; z: number; rot: number; seed: number }
+export interface Plot { x: number; z: number; rot: number; seed: number; /** Leave these out and the seed decides. */ hue?: string; tall?: boolean; roof?: 'gable' | 'hip' | 'deck' }
 /** Kept clear of the longest quay and the largest raft on it. */
 const EAST = Math.max(66, ...WALKWAYS.map((w) => w.x1 + 22)), WEST = Math.min(...WALKWAYS.map((w) => w.x0)) - 20, NORTH = -92;
 
@@ -29,10 +29,10 @@ const BOATS: [number, number, number, number][] = [[-38, NORTH - 2, 0.5, 5], [22
 const SIDINGS: [string, number][] = [['white', -0.05], ['harbour', -0.1], ['sage', 0], ['marigold', -0.12], ['salmon', -0.05], ['navy', 0.05], ['cream', -0.06], ['mist', 0.1]], ROOFS = ['ink', 'bark', 'navy', 'slate'];
 
 /** A whole house in about eighty triangles. */
-function house(m: Mesher, p: Plot): void {
+export function farHouse(m: Mesher, p: Plot): void {
   const r = rng(p.seed), c = Math.cos(p.rot), s = Math.sin(p.rot), at = (x: number, y: number, z: number): V3 => [p.x + x * c + z * s, y, p.z - x * s + z * c];
-  const [hue, lift] = SIDINGS[Math.floor(r() * SIDINGS.length)], body = tone(hue, lift), groove = tone(hue, -0.4), white = tone('white', -0.06), roof = tone(ROOFS[Math.floor(r() * ROOFS.length)], 0.06), hull = tone('navy', -0.1);
-  const w = 5 + r() * 2.4, d = 4.6 + r() * 1.6, tall = r() < 0.62 ? 5.5 : 2.9, hw = w / 2, hd = d / 2, base = 0.62, top = base + tall, rw = hw + 1.5, rf = hd + 2.2, rb = hd + 0.8;
+  const [any, shade] = SIDINGS[Math.floor(r() * SIDINGS.length)], hue = p.hue ?? any, lift = p.hue ? 0 : shade, body = tone(hue, lift), groove = tone(hue, -0.4), white = tone('white', -0.06), roof = tone(ROOFS[Math.floor(r() * ROOFS.length)], 0.06), hull = tone('navy', -0.1);
+  const w = 5 + r() * 2.4, d = 4.6 + r() * 1.6, tall = (p.tall ?? r() < 0.62) ? 5.5 : 2.9, hw = w / 2, hd = d / 2, base = 0.62, top = base + tall, rw = hw + 1.5, rf = hd + 2.2, rb = hd + 0.8;
   const quad = (key: string, a: V3, b: V3, e: V3, f: V3, col: RGB, ink?: RGB) => m.quad(key, a, b, e, f, col, ink);
   const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, col: RGB, key = PLAINLY, ink: RGB = FEEL.paint) => {
     quad(key, at(x0, y0, z1), at(x1, y0, z1), at(x1, y1, z1), at(x0, y1, z1), col, ink); quad(key, at(x1, y0, z0), at(x0, y0, z0), at(x0, y1, z0), at(x1, y1, z0), col, ink);
@@ -57,7 +57,7 @@ function house(m: Mesher, p: Plot): void {
   box(door * hw * 0.5 - 0.48, base, hd, door * hw * 0.5 + 0.48, base + 2.1, hd + 0.06, tone(hues[Math.floor(r() * hues.length)], -0.05));
   pane(-door * hw * 0.45, base + 0.9, 1.3, 1.25, true); pane(-hd * 0.45, base + 0.95, 1, 1.2, false); pane(hd * 0.45, base + 0.95, 1, 1.2, false);
   if (tall > 4) { for (const x of [-0.5, 0.5]) pane(x * hw, base + 3.7, 1.15, 1.2, true); pane(0, base + 3.7, 1, 1.2, false); }
-  const kind = r(), e = 0.38, y = top + 0.02;
+  const luck = r(), kind = p.roof ? { gable: 0, hip: 0.6, deck: 0.9 }[p.roof] : luck, e = 0.38, y = top + 0.02;
   if (kind < 0.56) {
     const h = hw * 0.72, ridge = y + h, low = y - e * 0.72;
     for (const sx of [-1, 1]) { const q: [V3, V3, V3, V3] = [at(sx * (hw + e), low, hd + e), at(0, ridge, hd + e), at(0, ridge, -hd - e), at(sx * (hw + e), low, -hd - e)]; if (sx > 0) q.reverse(); m.quad(SHINGLE, ...(q.reverse() as [V3, V3, V3, V3]), roof, groove); m.beam(PLAINLY, at(sx * (hw + e), low, hd + e), at(0, ridge, hd + e), 0.08, 0.24, white, FEEL.paint); }
@@ -137,7 +137,7 @@ export class Far {
     const hides = { north: (p: Camera['position']) => p.z < NORTH + 10, west: (p: Camera['position']) => p.x < WEST + 6, east: (p: Camera['position']) => p.x > EAST - 4 };
     for (const [side, plots] of Object.entries(FAR_PLOTS) as [keyof typeof hides, Plot[]][]) {
       const m = new Mesher(art, null, false, true);
-      for (const p of plots) house(m, p);
+      for (const p of plots) farHouse(m, p);
       BOATS.forEach(([x, z, rot, len], i) => { if ((z < NORTH + 5 ? 'north' : x < 0 ? 'west' : 'east') === side) boat(m, art, x, z, rot, len, i); });
       const g = m.finish();
       // Beyond the reach of the shadow picture either way.

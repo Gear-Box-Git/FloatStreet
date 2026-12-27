@@ -50,7 +50,8 @@ function setCake(s: GameState, years: number): void {
     if (p && p.on === t.id) { h.items[CAKE] = p; return; }
   }
 }
-const clearCake = (g: Game): void => { const s = g.store.state, h = Object.values(s.houses).find((q) => q.items[CAKE]); if (h) g.store.dispatch('sim.write', { apply: (d) => { delete d.houses[h.id].items[CAKE]; } }); };
+/** Only ever ours. A friend moored here may have a cake out too, and it goes by the same id. */
+const clearCake = (g: Game): void => { const s = g.store.state, h = s.player.house; if (s.houses[h]?.items[CAKE]) g.store.dispatch('sim.write', { apply: (d) => { delete d.houses[h].items[CAKE]; } }); };
 
 let live: { game: Game; day: number } | null = null;
 let off: (() => void)[] = [];
