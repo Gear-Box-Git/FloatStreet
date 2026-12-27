@@ -16,7 +16,7 @@ const TABS: { id: DressTab; name: string }[] = [{ id: 'hair', name: 'Hair' }, { 
 const FOCUS: Record<DressTab, 'whole' | 'face' | 'top' | 'feet'> = { hair: 'face', hat: 'face', outfit: 'whole', shoes: 'feet', extras: 'face' };
 export type Sort = ClothingLayer | 'hair' | 'beard' | 'aid';
 const SORT_NAMES: Record<'hair' | 'beard' | 'aid', string> = { hair: 'Hair', beard: 'Beard', aid: 'Aids' };
-export const OCCASIONS: Record<Occasion, { name: string; icon: string; /** When they put it on by themselves. */ when: string }> = { everyday: { name: 'Everyday', icon: 'sun', when: 'Most days' }, work: { name: 'Work', icon: 'hammer', when: 'Weekdays, nine to five' }, party: { name: 'Party', icon: 'star', when: 'Lantern Night' }, swim: { name: 'Swim', icon: 'shell', when: 'When you choose' }, sleep: { name: 'Sleep', icon: 'moon', when: 'In bed' }, cold: { name: 'Cold days', icon: 'scarf', when: 'When you choose' } };
+export const OCCASIONS: Record<Occasion, { name: string; icon: string; /** When they put it on by themselves. */ when: string }> = { everyday: { name: 'Everyday', icon: 'sun', when: 'Most days' }, work: { name: 'Work', icon: 'hammer', when: 'On a shift' }, party: { name: 'Party', icon: 'star', when: 'Lantern Night' }, swim: { name: 'Swim', icon: 'shell', when: 'For a dip, or when you choose' }, sleep: { name: 'Sleep', icon: 'moon', when: 'In bed' }, cold: { name: 'Cold days', icon: 'scarf', when: 'When you choose' } };
 
 const tab = signal<DressTab>('outfit');
 /** The sort of piece in view on each tab, for example dresses on the outfit tab. */

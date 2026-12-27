@@ -2,6 +2,7 @@
 import './furnish';
 import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
+import type { System } from '@/core/game';
 import { defineCommand } from '@/core/store';
 import type { GameState, House, Id, PlacedItem } from '@/core/types';
 import { cloneLook, items } from '@/data/defs';
@@ -12,8 +13,9 @@ declare module '@/core/store' { interface CommandMap { 'test.edit': { apply: (s:
 defineCommand('test.edit', {}, (s, a) => a.apply(s));
 
 export type Play = Awaited<ReturnType<typeof play>>;
-export async function play(state: GameState = newGame()) {
-  const game = await createGame(state, [simSystem, questsSystem]);
+/** `life`: parts of harbour life to run between the sim and the quests. */
+export async function play(state: GameState = newGame(), life: System[] = []) {
+  const game = await createGame(state, [simSystem, ...life, questsSystem]);
   const said: string[] = [], toasts: string[] = [];
   game.bus.on('resident.says', (e) => said.push(`${e.resident}: ${e.text}`)); game.bus.on('toast', (e) => toasts.push(e.text));
   /** Run for some real seconds, letting promises settle as they would between frames. */
@@ -35,6 +37,6 @@ export async function play(state: GameState = newGame()) {
     return heard;
   };
   /** Save, close the game and open it again. */
-  const reload = async () => { const copy = JSON.parse(JSON.stringify(game.store.state)) as GameState; game.dispose(); return play(copy); };
+  const reload = async () => { const copy = JSON.parse(JSON.stringify(game.store.state)) as GameState; game.dispose(); return play(copy, life); };
   return { game, quests, sim, run, edit, house, put, converse, reload, said, toasts, get s() { return game.store.state; } };
 }

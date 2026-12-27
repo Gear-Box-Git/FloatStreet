@@ -123,6 +123,8 @@ function Prints({ s }: { s: Subject }) {
   </div>;
 }
 
+/** Prints the player drew, after the ones that came with the game. */
+
 function Recipes({ s }: { s: Subject }) {
   const all = Object.values(state.value.recipes), [tidy, setTidy] = useState(false);
   const save = () => {

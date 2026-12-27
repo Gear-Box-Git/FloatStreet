@@ -20,6 +20,8 @@ export interface SimService {
   place(resident: Id, house: Id | null, p: NavPoint, heading?: number): void;
   /** Write everybody’s whereabouts into the save now, rather than at the next ten seconds. */
   saveSpots(): void;
+  /** Set when someone has left the harbour for a while: where they are, in words, and when they are due back. */
+  absent(id: Id): { doing: string; until: number } | null;
   flagOf(house: Id): FlagId;
   /** Why the flag shows what it shows, for example "Mara wants company". */
   flagReason(house: Id): string;

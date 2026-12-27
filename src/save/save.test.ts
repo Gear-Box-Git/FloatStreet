@@ -173,6 +173,11 @@ describe('autosave', () => {
     expect(asked).toBe(1); expect(g.note.v).toContain('"shells":1241');
     await vi.advanceTimersByTimeAsync(0); expect(g.note.v).toBeNull();
   });
+  it('leaves a note when the page closes in the middle of a write that never ends', async () => {
+    const g = start(); g.vault.write = () => new Promise(() => {});
+    act(g.store); await vi.advanceTimersByTimeAsync(2000); expect(g.note.v).toBeNull();
+    g.save.closing(); expect(g.note.v).toContain('"shells":1241');
+  });
   it('follows a loaded game to its own slot', async () => {
     const g = start(); act(g.store); await g.save.save(); await g.save.save('two');
     act(g.store);

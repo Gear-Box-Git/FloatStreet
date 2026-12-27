@@ -44,7 +44,7 @@ export class Cast implements CharacterService {
     // Small steps glide; big ones are a change of place, so jump.
     const far = Math.hypot(a.x - l.x, a.z - l.z) > 1.2, k = far ? 1 : 1 - Math.exp(-dt * 16), kh = far ? 1 : 1 - Math.exp(-dt * 9);
     l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); 
-    const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
+    const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk', 'lantern'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
     p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
     const cam = world.rig?.camera, distance = cam ? p.root.getWorldPosition(p.root.userData.at ??= p.root.position.clone()).distanceTo(cam.position) : 0; p.setDetail(near && distance < 45 ? 0 : distance < 22 ? 0 : 1); p.update(dt);
   }
@@ -56,6 +56,10 @@ export class Cast implements CharacterService {
     const house = a.house ? this.game.store.state.houses[a.house] : undefined, it = a.using && house?.items[a.using.item], up = it && items.find(it.def)?.uses?.find((u) => u.id === a.using!.use)?.spot.y;
     const wheels = this.game.store.state.residents[a.id]?.aids.some((x) => x.def === 'aid-wheelchair');
     if (!wheels && it && up && up > 0.1 && a.speed < 0.05) { const room = it.at.kind === 'room' ? house!.rooms[it.at.id] : undefined, floor = (room?.raised ? PLINTH : 0) + (room?.level ?? 0) * STOREY + it.y; return { seated: a.anim !== 'sleep', height: up, y: floor + up }; }
+    // Up on a quay bench: the only seats that are not in anybody's house.
+    if (!a.house && !wheels && a.y > 0.92 && a.anim !== 'walk') return { seated: true, height: 0.46, y: a.y };
+    // The bench across the stern of the launch, which floats a little lower than any deck.
+    if (!wheels && !a.house && a.y > 0.1 && a.y < 0.25) return { seated: true, height: 0.46, y: a.y + 0.46 };
     // Sitting with nothing underneath means on the deck itself.
     return { seated: false, height: a.anim.startsWith('sit') ? 0 : 0.45 };
   }

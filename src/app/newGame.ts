@@ -4,6 +4,7 @@ import { cloneLook, items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
+import { settle } from '@/life/homes/settle';
 import { SAVE_VERSION } from '@/save/migrate';
 import { startOutfit } from '@/ui/lib/wardrobe';
 import '@/content';
@@ -28,7 +29,7 @@ function starterHouse(): House {
   addRoom(h, makeRoom('bathroom', { x: 5, z: 1 }, true, 'home.bath'));
   addRoom(h, makeRoom('living', { x: 1, z: 5 }, true, 'home.living'));
   addRoom(h, makeRoom('kitchen', { x: 6, z: 5 }, true, 'home.kitchen'));
-  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.5, 9.4, 0, look('#2f9a5e', '#2b8048', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
+  deckItem(h, 'planter-box', 3.4, 9.5); deckItem(h, 'planter-box', 9.6, 9.5); deckItem(h, 'plant-bigleaf', 0.6, 11.3, 0, look('#2f9a5e', '#2b8048', 'brick')); deckItem(h, 'plant-spiky', 12.2, 8.4);
   deckItem(h, 'rug-check', 2.6, 10.8); deckItem(h, 'coffee-table', 2.6, 10.9);
   return h;
 }
@@ -52,6 +53,7 @@ export function newGame(seed = 20260101, name = 'Player'): GameState {
     version: SAVE_VERSION, seed, clock: { day: 5, minute: 9 * 60, speed: 1 }, shells: 1240, houses: {}, residents: {},
     player: { house: 'home', active: 'mara', name }, storage: {}, unlocks: {}, recipes: {}, quests: {}, facts: {}, prints: {},
     settings: { music: 0.6, sound: 0.8, voices: 0.8, quality: 'auto', ageing: false, leftHanded: false, bigText: false, reduceMotion: false, snap: true },
+    cats: {}, crafts: {},
   };
   for (const h of [starterHouse(), odaHouse()]) s.houses[h.id] = h;
   const live = (id: string, home: Id, x: number, z: number, y = 0, heading = 0) => {
@@ -61,6 +63,7 @@ export function newGame(seed = 20260101, name = 'Player'): GameState {
   live('oda', 'oda-house', 7.2, 8.8, 0, -0.6);
   s.residents.mara.bonds.ellis = { like: 60, love: 0, met: true }; s.residents.ellis.bonds.mara = { like: 60, love: 0, met: true };
   s.residents.oda.needs = { rest: 38, company: 30, purpose: 52 };
+  settle(s);
   return s;
 }
 export const ODA_FLOOR = PLINTH;

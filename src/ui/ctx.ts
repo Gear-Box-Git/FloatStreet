@@ -70,7 +70,7 @@ export function pushBack(close: () => void): () => void {
 }
 /** What Escape and Android's back button do. False means nothing was open, so the app may close. */
 export function goBack(): boolean {
-  const top = closers.at(-1) ?? (['build', 'decorate', 'dress', 'create', 'harbour'].includes(mode.value.id) ? () => game.setMode('live') : null);
+  const top = closers.at(-1) ?? (['build', 'decorate', 'dress', 'create', 'harbour', 'lantern'].includes(mode.value.id) ? () => game.setMode('live') : null);
   if (!top) return false;
   tap('back'); top();
   return true;

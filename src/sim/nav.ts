@@ -250,8 +250,19 @@ export class HouseNav {
     return [{ x: s.x - ux * 0.35, z: s.z - uz * 0.35, y: s.y }, { x: s.x + ux * (s.run + 0.35), z: s.z + uz * (s.run + 0.35), y: s.y + s.rise }];
   }
 
+  /** Someone stopped halfway up the stairs carries on to the nearer end, instead of being stuck between floors. */
+  private offStairs(p: NavPoint): NavPoint {
+    for (const s of this.stairs) {
+      if (p.y < s.y + 0.1 || p.y > s.y + s.rise - 0.1) continue;
+      const [ux, uz] = DIR[s.dir], t = (p.x - s.x) * ux + (p.z - s.z) * uz;
+      if (t > -0.4 && t < s.run + 0.4 && Math.abs((p.x - s.x) * uz) + Math.abs((p.z - s.z) * ux) < s.width / 2 + 0.1) return this.stairEnds(s)[this.levelOf(p.y)];
+    }
+    return p;
+  }
+
   /** Nearest place to stand, optionally in the same area as a given one, or passing a test. */
   nearest(p: NavPoint, wheels = false, reach = 3, area = 0, ok?: (x: number, z: number) => boolean): NavPoint | null {
+    p = this.offStairs(p);
     const level = this.levelOf(p.y), l = this.layers[level], parts = area || ok ? this.parts(level, wheels) : null;
     const k0 = this.cellOf(p.x, p.z);
     if (k0 >= 0 && this.room(l, k0, wheels) >= 0 && this.clearance(p, wheels) >= 0 && (!area || this.areaOf(p, wheels) === area) && (!ok || ok(p.x, p.z))) return { x: p.x, z: p.z, y: this.heightAt(p.x, p.z, level) };

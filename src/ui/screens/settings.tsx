@@ -16,7 +16,8 @@ export function SettingsCard() {
         <Switch name="Bigger text" on={s.bigText} onChange={(bigText) => set({ bigText })} />
         <Switch name="Left-handed" note="Buttons and panels move to the left" on={s.leftHanded} onChange={(leftHanded) => set({ leftHanded })} />
         <Switch name="Less movement" note="Still panels, no camera glides" on={s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
-        <Switch name="Snap furniture to walls" on={s.snap} onChange={(snap) => set({ snap })} /></section>
+        <Switch name="Snap furniture to walls" on={s.snap} onChange={(snap) => set({ snap })} />
+        <Switch name="Growing older" note={s.ageing ? 'Birthdays, grey hairs, and nobody leaves unless you say so' : 'Everyone stays just as they are'} on={s.ageing} onChange={(ageing) => set({ ageing })} /></section>
     </div>
     <div class="line wrap foot">
       {!title && save && <Btn class="chip" icon="save" size={20} onClick={() => void save.save().then(() => setNote('Saved.'), () => setNote('That would not save. Is the device full?'))}>Save now</Btn>}
