@@ -21,8 +21,8 @@ export interface CharacterView {
   lookAt(p: Vector3 | null): void;
   /** Mouth flaps while true. */
   setTalking(on: boolean): void;
-  /** Metres per second, so feet or wheels match the ground. */
-  setSpeed(v: number): void;
+  /** Metres per second, and radians per second turned to the left, so feet or wheels match the ground. */
+  setSpeed(v: number, turn?: number): void;
   update(dt: number): void;
   /** 0 = full detail, 1 = simple. */
   setDetail(level: 0 | 1): void;

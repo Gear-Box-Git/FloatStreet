@@ -5,7 +5,7 @@ import type { NavPoint } from './contracts';
 import { mayFallOut, meeting, rowBetween, sorry, temper } from './feelings';
 import { FALLBACK_GREETINGS, GREETINGS, pairKey, PEACE, TOPICS, type Topic } from './lines';
 import { angleTo, houseOf, navFor, resident, roomFor, type Chat, type Ctx, type Mind, type Script } from './mind';
-import { face, freeSpot, PACE, shift, standUp, turnTowards, wait, walkTo } from './moves';
+import { edgeOf, face, freeSpot, PACE, shift, sidle, STEP_IN, standUp, turnTowards, wait, walkTo } from './moves';
 import { fromItem, type HouseNav, type ItemBox } from './nav';
 import type { Pastime } from './quirks';
 import { factor } from './quirks';
@@ -65,9 +65,17 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     nav = navFor(c, m)!; box = nav.boxes.get(item);
     const again = houseOf(c, m.actor.house)?.items[item];
     if (!box || !again || moved(placed, again) || occupied(c, m, st.at)) return false;
-    if (st.sits) { yield* face(m, st.face); m.perch = { ...st.stand }; yield* shift(m, st.at, st.face); m.claim = { x: st.stand.x, z: st.stand.z }; } else yield* face(m, st.face);
-    const anim = o.anim ?? use.animFor?.(again.look.shape) ?? use.anim;
-    Object.assign(m.actor, { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) });
+    const anim = o.anim ?? use.animFor?.(again.look.shape) ?? use.anim, settled = { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) };
+    // With a table in front of the sofa they come at it from the side: edge along to the seat first, then sit.
+    if (st.sits && anim !== 'sleep' && Math.hypot(st.at.x - st.stand.x, st.at.z - st.stand.z) > STEP_IN && !stepsIn(use)) {
+      m.perch = { ...st.stand }; yield* sidle(m, { ...edgeOf(st.at, st.face), y: st.stand.y });
+      // Somebody quicker may have sat down, or it may have been taken from under their nose.
+      const here = houseOf(c, m.actor.house)?.items[item]; if (!here || moved(placed, here) || occupied(c, m, st.at)) { yield* standUp(c, m); return false; }
+    }
+    yield* face(m, st.face);
+    // Down they go as they step back, not once they are standing in the cushions. Into bed is by way of sitting up in it.
+    if (st.sits) { m.perch = { ...st.stand }; Object.assign(m.actor, settled, anim === 'sleep' ? { anim: 'sit-stretch' } : {}); yield* shift(m, st.at, st.face, anim === 'sleep' ? 1.1 : 0.7); m.claim = { x: st.stand.x, z: st.stand.z }; }
+    Object.assign(m.actor, settled);
     m.gain = { ...(o.gives ?? use.gives) };
     m.light = !o.busy && anim !== 'sleep'; m.asleep = anim === 'sleep';
     for (const [a, extra] of m.fx.flatMap((f) => Object.entries(f.likes ?? {}))) if (a === anim) m.gain.purpose = (m.gain.purpose ?? 0) + extra / 2;
@@ -306,7 +314,8 @@ export function* chat(c: Ctx, m: Mind, other: Id, topic?: string, ordered = fals
       const like = resident(c, m.id)!.bonds[o.id]?.like ?? 0, keen = Math.max(...[m, o].map((q) => Math.max(0, ...q.fx.map((f) => f.hugs ?? 0))));
       const back = { x: m.actor.x, z: m.actor.z, y: m.actor.y }, d = angleTo(o.actor, m.actor);
       const near = { x: o.actor.x + Math.sin(d) * 0.4, z: o.actor.z + Math.cos(d) * 0.4, y: m.actor.y }, nav = navFor(c, m);
-      const close = !stays() && !m.wheels && !o.wheels && like > 35 && (!nav || nav.clearance(near, false) > 0) && c.rand() < keen;
+      // They may have been called apart while they talked. Nobody is dragged across the room for a hug.
+      const close = Math.hypot(o.actor.x - m.actor.x, o.actor.z - m.actor.z) < 1.9 && !stays() && !m.wheels && !o.wheels && like > 35 && (!nav || nav.clearance(near, false) > 0) && c.rand() < keen;
       if (close) {
         yield* shift(m, near, angleTo(m.actor, o.actor), 0.5);
         m.actor.anim = o.actor.anim = 'hug'; m.actor.doing = `Hugging ${name}`;

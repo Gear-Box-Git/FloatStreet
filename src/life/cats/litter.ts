@@ -3,6 +3,7 @@ import { Group, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, Vecto
 import { look as makeLook } from '@/data/palette';
 import type { Game } from '@/core/game';
 import type { Cat, Id } from '@/core/types';
+import { glide } from '@/core/glide';
 import { turnGap } from '@/sim/mind';
 import { navOf } from '@/sim/nav';
 import { thumbStyles, type WorldService } from '@/world/contracts';
@@ -10,7 +11,7 @@ import type { Herd } from './herd';
 import type { Puss } from './puss';
 import { CatView } from './view';
 
-interface Live { view: CatView; house: Id | null | undefined; x: number; y: number; z: number; heading: number; look: number; target: Vector3 | null; coat: string; collar: unknown; fish: Mesh | null }
+interface Live { view: CatView; house: Id | null | undefined; x: number; y: number; z: number; heading: number; /** Where it was last frame. */ to: { x: number; y: number; z: number; heading: number }; look: number; target: Vector3 | null; coat: string; collar: unknown; fish: Mesh | null }
 /** Beyond this a cat is drawn simply, and further still not at all. */
 const NEAR = 24, FAR = 85;
 const at = new Vector3(), eye = new Vector3(), screen = new Vector3();
@@ -50,7 +51,7 @@ export class Litter {
       const cat = cats[p.id]; if (!cat) continue;
       const l = this.live.get(p.id), distance = this.away(p, camera, world), seen = distance < FAR && this.seen(p, world);
       if (!seen) { if (l) { l.view.root.visible = false; if (l.fish) l.fish.visible = false; l.house = undefined; } continue; }
-      if (!l) { if (budget-- > 0) this.live.set(p.id, { view: new CatView(p.id, cat.coat, cat.chose ? cat.look : null), house: undefined, x: p.x, y: p.y, z: p.z, heading: p.heading, look: 0, target: null, coat: cat.coat, collar: cat.look, fish: null }); continue; }
+      if (!l) { if (budget-- > 0) this.live.set(p.id, { view: new CatView(p.id, cat.coat, cat.chose ? cat.look : null), house: undefined, x: p.x, y: p.y, z: p.z, heading: p.heading, to: { x: p.x, y: p.y, z: p.z, heading: p.heading }, look: 0, target: null, coat: cat.coat, collar: cat.look, fish: null }); continue; }
       this.follow(l, p, cat, distance, dt, world);
     }
   }
@@ -69,8 +70,10 @@ export class Litter {
     root.visible = true;
     if (l.coat !== cat.coat) view.setCoat(l.coat = cat.coat);
     view.setCollar(cat.chose ? cat.look : null);
-    const far = moved || Math.hypot(p.x - l.x, p.z - l.z) > 1.4, quick = p.anim === 'jump' ? 40 : 16, k = far ? 1 : 1 - Math.exp(-dt * quick), kh = far ? 1 : 1 - Math.exp(-dt * 10);
-    l.x += (p.x - l.x) * k; l.y += (p.y - l.y) * k; l.z += (p.z - l.z) * k; l.heading += turnGap(l.heading, p.heading) * kh;
+    const far = moved || Math.hypot(p.x - l.x, p.z - l.z) > 1.4, quick = p.anim === 'jump' ? 40 : 16, h = l.to.heading;
+    if (far || dt <= 0) Object.assign(l, { x: p.x, y: p.y, z: p.z, heading: p.heading });
+    else { l.x = glide(l.x, l.to.x, p.x, quick, dt); l.y = glide(l.y, l.to.y, p.y, quick, dt); l.z = glide(l.z, l.to.z, p.z, quick, dt); l.heading = h + glide(turnGap(h, l.heading), 0, turnGap(h, p.heading), 10, dt); }
+    l.to = { x: p.x, y: p.y, z: p.z, heading: p.heading };
     root.position.set(l.x, l.y, l.z); root.rotation.y = l.heading;
     view.calm = this.game.store.state.settings.reduceMotion; view.setDetail(distance < NEAR ? 0 : 1);
     view.setSide(p.side); view.setManner(p.tailUp, p.place?.draw === 'rail'); view.setSpeed(p.speed); view.setPart(p.part); view.play(p.anim);

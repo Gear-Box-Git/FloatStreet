@@ -13,6 +13,9 @@ const HANDS: Record<Hand, [number, number, number, number, number, number]> = {
   soft: [0.22, 0.32, 0.36, 0.46, 0.1, 0.2], open: [-0.06, 0.08, -0.02, 0.1, -0.2, 0], fist: [1.35, 1.5, 1.4, 1.55, 0.55, 0.7], point: [0, 0.06, 1.35, 1.5, 0.5, 0.6], hold: [0.85, 0.95, 0.95, 1.05, 0.35, 0.45], flat: [0.02, 0.05, 0.04, 0.06, 0.05, 0.05],
 };
 
+/** Everything from the shoulders up. */
+const UPPER = BONE_NAMES.map((n) => /^(neck|head|jaw|eye|clav|swing|upper|fore|twist|hand|thumb|index|grip)/.test(n));
+
 /** One frame of body language: a turn for every bone plus where the hips are. Starts each frame standing at ease. */
 export class Poser {
   readonly q: Quaternion[] = BONE_NAMES.map(() => new Quaternion());
@@ -68,8 +71,8 @@ export class Poser {
     const p = o.palm ?? 0; this.more(`fore${s}`, 0, -p * k * 0.3); this.turn(`twist${s}`, 0, -p * k * 0.7); this.turn(`hand${s}`, 0, 0, -(o.wrist ?? 0) * k);
   }
   copy(o: Poser): void { o.q.forEach((x, i) => this.q[i].copy(x)); this.hips.copy(o.hips); }
-  /** Move part of the way to another pose. */
-  toward(o: Poser, t: number): void { o.q.forEach((x, i) => this.q[i].slerp(x, t)); this.hips.lerp(o.hips, t); }
+  /** Move part of the way to another pose, the arms and head by their own amount. */
+  toward(o: Poser, t: number, upper = t): void { o.q.forEach((x, i) => { const k = UPPER[i] ? upper : t; if (k > 0) this.q[i].slerp(x, k); }); this.hips.lerp(o.hips, t); }
   apply(bones: Bone[]): void { bones.forEach((b, i) => b.quaternion.copy(this.q[i])); bones[B.hips].position.copy(this.hips); }
 }
 export { WHEEL };

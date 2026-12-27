@@ -156,6 +156,8 @@ export class Sim implements SimService, Ctx {
   interrupt(m: Mind): void {
     const { script, aside, settle } = m;
     m.script = null; m.aside = null; m.settle = null; m.kind = 'auto';
+    if (m.v > 0.1) m.coast = { v: m.v, at: this.time };
+    if (m.perch && m.actor.using) m.rest = { using: m.actor.using, anim: m.actor.anim };
     aside?.return(false); script?.return(false);
     Object.assign(m, { gain: {}, light: true, asleep: false, gait: 'walk', v: 0, moving: false, pause: 0 });
     m.actor.speed = 0; m.actor.anim = 'idle'; m.actor.using = null;
@@ -167,7 +169,10 @@ export class Sim implements SimService, Ctx {
     if (m.script) {
       const script = m.script;
       let end: IteratorResult<void, boolean>;
-      try { end = script.next(dt); } catch (err) { console.error(`${m.id} lost their train of thought`, err); end = { done: true, value: false }; }
+      try {
+        // A new script spends its first turn making up its mind. Somebody already walking cannot wait for that.
+        const walking = !!m.coast; end = script.next(dt); if (walking && !end.done && m.script === script) end = script.next(dt);
+      } catch (err) { console.error(`${m.id} lost their train of thought`, err); end = { done: true, value: false }; }
       if (!end.done || m.script !== script) return;
       const settle = m.settle, ordered = m.kind === 'order';
       m.script = null; m.settle = null; m.kind = 'auto'; m.light = true; m.actor.speed = 0; m.actor.anim = 'idle';

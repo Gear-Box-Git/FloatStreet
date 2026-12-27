@@ -13,8 +13,8 @@ export type Stance = 'stand' | 'sit' | 'chair' | `walk${number}` | `do:${Anim}`;
 export interface Flat { p: Float32Array; index: ArrayLike<number>; tag: Uint8Array | number; /** By point: 0 trunk, 1 left arm, 2 right arm. */ limb: Uint8Array }
 /** Every mesh with its bones applied. `walk0.25` is a quarter of the way through a stride, and `do:wave` is a wave at `t` seconds. */
 export function posed(b: Built, r: Resident, stance: Stance, t = 1): Flat[] {
-  const { m, rig } = b, p = new Poser(m, rig), walk = stance.startsWith('walk') ? Number(stance.slice(4)) : null, leg = m.hip[1];
-  pose(p, (stance.startsWith('do:') ? stance.slice(3) : walk !== null ? 'walk' : stance === 'stand' ? 'idle' : 'sit') as Anim, { m, t, now: t, seed: 0.3, speed: walk !== null && stance !== 'chair' ? 1.2 : 0, way: (walk ?? 0) * leg * 1.7, walk: r.walk, posture: stance === 'sit' || stance === 'chair' ? stance : 'stand', seat: 0.45, cane: false, elder: m.elder, child: m.child });
+  const { m, rig } = b, p = new Poser(m, rig), walk = stance.startsWith('walk') ? Number(stance.slice(4)) : null;
+  pose(p, (stance.startsWith('do:') ? stance.slice(3) : walk !== null ? 'walk' : stance === 'stand' ? 'idle' : 'sit') as Anim, { m, t, now: t, seed: 0.3, speed: walk !== null && stance !== 'chair' ? 1.2 : 0, way: 0, step: walk ?? 0, walk: r.walk, posture: stance === 'sit' || stance === 'chair' ? stance : 'stand', seat: 0.45, cane: false, elder: m.elder, child: m.child });
   const at = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), M = rig.names.map((n, i) => { p.world(n, at, q); return new Matrix4().compose(at, q, one).multiply(rig.bind[i].clone().invert()).elements; });
   return b.parts.map(({ key, geometry: g }) => {
     const P = g.attributes.position.array, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array, out = new Float32Array(P.length);
