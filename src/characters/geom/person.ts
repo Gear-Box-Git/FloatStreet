@@ -16,13 +16,15 @@ export const LIMIT = 13800, CHAIR = 3200;
 export const TAGS = ['skin', 'hair', 'beard', 'hat', 'scarf', 'top', 'coat', 'legs', 'shoes', 'glasses', 'dress', 'aid'] as const;
 export type Tag = (typeof TAGS)[number];
 export interface Part { /** `people:skin` or `art:fabric|stripe`. */ key: string; geometry: BufferGeometry }
-export interface Built { parts: Part[]; m: Measures; rig: Rig }
+export interface Built { parts: Part[]; m: Measures; rig: Rig; /** Triangles before any were thinned out. */ raw: number }
 
 const defaults = (d?: Customisable) => Object.fromEntries((d?.sliders ?? []).map((s) => [s.id, s.def]));
 export const outfitOf = (r: Resident): Outfit => r.outfits[r.wearing] ?? r.outfits.everyday ?? {};
 /** Layers that show, outermost first, so what they cover can be left out. */
 const ORDER: ClothingLayer[] = ['scarf', 'coat', 'dress', 'top', 'legs', 'shoes', 'hat', 'glasses'];
 const LEVEL: Record<ClothingLayer, number> = { scarf: 0, coat: 0.016, dress: 0, top: 0.004, legs: 0, shoes: 0, hat: 0, glasses: 0 };
+/** Layers of cloth on the body, which have to stay inside one another. */
+const WORN = new Set<ClothingLayer>(['scarf', 'coat', 'dress', 'top', 'legs']);
 
 /** Tops that need room under a coat, and tops that have to lie flat under a bib. */
 const THICK: Record<string, number> = { 'top-jumper': 0.008, 'top-hoodie': 0.01, 'top-waistcoat': 0.009, 'top-sailor': 0.004 };
@@ -47,8 +49,10 @@ export function buildPerson(r: Resident): Built {
   if (out.shoes && garments.find(out.shoes.def)?.tuck) order = ['shoes', ...order.filter((l) => l !== 'shoes')];
   for (const layer of order) {
     const p = out[layer]; if (!p || hides.has(layer) || !garments.has(p.def)) continue;
-    const def = clothing.get(p.def); t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = layer !== 'top' || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
+    const def = clothing.get(p.def); t.open(); t.tucked = layer === 'top' && bib && FLAT.has(p.def); t.under = (layer !== 'top' && layer !== 'dress') || !out.coat || hides.has('coat') ? '' : out.coat.def === 'coat-apron' ? 'apron' : 'coat'; t.begin(p.look, defaults(def), def.printSlot ?? 1, TAGS.indexOf(layer), LEVEL[layer] + (layer === 'coat' ? Math.max(THICK[out.top?.def ?? ''] ?? 0, bib ? 0.01 : 0) : layer === 'scarf' ? (out.coat ? 0.034 : out.top ? 0.022 : 0.004) : 0)); garments.get(p.def).cut(t); t.end();
+    if (WORN.has(layer)) t.shut(layer === 'legs' && !bib);
   }
+  for (const b of t.bufs.values()) b.drop();
 
   for (const a of r.aids) if (garments.has(a.def)) { t.begin(a.look, {}, 1, TAGS.indexOf('aid'), 0); garments.get(a.def).cut(t); t.end(); }
 
@@ -87,5 +91,5 @@ export function buildPerson(r: Resident): Built {
   if (over > 0) { const sum = big.reduce((n, p) => n + count(p), 0); for (const p of big) thin(p.geometry, Math.floor(count(p) * (1 - over / sum)), p.key === 'people:skin' ? (y, z) => y > m.chin[1] - 0.01 && z > m.chin[2] : undefined); }
   // Skin has little to spare once the face is kept, so in the busiest outfits the cloth gives up the rest.
   for (let i = 0; i < 3; i++) { const cloth = parts.filter((p) => p.key.startsWith('art:') && count(p) > 600), more = parts.reduce((n, p) => n + count(p), 0) - room, sum = cloth.reduce((n, p) => n + count(p), 0); if (more > 0 && sum) for (const p of cloth) thin(p.geometry, Math.floor(count(p) * (1 - more / sum))); }
-  return { parts, m, rig };
+  return { parts, m, rig, raw: all };
 }

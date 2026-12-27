@@ -97,8 +97,9 @@ export function tail(t: Tailor, p: Panel, y1: number, o: TailCut): number[][][] 
     if (y < m.crotch + 0.06) for (const s of SIDES) for (let c = 0; c < LC; c += 2) see(t.limb('leg', s, Math.max(y, m.ankle), c).p); return best;
   };
   const y0 = top.reduce((s, i) => s + V[i].p[1] / top.length, 0), hold = new Array<number>(N).fill(0), size: ((a: number) => number)[] = [];
+  const us = t.rowsBy(Array.from({ length: n + 1 }, (_, i) => num(y0, y1, i / n))).map((y) => (y0 - y) / (y0 - y1));
   for (let i = 0; i <= n; i++) {
-    const y = num(y0, y1, i / n); for (let k = 0; k < N; k++) hold[k] = Math.max(hold[k] * (y < m.crotch ? 1 : 0.985), reach(y, (k / N) * Math.PI * 2));
+    const y = num(y0, y1, us[i]); for (let k = 0; k < N; k++) hold[k] = Math.max(hold[k] * (y < m.crotch ? 1 : 0.985), reach(y, (k / N) * Math.PI * 2));
     const now = Array.from({ length: N }, (_, k) => supportToRadius(hold, k, N)); size.push((a) => { const f = (((a / (Math.PI * 2)) % 1) + 1) % 1 * N, k = Math.floor(f); return num(now[k % N], now[(k + 1) % N], f - k); });
   }
   const cuts = [...(o.slits ?? [])], lo = o.split ? 1 : 0, hi = o.split ? TC - 1 : TC, stops = [lo, ...cuts, hi];
@@ -107,7 +108,7 @@ export function tail(t: Tailor, p: Panel, y1: number, o: TailCut): number[][][] 
   const segs = runs.map(([from, to], s) => {
     const rows: number[][] = [[]]; for (let c = from; c <= to; c++) rows[0].push(b.v([...V[top[c]].p] as V3, V[top[c]].c, V[top[c]].w, V[top[c]].uv, V[top[c]].ink));
     for (let i = 1; i <= n; i++) {
-      const u = i / n, row: number[] = [];
+      const u = us[i], row: number[] = [];
       for (let c = from; c <= to; c++) {
         const g = at(c), first = V[top[c]].p, y = num(first[1], y1 - (o.dip?.(g.a) ?? 0), u); let a = g.a;
         const edge = Math.min(c === from && (o.split || s > 0) ? 0 : c - from + (o.split || s > 0 ? 0 : 99), to - c + (o.split || s < stops.length - 2 ? 0 : 99)), away = c - from < to - c ? 1 : -1;
@@ -119,7 +120,7 @@ export function tail(t: Tailor, p: Panel, y1: number, o: TailCut): number[][][] 
       }
       rows.push(row);
     }
-    b.sheet(rows, true); return rows;
+    t.face(b, () => b.sheet(rows, true)); return rows;
   });
   // Legs high under a skirt can go. Near the hem they stay, because sitting down shows them, and so do hips beside a slit.
   const lim = y1 + 0.2 * m.k; if (!o.spans) t.hide((q, y, c) => { if (q !== 'legL' && q !== 'legR') return q === 'torso' && t.torso(y, c).p[1] < y0; return y > lim && y < y0 && (!cuts.length || Math.abs(Math.cos(((c + 2) / LC) * Math.PI * 2)) < 0.5); });

@@ -43,8 +43,8 @@ garments.add(
   } },
   { id: 'top-waistcoat', cut(t) {
     const deep = num(0.86, 0.58, t.s('open')), base = t.level, line = vee(t, -0.017, deep, { q1: 1.075, bow: 0.006 }), ink: Ink = { colour: 0, print: true }, hem = num(0.3, 0.12, t.s('length'));
-    t.level = base + (t.tucked ? 0.004 : 0.011);
-    const w = t.trunk({ hem, neck: () => 1.075, ease: 0.006, flare: 0.004, taut: 0.8, drape: 0.35, folds: 0.001, ink, rows: 9, split: { left: line, right: (q) => -line(q), over: 1, lap: 0.0055 } }), e = rim(w), V = w.buf.verts;
+    t.level = base + (t.tucked ? 0.004 : t.under === 'coat' ? 0.0065 : 0.011);
+    const w = t.trunk({ hem, neck: () => (t.under === 'coat' ? 1.05 : 1.075), ease: 0.006, flare: 0.004, taut: 0.8, drape: 0.35, folds: 0.001, ink, rows: 9, split: { left: line, right: (q) => -line(q), over: 1, lap: 0.0055 } }), e = rim(w), V = w.buf.verts;
     // Two points at the front hem.
     for (const c of [1, 2, 3, 4, 5, 6]) for (const s of [c, 36 - c]) { const v = V[w.rows[0][s]].p; v[1] -= 0.03 * t.m.k * Math.max(0, 1 - Math.abs(Math.abs(v[0]) / t.m.g - 0.035) / 0.05); }
     ribbon(t, w.buf, e, { width: 0.011, lift: 0.0018, ink: { colour: 0, shade: -0.16 } }); t.hem(w.buf, w.rows[0], w.rows[1], { colour: 0 }, 0.005); for (const s of [0, 1] as const) armhole(t, w, s, { width: 0.011, lift: 0.002, ink: { colour: 0, shade: -0.16 } });
@@ -59,7 +59,7 @@ garments.add(
     const ink: Ink = { colour: 0, print: true }, sl = num(0.3, 0.98, t.s('sleeve') ** 1.3), wide = t.s('collar'), p = t.trunk({ hem: num(0.3, 0.04, t.s('length')), even: true, neck: crew(1.0, 1.09), ease: 0.01, flare: 0.012, taut: 0.75, drape: 0.6, folds: 0.003, ink });
     t.hem(p.buf, p.rows[0], p.rows[1], { colour: 0 }); ribbon(t, p.buf, neckEdge(p), { width: 0.008, lift: 0.0015, ink: { colour: 1 } });
     sleeves(t, p, { to: sl, ease: 0.009, end: sl < 0.6 ? 0.012 : 0, loose: sl > 0.6 ? (u) => 0.006 * Math.sin(Math.PI * u) : undefined, folds: 0.0018, ink, cuff: { width: 0.024, ink: { colour: 1 }, lift: 0.0022 } });
-    sailorCollar(t, wide, t.tucked ? 0.0095 : 0.0165);
+    sailorCollar(t, wide, t.under === 'coat' ? 0.003 : t.tucked ? 0.0095 : 0.0165);
     if (!t.tucked) knotScarf(t, p.at(0, yq(t, 0.775), 0.016).p, { colour: 2 });
   } },
 );
