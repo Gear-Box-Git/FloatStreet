@@ -31,6 +31,8 @@ const listeners = (g: Game) => [...(g.bus as unknown as { handlers: Map<string, 
 
 /** A way up may stand in something's way: the tools allow it and say so. */
 const WAY = /^The (steps|ramp|hoist) (are|is) in the way/;
+/** Nor is a neighbour's picture taken down when a doorway opens behind it. */
+const HANGS = /^There is (a doorway|a window|no wall) there/;
 /** Everything wrong with a save, in words. */
 export function troubles(s: Readonly<GameState>): string[] {
   const out: string[] = [], bad = (v: unknown, path: string): void => {
@@ -48,7 +50,7 @@ export function troubles(s: Readonly<GameState>): string[] {
       if (i.at.kind === 'room' && !h.rooms[i.at.id]) out.push(`${h.id}: ${i.def} ${k} is in a room that has gone`);
       if (i.on && !h.items[i.on]) out.push(`${h.id}: ${i.def} ${k} stands on something that has gone`);
       if (restingOn(h, k).some((q) => q.on === k && (q.at.kind !== i.at.kind || (q.at.kind === 'room' && i.at.kind === 'room' && q.at.id !== i.at.id)))) out.push(`${h.id}: something on ${k} was left behind`);
-      if (i.at.kind !== 'room' || h.rooms[i.at.id]) { const no = itemProblem(h, i); if (no && !WAY.test(no)) out.push(`${h.id}: ${i.def} ${k}: ${no}`); }
+      if (i.at.kind !== 'room' || h.rooms[i.at.id]) { const no = itemProblem(h, i); if (no && !WAY.test(no) && !(h.owner !== 'player' && i.wall && HANGS.test(no))) out.push(`${h.id}: ${i.def} ${k}: ${no}`); }
     }
   }
   for (const r of Object.values(s.residents)) {
@@ -60,7 +62,7 @@ export function troubles(s: Readonly<GameState>): string[] {
 
 export interface Report { trouble: Map<string, string>; done: Record<string, number>; refused: Record<string, number>; questsDone: string[]; day: number; endings: string[]; listeners: number[]; onJetty: Record<string, number>; snaps: string[] }
 
-export async function soak(seed: number, days: number, tell: (s: string) => void = () => {}): Promise<Report> {
+export async function soak(seed: number, days: number, tell: (s: string) => void = () => {}, peek?: (s: Readonly<GameState>, tag: string) => void): Promise<Report> {
   const rand = rng(seed), pick = <T,>(l: readonly T[]): T => l[Math.floor(rand() * l.length)], chance = (p: number) => rand() < p;
   const out: Report = { trouble: new Map(), done: {}, refused: {}, questsDone: [], day: 0, endings: [], listeners: [], onJetty: {}, snaps: [] };
   const vault = new MemoryVault();
@@ -182,7 +184,7 @@ export async function soak(seed: number, days: number, tell: (s: string) => void
           const h = s().houses['oda-house'], way = pick(['hoist', 'move', 'ramp'] as const);
           game.setMode('build', { house: 'oda-house', task: way }); game.store.clearHistory();
           if (way === 'move') for (const r of Object.values(h.rooms)) { if (r.raised) send('room.raise', { house: 'oda-house', room: r.id, raised: false }); } else { tools().designAccess('oda-house', way); check(`design ${way}`); }
-          await run(2); game.setMode('live'); await run(3);
+          await run(2); game.setMode('live'); await run(3); peek?.(s(), way);
         } else if (step?.talk) { qs().startTalk(step.talk.with); await run(45); if (qs().talk()) await converse(); }
         else qs().follow();
       }

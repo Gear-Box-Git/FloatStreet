@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import { fileURLToPath } from 'node:url';
-import { licences } from './tools/licences';
+import { licences } from './tools/licences.ts';
 
 export default defineConfig({
   base: './',

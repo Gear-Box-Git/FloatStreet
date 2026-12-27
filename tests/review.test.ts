@@ -4,7 +4,11 @@ import { play } from './support/play';
 import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
 import { buildSystem } from '@/build';
+import { findItemSpot } from '@/build/aim';
+import { itemProblem } from '@/build/rules';
+import { Store } from '@/core/store';
 import type { Id } from '@/core/types';
+import { items } from '@/data/defs';
 import { questsSystem } from '@/quests';
 import { simSystem } from '@/sim';
 import { navOf } from '@/sim/nav';
@@ -23,6 +27,19 @@ describe('people', () => {
     await p.run(5); expect(ellis.using?.item).toBe(chair);
     const nav = navOf(p.s.houses.home), free = () => ellis.house === 'home' && nav.areaOf(nav.nearest(ellis, false, 1)!, false) === nav.areaOf(nav.landing(false)!, false);
     await p.run(400, free); expect(free()).toBe(true);
+  });
+});
+
+describe('walls', () => {
+  it('does not leave a picture hanging across a new doorway', () => {
+    const s = newGame(), h = s.houses.home; h.raft.maxRooms = 6; s.shells = 9999; h.items = {}; h.rooms = { 'home.living': { ...h.rooms['home.living'], openings: {} } };
+    const store = new Store(s), blocked = () => Object.values(store.state.houses.home.items).filter((i) => itemProblem(store.state.houses.home, i));
+    // Pictures all along the back wall, wherever the way through turns out to be.
+    for (let n = 0; n < 14; n++) { const d = items.get('picture-abstract'), at = findItemSpot(store.state.houses.home, { id: `p${n}`, def: d.id, look: d.look, at: { kind: 'deck' }, x: 0, y: 0, z: 0, rot: 0 }, 'home.living', 0); if (at) store.dispatch('item.add', { house: 'home', item: at }); }
+    const had = Object.keys(store.state.houses.home.items).length; expect(had).toBeGreaterThan(2); expect(blocked()).toEqual([]);
+    expect(store.dispatch('room.add', { house: 'home', def: 'bedroom', furnished: false, x: 1, z: 1, rot: 0, level: 0, raised: false }).ok).toBe(true);
+    expect(blocked()).toEqual([]);
+    expect(Object.keys(store.state.houses.home.items).length + Object.keys(store.state.storage).length).toBe(had);
   });
 });
 
