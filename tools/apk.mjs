@@ -6,6 +6,7 @@
  * Android's debug key, and then says so in the file name. See docs/RELEASING.md.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -47,4 +48,5 @@ ${file}
   Android      ${find(about, /(?:minSdkVersion|sdkVersion):'(\d+)'/)} and up, made for ${find(about, /targetSdkVersion:'(\d+)'/)}
   permissions  ${asks.filter((p) => !p.startsWith('com.gearboxgit')).join(', ') || 'none'}
   signed by    ${find(signed, /certificate DN: (.+)/)}${debugKey ? '  (debug key: fine to try, not to publish)' : ''}
-  fingerprint  ${find(signed, /certificate SHA-256 digest: (\w+)/)}`);
+  fingerprint  ${find(signed, /certificate SHA-256 digest: (\w+)/)}
+  file sha256  ${createHash('sha256').update(readFileSync(file)).digest('hex')}`);
