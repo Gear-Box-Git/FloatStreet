@@ -28,6 +28,7 @@ function listen(): void {
   b.on('lemon.grew', (e) => { const done = e.stage === 4, def = items.find(done ? 'first-lemon' : 'theo-lemon-tree'); tell({ who: 'theo', title: done ? 'The harbour’s first lemon' : 'News of the lemon', text: done ? `${e.text} You get the first slice, as promised. The rest of it is in your chest, under glass, and there’s a queue.` : e.text, icon: 'lemon', long: true, item: def && { def: def.id, look: done ? def.look : { ...def.look, shape: { ...def.look.shape, growth: e.stage / 4 } } } }); });
   b.on('postcard', (e) => tell({ who: e.resident, title: `A postcard from ${e.place}`, text: `${e.text} ${nameOf(e.resident)}`, icon: 'letter', long: true }));
   b.on('voyage.left', (e) => tell({ who: e.resident, title: `Bon voyage, ${nameOf(e.resident)}`, text: 'They waved until they were a dot, and then the dot waved. There’s a bell in the chest for the mantelpiece, and they’ve promised to write.', icon: 'suitcase', long: true }));
+  b.on('voyage.back', (e) => { const def = items.find('made-parrot'); tell({ who: e.resident, title: `${nameOf(e.resident)} is coming home`, text: 'That’s the launch now, with somebody standing up in it. They’ve brought you a parrot. It’s wood, and it still looks as if it cheats at cards.', icon: 'suitcase', long: true, item: def && { def: def.id, look: def.look } }); });
   b.on('voyage.asks', (e) => { if (game.mode.id === 'live' && !panel.value && !game.services.find('quests')?.talk()) openPanel('voyage', { resident: e.resident }); });
   b.on('game.loaded', () => { queue.value = []; });
 }
@@ -69,7 +70,7 @@ function Voyage({ args, close }: { args: Record<string, string>; close: () => vo
   return <Modal title={`${r.name} has been looking at charts`} onClose={close} class="folk voyage">
     <div class="fk-voyage"><Portrait r={r} /><div class="grow">
       <p class="fk-said">“There’s a boat going a long way round, and they’ve a berth with a window. I’d like to see it all once. But I like it here as well. What do you think?”</p>
-      <p class="note">If {r.name} stays, that’s settled, and it won’t come up again. If they go, there’ll be a proper send-off, a keepsake, and postcards. They won’t come back to live here.</p></div></div>
+      <p class="note">If {r.name} stays, that’s settled, and it won’t come up again. If they go, there’ll be a proper send-off, a keepsake, and postcards. They’ll be home again in about six weeks.</p></div></div>
     {no && <p class="fk-why"><Icon name="home" size={20} /><span>{no}</span></p>}
     <div class="fk-choice"><Btn class="chip coral" icon="home" size={20} onClick={() => say(false)}>Stay with us</Btn><Btn class="chip" icon="suitcase" size={20} disabled={!!no} onClick={() => say(true)}>Bon voyage</Btn></div>
     <Btn class="link" onClick={close}>Let me think about it</Btn>

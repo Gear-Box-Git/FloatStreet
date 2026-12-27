@@ -3,6 +3,7 @@ import type { CommandMap, CommandType } from '@/core/store';
 import type { Access, Exterior, GameState, House, Look } from '@/core/types';
 import { accessStyles, floorStyles, items, openings, porches, railings, rooms, roofs, sidings, wallStyles, type Customisable, type StyleDef } from '@/data/defs';
 import type { Registry } from '@/core/registry';
+import { EMBLEMS, emblemOf, withEmblem } from '@/data/emblems';
 import { openingAt } from './openings';
 
 /** A command ready to send. */
@@ -33,7 +34,8 @@ export const EXTERIOR: Record<Part, { name: string; parts: [string, string, stri
 export const partOf = (key: keyof Exterior): Part => key.replace(/Look$/, '') as Part;
 
 export function exteriorTarget(house: House, part: Part): Target {
-  const e = EXTERIOR[part], look = house.exterior[`${part}Look`], style = part === 'hull' || part === 'flag' ? part : house.exterior[part];
+  if (part === 'flag') return flagTarget(house);
+  const e = EXTERIOR[part], look = house.exterior[`${part}Look`], style = part === 'hull' ? part : house.exterior[part];
   const found = e.registry?.find(style) ?? (part === 'deck' ? floorStyles.find(style) : undefined);
   return {
     key: `${house.id}:${part}`, title: found?.name ?? e.name, def: found ?? plain(style, e.name, e.parts, look), look, owned: true, kind: part,
@@ -42,6 +44,14 @@ export function exteriorTarget(house: House, part: Part): Target {
     // The colours the player chose stay on when the style changes.
     restyle: e.registry && ((id) => ({ type: 'exterior.set', args: { house: house.id, patch: { [part]: id } } })),
   };
+}
+
+/** The house's own pennant. Its styles are the emblems, and any print can go behind them. */
+function flagTarget(house: House): Target {
+  const look = house.exterior.flagLook, set = (flagLook: Look): Order => ({ type: 'exterior.set', args: { house: house.id, patch: { flagLook } } });
+  const styles = EMBLEMS.map((e): Customisable => ({ ...plain(e.id, e.name, EXTERIOR.flag.parts, look), printable: true })), on = emblemOf(house);
+  // A finish from somewhere else says nothing about the emblem, so keep whichever is flying.
+  return { key: `${house.id}:flag`, title: `${on.name} pennant`, def: styles.find((d) => d.id === on.id)!, look, owned: true, kind: 'flag', styles, paint: (l) => set(withEmblem(l, on.id)), restyle: (id) => set(withEmblem(look, id)) };
 }
 
 const ACCESS_PARTS: Record<Access['kind'], [string, string, string]> = { steps: ['Treads', 'Sides', 'Rail'], ramp: ['Boards', 'Rails', 'Edge'], hoist: ['Platform', 'Frame', 'Motor'] };

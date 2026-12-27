@@ -4,6 +4,7 @@ import { createPortal } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { House, Look, Resident } from '@/core/types';
 import { stamped } from '@/art/prints';
+import { emblemOf, LINE } from '@/data/emblems';
 import { hexOf } from '@/data/palette';
 import { game, pushBack, tap } from './ctx';
 import { Icon } from './icons';
@@ -152,6 +153,13 @@ export function FlagTag({ flag, class: c, mark = true }: { flag: FlagId; class?:
   return <svg class={`flag ${c ?? ''}`} viewBox="0 0 36 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h36l-6.5 12L36 24H0z" fill={f.cloth} />{mark && <g fill={f.mark} stroke={flag === 'waves' ? f.mark : 'none'}>{MARKS[flag]}</g>}</svg>;
 }
 
+/** The house's own pennant, for the end of the little house's deck. */
+function Pennant({ h }: { h: House }) {
+  const l = h.exterior.flagLook, e = emblemOf(h), [cloth, mark, pole] = l.c.map(hexOf);
+  return <><path d="M7 6h1.8v60H7z" fill={pole} stroke="#0002" stroke-width=".4" /><path d="M8.8 7 35 11.5v7L8.8 23z" fill={cloth} />
+    <g transform="translate(10.5 9.2) scale(.116)"><path d={e.fill} fill={mark} />{e.line && <path d={e.line} fill="none" stroke={mark} stroke-width={LINE} stroke-linecap="round" />}{e.cut && <path d={e.cut} fill={cloth} />}{e.over && <path d={e.over} fill={mark} />}</g></>;
+}
+
 /** A house drawn from its own colours, for the harbour list. */
 export function MiniHouse({ h }: { h: House }) {
   const e = h.exterior, wall = hexOf(e.sidingLook.c[0]), trim = hexOf(e.sidingLook.c[2]), roof = hexOf(e.roofLook.c[0]);
@@ -160,6 +168,6 @@ export function MiniHouse({ h }: { h: House }) {
   return <svg class="mini-house" viewBox="0 0 120 84" aria-hidden="true">
     <path d="M30 32h60v34H30z" fill={wall} />{top}<path d="M30 40h60M30 46h60M30 52h60M30 58h60" stroke="#0001" stroke-width="1" />
     <path d="M40 46h12v20H40z" fill={door} stroke={trim} stroke-width="2" /><path d="M62 44h20v14H62z" fill="#2c4356" stroke={trim} stroke-width="2.4" /><path d="M72 44v14M62 51h20" stroke={trim} stroke-width="1.4" />
-    <path d="M10 66h100v4H10z" fill={hexOf(e.deckLook.c[0])} /><path d="M10 70h100l-3 9H13z" fill={hexOf(e.hullLook.c[0])} /><path d="M10 69.5h100v2.2H10z" fill={hexOf(e.hullLook.c[1])} />
+    <Pennant h={h} /><path d="M10 66h100v4H10z" fill={hexOf(e.deckLook.c[0])} /><path d="M10 70h100l-3 9H13z" fill={hexOf(e.hullLook.c[0])} /><path d="M10 69.5h100v2.2H10z" fill={hexOf(e.hullLook.c[1])} />
   </svg>;
 }

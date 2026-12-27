@@ -126,7 +126,7 @@ export class BuiltHouse implements HouseView {
     // stays in pieces, since only the piece being changed is made again.
     if (!open && house.owner !== 'player') need('whole', [house.rooms, house.raft, house.access, x, ...sorted.deck, ...sorted.roof], (m) => { raft(m); buildAccess(m, house); deck(m); buildShell(m, this.art, house, layout, 'roof'); roof(m); }, false, false, true);
     else {
-      need('raft', [house.rooms, house.raft, house.access, x.deck, x.deckLook, x.hullLook, x.railing, x.railingLook], raft);
+      need('raft', [house.rooms, house.raft, house.access, x.deck, x.deckLook, x.hullLook, x.railing, x.railingLook, x.flagLook.c[2]], raft);
       need('access', [house.access], (m) => buildAccess(m, house));
       need('deck', sorted.deck, deck);
       if (!open || level === 1) need(open ? 'shell under' : 'shell', [house.rooms, house.raft, house.access, x], (m) => buildShell(m, this.art, house, layout, open ? 'ground' : 'roof'));

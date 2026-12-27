@@ -1,4 +1,5 @@
 import type { House } from '@/core/types';
+import { emblemValue } from '@/data/emblems';
 import { look } from '@/data/palette';
 import { BACK, Builder, dye, hang, LEFT, RIGHT } from './builder';
 
@@ -10,7 +11,7 @@ const live = { w: 5, d: 4 }, games = { w: 4, d: 4 }, bath = { w: 3, d: 4 }, robe
 export function wrenHouse(): House {
   return new Builder('wren-house', 'The Late Show', 'b7', { w: 14, d: 13, maxRooms: 8 }, {
     roof: 'roof-terrace', roofLook: look('oak', 'white', 'oak', null, { pergola: 1 }), porch: 'porch-none', siding: 'siding-board', sidingLook: look('navy', 'white', 'white'), deck: 'deck-parquet', deckLook: look('oak', 'walnut', 'oak'),
-    hullLook: look('ink', 'white', 'red'), railing: 'rail-cable', railingLook: look('white', 'sun', 'pebble'), flagLook: look('rose', 'white', 'white'),
+    hullLook: look('ink', 'white', 'red'), railing: 'rail-cable', railingLook: look('white', 'sun', 'pebble'), flagLook: look('ink', 'lemon', 'white', null, { emblem: emblemValue('moon') }),
   })
     .room('living', 'living', 6, 5, {
       wall: look('plum', 'sun', 'sun'), wallStyle: 'scallop', floor: look('walnut'), floorStyle: 'parquet', holes: [['s', 'win-wide', 1.6], ['s', 'win-sash', 4.0], ['w', 'win-arch', 2]],

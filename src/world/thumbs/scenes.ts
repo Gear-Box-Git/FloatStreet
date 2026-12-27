@@ -1,9 +1,11 @@
-import { BoxGeometry, Group, Matrix4, Shape, ShapeGeometry, Path, PlaneGeometry, Vector2, type Object3D } from 'three';
+import { BoxGeometry, Group, Matrix4, Shape, ShapeGeometry, Path, Vector2, type Object3D } from 'three';
 import type { ArtService, Drawn, Kit, Surface } from '@/art/contracts';
 import { STOREY, WALL_H, WALL_T, type WallOpening } from '@/build/contracts';
 import { makeRoom } from '@/build/rooms';
 import type { Look, PlacedItem, Room, Side } from '@/core/types';
 import { floorStyles, items, openings, rooms, wallStyles } from '@/data/defs';
+import { EMBLEMS } from '@/data/emblems';
+import { pennant } from '@/world/house/pennant';
 
 /** Little sets for pictures: a furnished room with two walls, and stand-ins for parts of a house. */
 type FullKit = Kit & { finish(): { parts: Drawn[] } };
@@ -80,8 +82,8 @@ export function styleSet(art: ArtService, kind: string, def: string, l: Look): O
     for (const x of [-0.8, 0, 0.8]) k.cylinder(0.08, 0.08, 0.42, [x, 0.34, 0.95], { surface: 'rubber', colour: 2, round: 0.03 });
     for (const z of [-0.5, 0.5]) k.cylinder(0.08, 0.08, 0.42, [1.25, 0.34, z], { surface: 'rubber', colour: 2, round: 0.03 });
   } else if (kind === 'flag') {
-    k.cylinder(0.035, 0.045, 2.1, [-0.7, 1.05, 0], { surface: 'paint', colour: 2 }).sphere(0.07, [-0.7, 2.14, 0], { surface: 'metal', colour: 'sun' });
-    k.geometry(new PlaneGeometry(1.25, 0.8, 12, 1), { surface: 'leaf', colour: 0, matrix: new Matrix4().makeTranslation(-0.04, 1.65, 0) }).cylinder(0.16, 0.16, 0.03, [-0.02, 1.65, 0.02], { surface: 'fabric', colour: 1, rot: [Math.PI / 2, 0, 0] });
+    k.cylinder(0.035, 0.04, 1.45, [-0.7, 1.4, 0], { surface: 'paint', colour: 2 }).sphere(0.07, [-0.7, 2.14, 0], { surface: 'metal', colour: 'sun' });
+    const flying = art.toObject(k.finish().parts), g = new Group(); g.add(flying, pennant(l, EMBLEMS.find((e) => e.id === def) ?? EMBLEMS[0], [-0.67, 1.62, 0], 1.12)); return g;
   } else if (kind === 'access') {
     if (/hoist|lift/.test(def)) { k.box([1.1, 0.07, 1.2], [0, 0.3, 0], { surface: 'metal', colour: 0 }); for (const x of [-0.6, 0.6]) k.box([0.09, 1.9, 0.12], [x, 0.95, -0.55], { surface: 'metal', colour: 1 }).cylinder(0.022, 0.022, 0.9, [x, 0.95, 0.05], { surface: 'chrome', colour: 'chalk', rot: [Math.PI / 2, 0, 0] }); k.box([1.3, 0.16, 0.2], [0, 1.95, -0.55], { surface: 'metal', colour: 2 }); }
     else if (/ramp/.test(def)) { k.box([1.2, 0.07, 2.6], [0, 0.3, 0], { surface: 'plank', colour: 0, rot: [0.2, 0, 0] }); for (const x of [-0.62, 0.62]) { k.tube([[x, 0.98, 1.2], [x, 1.5, -1.25]], 0.028, { surface: 'metal', colour: 1 }); for (const z of [-1.2, 0, 1.2]) k.cylinder(0.022, 0.022, 0.92, [x, 0.77 - z * 0.21, z], { surface: 'metal', colour: 1 }); } }

@@ -1,4 +1,5 @@
 import type { House } from '@/core/types';
+import { emblemValue } from '@/data/emblems';
 import { look } from '@/data/palette';
 import { BACK, Builder, dye, hang, LEFT, RIGHT } from './builder';
 
@@ -12,7 +13,7 @@ export function finnHouse(): House {
   return new Builder('finn-house', 'The Second Best Boat', 'b8', { w: 9, d: 12, maxRooms: 6 }, {
     roof: 'roof-curve', roofLook: look('slate', 'white', 'brick', null, { pitch: 0.6, eaves: 0.4, turn: 1 }), porch: 'porch-lean', porchLook: look('slate', 'white', 'white'),
     siding: 'siding-batten', sidingLook: look(TAR, 'white', 'white'), deck: 'deck-broad', deckLook: look('sand', 'pebble', 'sand'), hullLook: look('navy', 'white', 'soot'),
-    railing: 'rail-rope', railingLook: look('walnut', 'sun', 'cream'), flagLook: look('navy', 'sun', 'white'),
+    railing: 'rail-rope', railingLook: look('walnut', 'sun', 'cream'), flagLook: look('navy', 'sun', 'white', null, { emblem: emblemValue('fish') }),
   })
     .room('hall', 'hall', 1, 5, {
       wall: BOARDS, wallStyle: 'board', floor: deal, holes: [['s', 'door-porthole', 1.25, look('orange', 'white', 'sun')], ['w', 'win-round', 3.45, port]],

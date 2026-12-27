@@ -95,12 +95,13 @@ const pictures = new Map<string, string>();
 export function printImage(id: string, ground: string, ink: string, size = 96): string {
   const key = `${id}@${stamps.get(id) ?? 0}|${ground}|${ink}|${size}`, had = pictures.get(key);
   if (had) return had;
-  const url = drawImage(id, ground, ink, size);
+  const url = printCanvas(id, ground, ink, size).toDataURL();
   pictures.set(key, url);
   if (pictures.size > 600) pictures.delete(pictures.keys().next().value!);
   return url;
 }
-function drawImage(id: string, ground: string, ink: string, size: number): string {
+/** One repeat in real colours, ready to be drawn onto something else. */
+export function printCanvas(id: string, ground: string, ink: string, size: number): HTMLCanvasElement {
   const el = document.createElement('canvas'); el.width = el.height = size;
   const c = el.getContext('2d')!, g = rgb(ground), k = rgb(ink), a = art.get(id);
   c.fillStyle = hexOf(ground); c.fillRect(0, 0, size, size);
@@ -112,6 +113,6 @@ function drawImage(id: string, ground: string, ink: string, size: number): strin
     }
     c.putImageData(src, 0, 0);
   }
-  return el.toDataURL();
+  return el;
 }
 const rgb = (c: string) => { const h = hexOf(c); return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); };

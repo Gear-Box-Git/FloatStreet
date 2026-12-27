@@ -1,6 +1,7 @@
 import type { Exterior, GameState, House, Id, PlacedItem } from '@/core/types';
 import { addRoom, makeRoom } from '@/build/rooms';
 import { cloneLook, items } from '@/data/defs';
+import { emblemValue } from '@/data/emblems';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
@@ -14,7 +15,7 @@ export { SAVE_VERSION };
 export const exterior = (e: Partial<Exterior> = {}): Exterior => ({
   roof: 'roof-gable', roofLook: look('ink', 'white', 'brick'), porch: 'porch-lean', porchLook: look('ink', 'white', 'white'),
   siding: 'siding-board', sidingLook: look('white', 'white', 'white'), deck: 'deck-plank', deckLook: look('oak', 'white', 'oak'),
-  hullLook: look('navy', 'white', 'soot'), railing: 'rail-cable', railingLook: look('white', 'oak', 'pebble'), flagLook: look('sun', 'red', 'white'), ...e,
+  hullLook: look('navy', 'white', 'soot'), railing: 'rail-cable', railingLook: look('white', 'oak', 'pebble'), flagLook: look('coral', 'white', 'white', null, { emblem: emblemValue('gull') }), ...e,
 });
 const deckItem = (house: House, def: string, x: number, z: number, rot = 0, l = items.find(def)?.look): void => {
   if (!items.has(def) || !l) return;
@@ -39,7 +40,7 @@ function odaHouse(): House {
   const h: House = {
     id: 'oda-house', name: 'Oda’s place', raft: { w: 10, d: 11, maxRooms: 6 }, rooms: {}, items: {}, berth: 'b2', owner: 'neighbour',
     access: { 'oda.steps': { id: 'oda.steps', kind: 'steps', look: look('oak', 'oak', 'oak'), x: 5.8, z: 7, dir: 's', width: 1.6 } },
-    exterior: exterior({ sidingLook: look('salmon', 'white', 'white'), porch: 'porch-none', roofLook: look('navy', 'white', 'brick') }),
+    exterior: exterior({ sidingLook: look('salmon', 'white', 'white'), porch: 'porch-none', roofLook: look('navy', 'white', 'brick'), flagLook: look('lilac', 'violet', 'white', null, { emblem: emblemValue('owl') }) }),
   };
   addRoom(h, makeRoom('bedroom', { x: 1, z: 3, raised: true }, true, 'oda.bed'));
   addRoom(h, makeRoom('kitchen', { x: 5, z: 3, raised: true }, true, 'oda.kitchen'));

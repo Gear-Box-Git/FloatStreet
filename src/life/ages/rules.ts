@@ -4,10 +4,12 @@
  * The numbers: a birthday comes round every 14 days. Children are children for 28 days, teenagers
  * for 28, grown-ups for 112, and elders from then on. Hair starts to turn at 126 days, in four steps.
  * After 56 days as an elder somebody in the player's house may start to talk about a long voyage.
+ * It takes them 42 days, and then they come home and never want to go again.
  */
 import type { Body, GameState, Id, Resident } from '@/core/types';
 import { hash } from '@/core/util';
 import { hexOf } from '@/data/palette';
+import { HOUSEFUL } from '@/characters/contracts';
 import { isForeign } from '@/net/doc';
 import { quests } from '@/quests/contracts';
 
@@ -79,7 +81,15 @@ export function turn(s: GameState, r: Resident, days: number): void {
 }
 
 /* ---------- The long voyage ---------- */
-export const voyageOf = (s: Readonly<GameState>, id: Id): 'none' | 'asks' | 'stays' | 'going' | 'gone' => { const v = s.facts[`voyage.${id}`]; return typeof v === 'string' ? (v.split(':')[0] as 'asks') : 'none'; };
+export const voyageOf = (s: Readonly<GameState>, id: Id): 'none' | 'asks' | 'stays' | 'going' | 'gone' | 'home' => { const v = s.facts[`voyage.${id}`]; return typeof v === 'string' ? (v.split(':')[0] as 'asks') : 'none'; };
+/** Days away, and how long before they are back that they write to say so. */
+export const AWAY = 42, NOTICE = 2;
+/** Days since they sailed. */
+export const awayFor = (s: Readonly<GameState>, id: Id): number => s.clock.day - Number(String(s.facts[`voyage.${id}`]).split(':')[1]);
+/** Is there a bed for one more? Whoever is at sea was not counted while they were gone. */
+export const bedFree = (s: Readonly<GameState>): boolean => Object.values(s.residents).filter((r) => r.home === s.player.house && !isForeign(r.id)).length < HOUSEFUL;
+/** Somebody is due off the launch today, so nobody at home goes out to work. */
+export const expected = (s: Readonly<GameState>): boolean => bedFree(s) && Object.entries(s.facts).some(([k, v]) => k.startsWith('homeward.') && typeof v === 'number' && v <= s.clock.day);
 const wantedStill = (s: Readonly<GameState>, id: Id): boolean => quests.all().some((q) => s.quests[q.id]?.status !== 'done' && (q.giver === id || q.visitors?.includes(id) || q.steps.some((p) => p.talk?.with === id)));
 /** Why somebody cannot sail, or null. The house is never left empty, nor left to a child. */
 export function voyageProblem(s: Readonly<GameState>, id: Id): string | null {

@@ -1,4 +1,5 @@
 import type { House } from '@/core/types';
+import { emblemValue } from '@/data/emblems';
 import { look } from '@/data/palette';
 import { BACK, Builder, dye, hang, LEFT, RIGHT } from './builder';
 
@@ -10,7 +11,7 @@ const hall = { w: 2, d: 4 }, bakery = { w: 4, d: 4 }, bath = { w: 3, d: 4 }, CRU
 export function noorHouse(): House {
   return new Builder('noor-house', 'The Ferry Bakery', 'b6', { w: 11, d: 12, maxRooms: 9 }, {
     roof: 'roof-hip', roofLook: look('bark', 'white', 'brick', null, { chimney: 1, pitch: 0.6 }), porch: 'porch-lean', porchLook: look('bark', 'white', 'white'), siding: 'siding-board', sidingLook: look('#f0e0b9', 'white', 'white'),
-    hullLook: look('navy', 'white', 'soot'), railing: 'rail-picket', railingLook: look('white', 'white', 'white'), flagLook: look('sun', 'brick', 'white'),
+    hullLook: look('navy', 'white', 'soot'), railing: 'rail-picket', railingLook: look('white', 'white', 'white'), flagLook: look('brick', 'cream', 'white', null, { emblem: emblemValue('loaf') }),
   })
     .room('hall', 'hall', 2, 5, {
       wall: butter, wallStyle: 'panel', floor: CRUMB, floorStyle: 'terrazzo', holes: [['s', 'door-half', 1.15, look('brick', 'white', 'sun')], ['w', 'win-small', 3.45]],
