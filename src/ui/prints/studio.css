@@ -17,17 +17,18 @@
 .studio .tools [aria-checked=true] { background: var(--teal); color: #fff; } .studio .inks [aria-checked=true] { background: #fff; color: inherit; outline: 3px solid var(--coral); }
 .studio .sizes { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .studio .sizes button { height: 48px; border-radius: 12px; background: var(--wash); display: grid; place-items: center; } .studio .sizes i { border-radius: 50%; background: var(--ink); } .studio .sizes [aria-checked=true] { background: #fff; outline: 3px solid var(--coral); }
 .studio .stamps { display: flex; gap: 8px; } .studio .stamps button { flex: none; width: 52px; height: 52px; border-radius: 12px; background: var(--wash); display: grid; place-items: center; } .studio .stamps svg:not(.icon) { width: 36px; height: 36px; } .studio .stamps [aria-checked=true] { background: #fff; outline: 3px solid var(--coral); }
-.studio .shown { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .studio .on, .studio .cloth { position: relative; height: 148px; border-radius: 12px; background-color: var(--wash); overflow: hidden; } .studio .cloth { background-size: 74px; }
-.studio .on:empty { display: none; } .studio .on:empty + .cloth { grid-column: 1 / -1; }
+.studio .parts { flex-wrap: wrap; } .studio .shown { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .studio .shown > .on, .studio .cloth { position: relative; height: 148px; border-radius: 12px; background-color: var(--wash); overflow: hidden; } .studio .cloth { background-size: 74px; }
+.studio .shown > .on:empty { display: none; } .studio .shown > .on:empty + .cloth { grid-column: 1 / -1; }
 .studio .field { display: flex; align-items: center; gap: 12px; } .studio .field h3 { width: 3.8em; flex: none; } .studio .field .segments { flex: 1; } .studio .field .segments button { min-width: 0; padding: 0 6px; height: 40px; }
 .studio .slider .name { min-width: 3.6em; } .ui .studio .chip { flex: 1 1 auto; }
 .upright .studio-in { flex-direction: column; gap: 10px; padding-bottom: calc(10px + var(--sb)); } .upright.studio .desk { flex: 0 0 auto; height: min(100vw - 22px, 47vh); } .upright.studio .side { width: auto; flex: 1; min-height: 0; } .upright.studio .box { padding: 11px; gap: 10px; }
 .short.studio .side { width: min(48vw, 372px); } .short.studio .studio-in { gap: 12px; padding-bottom: calc(10px + var(--sb)); } .short.studio .box { padding: 11px; gap: 9px; }
 @media (max-width: 1000px) { .tablet.studio .side { width: 350px; } }
-.copies { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; } .copies button { display: grid; gap: 5px; font-weight: 700; font-size: .9em; } .copies img { width: 100%; aspect-ratio: 1; border-radius: 12px; display: block; }
+.copies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(42%, calc(96px * var(--f))), 1fr)); gap: 12px; } .copies button { display: grid; gap: 5px; font-weight: 700; font-size: .9em; } .copies img { width: 100%; aspect-ratio: 1; border-radius: 12px; display: block; }
 
 /* In the ordinary panel: the way in, and what can be done with a print of your own. */
 .print-part { display: flex; flex-direction: column; gap: 10px; } .prints-in { display: flex; gap: 8px; flex: 0 0 auto; }
 .ui .prints .prints-in button { flex: none; width: 58px; } .ui .prints .draw-print { flex: none; width: 74px; min-width: 0; flex-direction: column; gap: 2px; background: var(--wash); font-size: .88em; }
-.own-print { gap: 8px; } .own-print .chip { padding: 0 12px; }
+.own-print { gap: 8px; flex-wrap: wrap; } .own-print .grow { flex: 1 0 8em; } .own-print .chip { padding: 0 12px; }
 .own-print .fit { white-space: nowrap; }
+.studio:focus { outline: 0; }

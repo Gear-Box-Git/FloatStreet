@@ -45,7 +45,8 @@ piece({
   id: 'sofa-corner', name: 'Corner sofa', category: 'seating', mount: 'floor', price: 210,
   parts: ['Fabric', 'Cushions and throw', 'Base'], look: look('sage', 'cream', 'walnut'), printable: true, printSlot: 1, ...sized(corner),
   sliders: [{ id: 'width', name: 'Width', def: 0.5 }, { id: 'side', name: 'Long end', def: 0, low: 'Left', high: 'Right' }, { id: 'back', name: 'Back height', def: 0.5 }],
-  uses: [-0.6, 0, 0.6].map((x, i) => seat(`seat${i}`, x, -0.2, 0.5)), tags: ['sofa', 'soft'],
+  // Whoever takes the long end puts their feet up; the others sit as usual.
+  uses: [-0.6, 0, 0.6].map((x, i) => seat(`seat${i}`, x, -0.2, 0.5, x ? { animFor: (s) => (x < 0 === (s.side ?? 0) < 0.5 ? 'sit-stretch' : 'sit-relax') } : {})), tags: ['sofa', 'soft'],
 }, (k) => {
   const { w, d, h } = corner(k.look.shape), f = { surface: 'fabric', colour: 0, print: true } as const, wood = { surface: 'wood', colour: 2 } as const, s = k.s('side') < 0.5 ? -1 : 1;
   const arm = 0.17, deep = 0.94, long = 0.78, back = -d / 2, bz = back + deep / 2, lx = s * (w / 2 - arm - long / 2), rest = w - arm * 2 - long, rx = -s * (w / 2 - arm - rest / 2), top = h - 0.1;

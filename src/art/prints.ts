@@ -97,7 +97,7 @@ export function printImage(id: string, ground: string, ink: string, size = 96): 
   if (had) return had;
   const url = drawImage(id, ground, ink, size);
   pictures.set(key, url);
-  if (pictures.size > 240) pictures.delete(pictures.keys().next().value!);
+  if (pictures.size > 600) pictures.delete(pictures.keys().next().value!);
   return url;
 }
 function drawImage(id: string, ground: string, ink: string, size: number): string {

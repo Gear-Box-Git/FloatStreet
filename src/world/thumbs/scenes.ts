@@ -3,7 +3,7 @@ import type { ArtService, Drawn, Kit, Surface } from '@/art/contracts';
 import { STOREY, WALL_H, WALL_T, type WallOpening } from '@/build/contracts';
 import { makeRoom } from '@/build/rooms';
 import type { Look, PlacedItem, Room, Side } from '@/core/types';
-import { items, openings, rooms } from '@/data/defs';
+import { floorStyles, items, openings, rooms, wallStyles } from '@/data/defs';
 
 /** Little sets for pictures: a furnished room with two walls, and stand-ins for parts of a house. */
 type FullKit = Kit & { finish(): { parts: Drawn[] } };
@@ -66,7 +66,7 @@ export function itemSet(art: ArtService, def: string, l: Look): Object3D {
 
 /** Simple stand-ins for house parts, used until the owner of a style registers its own picture. */
 export function styleSet(art: ArtService, kind: string, def: string, l: Look): Object3D {
-  const k = art.kit(l) as FullKit, white = { surface: 'paint', colour: 'white' } as const;
+  const k = art.kit(l, { printSlot: (kind === 'wall' ? wallStyles : floorStyles).find(def)?.printSlot ?? 1 }) as FullKit, white = { surface: 'paint', colour: 'white' } as const;
   if (/wall|floor|deck|siding/.test(kind)) {
     const s = kind === 'siding' ? 'siding' : kind === 'deck' ? 'plank' : surfaceOf(def), flat = /floor|deck/.test(kind);
     k.box(flat ? [1.7, 0.1, 1.7] : [1.6, 1.6, 0.12], [0, flat ? 0 : 0.8, 0], { surface: s, colour: 0, print: true, round: 0.004 });

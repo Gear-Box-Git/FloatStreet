@@ -43,7 +43,7 @@ piece({
   parts: ['Cloth', 'Frame', 'Pillow and fringe'], look: look('tide', 'oak', 'cream'), printable: true, printSlot: 2, ...sized(swing),
   sliders: [{ id: 'length', name: 'Length', def: 0.4 }, { id: 'sag', name: 'Hang', def: 0.5, low: 'Taut', high: 'Deep' }, { id: 'fringe', name: 'Fringe', def: 0.5, low: 'Neat', high: 'Long' }],
   // Not `sleep`: residents would then take it for a bed and spend the night out here.
-  uses: [seat('doze', 0.05, 0.1, 0.48, { label: 'Doze a while', gives: { rest: 18 }, minutes: 90 }), seat('read', 0.05, 0.1, 0.48, { label: 'Read and sway', anim: 'read', gives: { rest: 10, purpose: 7 }, minutes: 75 })], tags: ['outdoor', 'soft'],
+  uses: [seat('doze', -0.14, 0, 0.48, { label: 'Doze a while', anim: 'sit-doze', face: Math.PI / 2, gives: { rest: 18 }, minutes: 90 }), seat('read', 0.05, 0.1, 0.48, { label: 'Read and sway', anim: 'read', gives: { rest: 10, purpose: 7 }, minutes: 75 })], tags: ['outdoor', 'soft'],
 }, (k) => {
   const { w } = swing(k.look.shape), E = w / 2 - 0.03, L = E - 0.42, rise = 0.12 + 0.24 * k.s('sag'), wood = { surface: 'wood', colour: 1 } as const, rope = { surface: 'fabric', colour: 'sand', sides: 5 } as const, half = 0.39;
   // One long bow of bent timber on two feet.

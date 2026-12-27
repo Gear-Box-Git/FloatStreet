@@ -84,16 +84,14 @@ export class Sheet {
   }
   /** Press a shape. Outlines are in a box from -1 to 1; a point inside an odd number of them is inked. */
   stamp(outlines: P[][], at: P, size: number, turn: number, ink: Ink): void {
+    const x = Math.round(at[0]), y = Math.round(at[1]), spin = this.mirror === 'spin';
     for (const [i, go] of TURNS[this.mirror].entries()) {
-      const [x0, y0] = go(...at);
+      const [x0, y0] = go(x, y);
       // A mirrored stamp faces the other way, and a spun one turns with its place.
-      const flipX = (this.mirror === 'sides' || this.mirror === 'four') && i % 2 === 1 ? -1 : 1, flipY = this.mirror === 'four' && i > 1 ? -1 : 1, a = turn + (this.mirror === 'spin' ? (i * Math.PI) / 2 : 0);
-      const c = Math.cos(a), s = Math.sin(a), reach = size * 1.45;
-      this.mark(x0 - reach, y0 - reach, x0 + reach, y0 + reach, ink, (x, y) => {
-        const u = ((x - x0) / size) * (this.mirror === 'spin' ? 1 : flipX), v = ((y - y0) / size) * (this.mirror === 'spin' ? 1 : flipY);
-        return within(outlines, u * c + v * s, v * c - u * s);
-      });
+      const flipX = !spin && i % 2 === 1, flipY = !spin && i > 1;
+      for (const [dx, dy] of dotsIn(outlines, size, turn + (spin ? (i * Math.PI) / 2 : 0))) this.px[this.index(x0 + (flipX ? -1 - dx : dx), y0 + (flipY ? -1 - dy : dy))] = ink;
     }
+    this.dirty = true;
   }
   /** Pour colour into a patch, over the seams if it runs that far. */
   fill(at: P, ink: Ink): void {
@@ -110,6 +108,18 @@ export class Sheet {
     this.dirty = true;
   }
   clear(): void { this.px.fill(0); this.dirty = true; }
+}
+/** The dots under a stamp, counted from its middle. Kept, because a stamp being dragged about is pressed again every frame. */
+const pressed = new WeakMap<P[][], Map<string, P[]>>();
+function dotsIn(outlines: P[][], size: number, turn: number): P[] {
+  let of = pressed.get(outlines); if (!of) pressed.set(outlines, (of = new Map()));
+  const key = `${size}|${turn.toFixed(4)}`, had = of.get(key);
+  if (had) return had;
+  const c = Math.cos(turn), s = Math.sin(turn), reach = Math.ceil(size * 1.45), dots: P[] = [];
+  for (let y = -reach; y < reach; y++) for (let x = -reach; x < reach; x++) { const u = (x + 0.5) / size, v = (y + 0.5) / size; if (within(outlines, u * c + v * s, v * c - u * s)) dots.push([x, y]); }
+  if (of.size > 40) of.clear();
+  of.set(key, dots);
+  return dots;
 }
 function within(outlines: P[][], x: number, y: number): boolean {
   let odd = false;

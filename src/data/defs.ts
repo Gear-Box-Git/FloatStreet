@@ -27,6 +27,8 @@ export type ItemCategory = 'seating' | 'tables' | 'beds' | 'storage' | 'kitchen'
 /** What a resident can do here. The sim walks to `spot` (item-local metres), faces `face` radians, and plays `anim`. */
 export interface Use {
   id: string; label: string; anim: string;
+  /** For a piece whose sliders change how it is used, such as a sofa with its long end on either side. */
+  animFor?: (shape: Record<string, number>) => string;
   spot: { x: number; z: number; y?: number }; face: number;
   /** Need gained per game hour. */
   gives: Partial<Record<NeedId, number>>;

@@ -19,8 +19,8 @@ piece({
   parts: ['Case', 'Stool pad', 'Pattern and trim'], look: look('walnut', 'tide', 'sun'), printable: true, printOn: 1, printSlot: 2, ...sized(upright),
   sliders: [{ id: 'width', name: 'Width', def: 0.4, low: 'Cottage', high: 'Concert' }, { id: 'legs', name: 'Legs', def: 0.5, low: 'Plain', high: 'Turned' }, { id: 'music', name: 'Music', def: 0.6, low: 'By ear', high: 'All the parts' }],
   uses: [
-    { id: 'play', label: 'Play something slow', anim: 'type', spot: { x: 0, z: 0.33, y: 0.5 }, face: Math.PI, gives: { purpose: 16, rest: 5 }, minutes: 60 },
-    { id: 'singalong', label: 'Start a singalong', anim: 'type', spot: { x: 0, z: 0.33, y: 0.5 }, face: Math.PI, gives: { company: 16, purpose: 6 }, minutes: 60 },
+    { id: 'play', label: 'Play something slow', anim: 'sit-keys', spot: { x: 0, z: 0.33, y: 0.5 }, face: Math.PI, gives: { purpose: 16, rest: 5 }, minutes: 60 },
+    { id: 'singalong', label: 'Start a singalong', anim: 'sit-keys', spot: { x: 0, z: 0.33, y: 0.5 }, face: Math.PI, gives: { company: 16, purpose: 6 }, minutes: 60 },
   ], tags: ['music'],
 }, (k) => {
   const { w, h } = upright(k.look.shape), back = -0.5, face = -0.2, wood = { surface: 'wood', colour: 0 } as const, trim = { surface: 'metal', colour: 2 } as const, iw = w - 0.09, turn = k.s('legs');

@@ -82,6 +82,7 @@ piece({
     const [x, y] = at(i + (j + 0.5) / per);
     k.lathe([[0.0145, -0.03], [0.0155, -0.004], [0, 0.008]], [x, y, z], { ...wire, sides: 7 });
     k.lathe([[0, -0.106], [0.023, -0.097], [0.034, -0.074], [0.028, -0.048], [0.0125, -0.029]], [x, y, z], { surface: 'glow', colour: n % 2 ? 1 : 0, sides: 9 });
+    k.anchor('bloom', [x, y - 0.07, z], { ...LIGHT, power: 0.7, reach: 0.4 });
   }
   k.anchor('light', [0, h * 0.4, 0.14], { ...LIGHT, power: 0.8, reach: 3 });
 });
@@ -103,6 +104,7 @@ piece({
     k.lathe([[r, 0], [r * 0.97, r * 0.38], [r * 0.74, r * 0.86], [r * 0.2, r * 1.24]], [x, y, z], { surface: 'metal', colour: c, sides: 18 });
     k.lathe([[r * 0.3, r * 1.14], [r * 0.88, r * 0.5], [r, 0]], [x, y, z], { surface: 'glow', colour: 'cream', sides: 18 });
     k.geometry(new SphereGeometry(r * 0.42, 8, 5), { surface: 'glow', colour: 'cream', matrix: place([x, y + r * 0.28, z]) });
+    k.anchor('bloom', [x, y, z], { ...LIGHT, power: 1, reach: 1 });
   }
   k.anchor('light', [0, low + 0.08, 0], { ...LIGHT, power: 1.1 });
 });

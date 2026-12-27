@@ -3,11 +3,15 @@ import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
 import { createArt } from '@/art';
 import { pack, Sheet, SIDE, smooth, unpack } from '@/art/drawn/bitmap';
+import { LENT, MOST, ownPrintIds } from '@/art/drawn/commands';
 import { STAMPS } from '@/art/drawn/stamps';
 import { setDrawn, stamped } from '@/art/prints';
 import '@/content';
+import '@/net/commands';
 import { cloneLook, items, printColours, prints } from '@/data/defs';
 import { hexOf, look } from '@/data/palette';
+import { prints as checkPrints } from '@/net/check';
+import { readable } from '@/ui/lib/customise';
 import { rng } from '@/core/util';
 import { Color } from 'three';
 
@@ -62,6 +66,34 @@ describe('drawn prints', () => {
     expect(g.store.dispatch('print.remove', { id }).ok).toBe(true);
     expect(JSON.stringify(g.store.state)).not.toContain(id);
     g.store.undo(); expect(g.store.state.prints[id].name).toBe('Gulls at tea'); expect(g.store.state.houses.home.items[item.id].look.print).toBe(id); expect(g.store.state.recipes.r.look.print).toBe(id);
+  });
+  it('gives a redraw a new name and hands it everything of ours that wore the old one', async () => {
+    const g = await createGame(newGame(), []), st = g.store, blank = new Uint8Array(SIDE * SIDE), item = Object.values(st.state.houses.home.items).find((i) => i.def === 'sofa-three')!;
+    const wear = (id: string, guest = false) => st.dispatch('sim.write', { apply: (d) => {
+      d.houses.home.items[item.id].look.print = id; d.recipes.r = { id: 'r', name: 'R', maker: '', createdDay: 0, look: look('sun', 'red', 'red', id) };
+      if (guest) d.houses['ann~home'] = { ...structuredClone(newGame().houses.home), id: 'ann~home', owner: 'guest', items: { a: { ...structuredClone(newGame().houses.home.items[item.id]), id: 'a', look: look('sun', 'red', 'red', id) } } };
+    } });
+    st.dispatch('print.save', { id: 'drawn-a', print: print(blank) }); wear('drawn-a');
+    expect(st.dispatch('print.save', { id: 'drawn-b', print: { ...print(blank), name: 'Again' }, from: 'drawn-a' }).ok).toBe(true);
+    expect(Object.keys(st.state.prints)).toEqual(['drawn-b']); expect(st.state.houses.home.items[item.id].look.print).toBe('drawn-b'); expect(st.state.recipes.r.look.print).toBe('drawn-b');
+    st.undo(); expect(Object.keys(st.state.prints)).toEqual(['drawn-a']); expect(st.state.houses.home.items[item.id].look.print).toBe('drawn-a');
+    // A visitor's house wears it too: theirs stays as it was, on their account, and out of our drawer.
+    wear('drawn-a', true); st.dispatch('print.save', { id: 'drawn-c', print: print(blank), from: 'drawn-a' });
+    expect(st.state.houses['ann~home'].items.a.look.print).toBe('drawn-a'); expect(st.state.prints['drawn-a']).toBeDefined(); expect(ownPrintIds(st.state)).toEqual(['drawn-c']);
+    st.dispatch('net.guest.gone', { friend: 'ann' }); expect(Object.keys(st.state.prints)).toEqual(['drawn-c']);
+  });
+  it('has room for a full drawer of ours whatever friends bring, and shrugs off a badly made print', async () => {
+    const g = await createGame(newGame(), []), st = g.store, p = print(new Uint8Array(SIDE * SIDE));
+    st.dispatch('sim.write', { apply: (d) => { for (let i = 0; i < MOST; i++) { d.prints[`drawn-f${i}`] = p; d.facts[`${LENT}drawn-f${i}`] = 'ann'; } } });
+    for (let i = 0; i < MOST; i++) expect(st.dispatch('print.save', { id: `drawn-${i}`, print: p }).ok).toBe(true);
+    expect(st.dispatch('print.save', { id: 'drawn-more', print: p }).ok).toBe(false); expect(st.dispatch('print.save', { id: 'drawn-again', print: p, from: 'drawn-0' }).ok).toBe(true);
+    expect(st.dispatch('print.save', { id: 'drawn-odd', from: 'drawn-1', print: { ...p, name: 7, repeat: 'wide' } as never }).ok).toBe(true); expect(st.state.prints['drawn-odd']).toMatchObject({ name: 'My print', repeat: 0.3 });
+    const { by: _by, ...bare } = p;
+    expect(checkPrints({ 'drawn-1': p })).toBe(true); expect(checkPrints({ 'drawn-1': bare })).toBe(true); expect(checkPrints({ 'drawn-1': { ...p, name: 7 } })).toBe(false); expect(checkPrints({ 'drawn-1': { ...p, repeat: 1e9 } })).toBe(false); expect(checkPrints({ '~draft': p })).toBe(false);
+  });
+  it('gives a print that would not show a colour that does', () => {
+    const d = items.get('curtains'), l = look('coral', 'coral', 'ink', 'dots'), r = readable(d, l);
+    expect(r.c[1]).not.toBe('coral'); expect(r.c[0]).toBe('coral'); expect(readable(d, look('white', 'navy', 'ink', 'dots')).c[1]).toBe('navy');
   });
   it('stays out of the registry, never replaces a print of ours, and tells pictures to be drawn again', () => {
     const p = print(new Uint8Array(SIDE * SIDE)), key = '{"print":"drawn-9"}', before = prints.all().length;

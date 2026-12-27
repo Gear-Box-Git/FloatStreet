@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Look } from '@/core/types';
 import { newId } from '@/core/util';
 import { printColours, prints as printRegistry, shapeOf, type Customisable } from '@/data/defs';
@@ -8,7 +8,7 @@ import { HAIR_COLOURS, hexOf, PALETTE, QUICK_COLOURS, type Swatch } from '@/data
 import { Btn, Modal, Slider } from './bits';
 import { act, game, mergeKey, state, tap, toast } from './ctx';
 import { Icon } from './icons';
-import { applyRecipe, hexToHsl, hslToHex, recipeName, sameLook, surprise, withColour, withPrint, withShape } from './lib/customise';
+import { applyRecipe, hexToHsl, hslToHex, readable, recipeName, sameLook, surprise, withColour, withPrint, withShape } from './lib/customise';
 import { isLocked } from './lib/words';
 import { openStudio, ownPrints } from './prints/state';
 
@@ -90,11 +90,24 @@ function MoreColours({ title, now, pick, onClose }: { title: string; now: string
   </Modal>;
 }
 
+/** Print swatches in the colours of the piece. Drawn a few at a time, so sliding across the colours stays smooth. */
+function usePrintPictures(ids: string[], ground: string, ink: string): Map<string, string> {
+  const pics = useRef(new Map<string, string>()).current, [, drawn] = useState(0), all = ids.join();
+  useEffect(() => {
+    const art = game.services.find('art'), todo = [...ids]; let raf = 0;
+    const some = () => { const end = performance.now() + 7; while (todo.length && performance.now() < end) { const id = todo.shift()!; pics.set(id, art!.printImage(id, ground, ink, 96)); } drawn((n) => n + 1); if (todo.length) raf = requestAnimationFrame(some); };
+    if (art) some();
+    return () => cancelAnimationFrame(raf);
+  }, [all, ground, ink]);
+  return pics;
+}
+
 function Prints({ s }: { s: Subject }) {
-  const st = state.value, art = game.services.find('art'), shop = printRegistry.all().filter((p) => !isLocked(st, 'print', p)), mine = ownPrints(st).reverse(), on = mine.find((p) => p.id === s.look.print);
-  const { ground, ink } = printColours(s.def, s.look), set = (id: string | null) => { tap('select'); s.onLook(withPrint(s.look, id), mergeKey(`${s.key}:print`)); };
+  const st = state.value, shop = printRegistry.all().filter((p) => !isLocked(st, 'print', p)), mine = ownPrints(st).reverse(), on = mine.find((p) => p.id === s.look.print);
+  const { ground, ink } = printColours(s.def, s.look), set = (id: string | null) => { tap('select'); s.onLook(id ? readable(s.def, withPrint(s.look, id)) : withPrint(s.look, id), mergeKey(`${s.key}:print`)); };
+  const pics = usePrintPictures([...mine, ...shop].map((p) => p.id), ground, ink);
   const swatch = (p: { id: string; name: string }) => <button type="button" key={p.id} role="radio" aria-checked={s.look.print === p.id} aria-label={p.name} title={p.name} onClick={() => set(p.id)}
-    style={art ? { backgroundImage: `url(${art.printImage(p.id, ground, ink, 96)})` } : { background: hexOf(ink) }} />;
+    style={pics.has(p.id) ? { backgroundImage: `url(${pics.get(p.id)})` } : { background: hexOf(ground) }} />;
   return <div class="print-part">
     <div class="prints strip">
       <Btn class="draw-print" icon="pencil" size={22} onClick={() => openStudio(s)}>Draw</Btn>

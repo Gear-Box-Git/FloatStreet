@@ -36,7 +36,7 @@ piece({
   id: 'shower', name: 'Corner shower', category: 'bathroom', mount: 'floor', price: 150,
   parts: ['Tiles', 'Tray and pattern', 'Fittings'], look: look('mint', 'white', 'chalk'), printable: true, printSlot: 1, ...sized(cubicle),
   sliders: [{ id: 'width', name: 'Width', def: 0.45 }, { id: 'glass', name: 'Glass', def: 0.4, low: 'One screen', high: 'All the way round' }, { id: 'head', name: 'Shower head', def: 0.5, low: 'A drizzle', high: 'A downpour' }],
-  uses: [{ id: 'shower', label: 'Have a quick shower', anim: 'wash', spot: { x: 0, z: 0.72 }, face: Math.PI, gives: { rest: 18 }, minutes: 15 }], tags: ['water'],
+  uses: [{ id: 'shower', label: 'Have a quick shower', anim: 'wash', spot: { x: 0, z: 0.04, y: 0.075 }, face: 0, gives: { rest: 18 }, minutes: 15 }], tags: ['water'],
 }, (k) => {
   const { w, d, h } = cubicle(k.look.shape), white = { surface: 'ceramic', colour: 1 } as const, steel = { surface: 'chrome', colour: 2 } as const, t = 0.03, g = k.s('glass'), x0 = -w / 2, z0 = -d / 2, ty = 0.1, top = 1.98;
   // Tray with a raised lip, and tiled panels where the two walls are.
