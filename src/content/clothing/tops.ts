@@ -1,5 +1,5 @@
-import { garments, type Ink, type Panel, type Tailor } from '@/characters/geom/tailor';
-import { add, bell, mad, norm, num, step, sub, type V3 } from '@/characters/geom/vec';
+import { garments, type Ink, type Panel, type Spot, type Tailor } from '@/characters/geom/tailor';
+import { add, bell, mad, mul, norm, num, step, sub, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
 import { look } from '@/data/palette';
 
@@ -11,6 +11,17 @@ const last = <T>(a: T[]): T => a[a.length - 1];
 export function finishTop(t: Tailor, p: Panel, trim: Ink, neckBand = 0.014): void {
   if (neckBand) t.band(p.buf, last(p.rows), p.rows[p.rows.length - 2], neckBand, 0.0018, trim, true, neckBand * 0.45);
   t.hem(p.buf, p.rows[0], p.rows[1], { ...trim, colour: 0 });
+}
+/** A knitted neck that follows the skin up from the neck edge. Read off the body, because cloth carried straight on from the chest runs into the throat. */
+export function rollNeck(t: Tailor, p: Panel, from: (c: number) => number, tall: number, ink: Ink): void {
+  const edge = last(p.rows), below = p.rows[p.rows.length - 2], v = p.buf.verts, span = yq(t, 1) - yq(t, 0), w = new Map<V3, Spot['w']>(), off = (c: number) => (c > 18 ? c - 36 : c);
+  const pin = (q: V3, by: Spot['w']) => { w.set(q, by); return q; };
+  // The trunk stops at the foot of the neck, so a tall roll goes on up the way the neck leans.
+  const TOP = 1.12, mid = (q: number) => mul(add(t.torso(t.row(q), 0).p, t.torso(t.row(q), 18).p), 0.5), lean = norm(sub(mid(TOP), mid(1.07)));
+  const up = (share: number, lift: number) => edge.map((_, c) => { const q = from(off(c)) + (tall * share) / span, s = t.torso(t.row(Math.min(q, TOP)), c); return pin(mad(mad(s.p, lean, Math.max(0, q - TOP) * span), s.n, lift), s.w); });
+  const seam = edge.map((i, c) => { const a = v[i], d = norm(sub(v[below[c]].p, a.p)), n = t.torso(t.row(from(off(c))), c).n; return pin(mad(mad(a.p, d, 0.008), n, 0.0015), a.w); });
+  const lip = edge.map((i, c) => pin(mad(v[i].p, t.torso(t.row(from(off(c))), c).n, 0.0035), v[i].w));
+  t.grid([seam, lip, up(0.35, 0.0105), up(0.7, 0.009), up(0.95, 0.009), up(1, 0.0065), up(0.94, 0.001)], (q) => w.get(q)!, ink);
 }
 /** Turned-over collar standing on the neck edge. Open at the front. */
 export function collar(t: Tailor, p: Panel, stand: number, leaf: number, ink: Ink, open = 1): void {
@@ -49,7 +60,7 @@ garments.add(
   } },
   { id: 'top-jumper', cut(t) {
     const fit = t.s('fit'), roll = t.s('neck'), ink: Ink = { colour: 0, print: true }, rib: Ink = { colour: 2 }, p = t.trunk({ hem: num(0.3, 0.02, t.s('length')), neck: crew(1.06, 1.1), ease: 0.013 + fit * 0.01, flare: -0.003, taut: 0.85, drape: 0.6 + fit * 0.3, folds: 0.004, ink });
-    t.band(p.buf, last(p.rows), p.rows[p.rows.length - 2], 0.02, 0.004, rib, true, 0.012 + roll * 0.05); t.band(p.buf, p.rows[0], p.rows[1], 0.045, 0.0015, rib); t.hem(p.buf, p.rows[0], p.rows[1], rib);
+    rollNeck(t, p, crew(1.06, 1.1), 0.02 + roll * 0.05, rib); t.band(p.buf, p.rows[0], p.rows[1], 0.045, 0.0015, rib); t.hem(p.buf, p.rows[0], p.rows[1], rib);
     for (const s of [0, 1] as const) { const a = t.sleeve(s, p, 0.99, { ease: 0.012 + fit * 0.005, loose: (q) => (0.005 + fit * 0.006) * Math.sin(Math.PI * Math.min(1, q)) ** 0.6, folds: 0.003, ink }), e = a.length - 1; t.band(p.buf, a[e], a[e - 1], 0.045, 0.0015, rib, s === 0); t.hem(p.buf, a[e], a[e - 1], rib, 0.004, 0.02, s === 0); }
   } },
 );

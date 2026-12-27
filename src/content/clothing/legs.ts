@@ -1,3 +1,4 @@
+import { webbing } from '@/characters/geom/sewing';
 import { garments, type Ink, type Tailor } from '@/characters/geom/tailor';
 import { bell, num, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -50,9 +51,11 @@ garments.add(
     const pk = (x0: number, x1: number, a: number, b: number) => Array.from({ length: 4 }, (_, r) => Array.from({ length: 5 }, (_, c) => chest(num(x0, x1, c / 4) * g, num(yq(t, a), yq(t, b), r / 3), lift + 0.0065).p));
     t.grid(pk(-0.045, 0.045, 0.6, 0.74), near, { colour: 0, shade: -0.06 });
     for (const s of [-1, 1]) {
-      const top = t.torso(t.row(1.0), s > 0 ? 5 : 31), over = t.torso(t.row(1.035), s > 0 ? 9 : 27), back = chest(s * 0.05 * g, yq(t, 0.86), 0.018, true).p, low = chest(s * 0.035 * g, yq(t, 0.6), 0.018, true).p;
-      const pts: V3[] = [chest(s * 0.066 * g, y1 - 0.03, lift + 0.005).p, chest(s * 0.068 * g, y1 + 0.015, lift + 0.004).p, [s * 0.078 * g, top.p[1] + 0.012, top.p[2] + 0.016], [s * 0.082 * g, over.p[1] + 0.022, over.p[2]], [s * 0.074 * g, yq(t, 0.99), back[2] + 0.004], back, low];
-      strap(t, pts, 0.017 * g, near, ink);
+      // Up from the bib, over the shoulder and down to the back panel, on top of whatever shirt is under it.
+      const col = (x: number, q: number, from: number, to: number) => { let a = from, b = to; for (let i = 0; i < 12; i++) { const c = (a + b) / 2; if (t.torso(t.row(q), c).p[0] < x * g) a = c; else b = c; } return (a + b) / 2; };
+      const peak = t.torso(t.row(1.04), 8.6).p[0] / g, up = [0.79, 0.84, 0.89, 0.94, 0.98, 1.01].map((q): [number, number] => [q, col(num(0.066, peak, step(0.8, 1.06, q)), q, 0, 9)]);
+      const line: [number, number][] = [...up, [1.04, 8.6], [1.01, col(0.078, 1.01, 18, 10)], [0.93, col(0.066, 0.93, 18, 11)], [0.84, col(0.052, 0.84, 18, 12)], [0.72, col(0.042, 0.72, 18, 12)], [0.6, col(0.035, 0.6, 18, 12)]];
+      webbing(t, line.map(([q, c]) => [q, s * c] as const), 0.017 * g, 0.0035, ink, 3, (u) => num(lift + 0.002, 0.0135, step(0, 0.25, u)) + 0.003 * step(0.6, 1, u));
       const b = chest(s * 0.067 * g, y1 - 0.02, lift + 0.009); t.disc({ p: b.p, n: [0, 0, 1], w: b.w }, 0.011, 0.004, { colour: 2, surface: 'plastic' });
       backPocket(t, p, s, { colour: 0, shade: -0.06 }); t.button(p, s * 0.128 * g, yq(t, 0.46), 0.007, 0.004, { colour: 2, surface: 'plastic' });
     }
@@ -64,10 +67,4 @@ garments.add(
 export function backPocket(t: Tailor, p: ReturnType<typeof trousers>['p'], s: number, ink: Ink): void {
   if (t.hidden('torso', t.row(0.17), 18)) return;
   const g = t.m.g, y = yq(t, 0.13), h = 0.075 * t.m.k; t.patch(p, Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => [s * 0.075 * g + num(-0.034, 0.034, c / 3) * g, y + h * (r / 3) - (r === 0 ? 0.012 * bell(c - 1.5, 2.2) : 0)] as [number, number])), 0.003, ink, true);
-}
-/** Flat webbing along a path. */
-export function strap(t: Tailor, pts: V3[], half: number, w: (p: V3) => [number, number][], ink: Ink): void {
-  const rows: V3[][] = [], n = pts.length * 4;
-  for (let i = 0; i <= n; i++) { const f = (i / n) * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(f)), u = f - k, a = pts[Math.max(0, k - 1)], b = pts[k], c = pts[k + 1], d = pts[Math.min(pts.length - 1, k + 2)]; const p = [0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3)) as V3; rows.push([[p[0] - half, p[1] - 0.003, p[2]], [p[0] - half * 0.8, p[1] + 0.002, p[2]], [p[0] + half * 0.8, p[1] + 0.002, p[2]], [p[0] + half, p[1] - 0.003, p[2]]]); }
-  t.grid(rows, w, ink);
 }

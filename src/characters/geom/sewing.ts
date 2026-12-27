@@ -2,7 +2,7 @@ import { AC, LC, TC } from './body';
 import { blendW, tidy, type Buf, type W } from './buf';
 import { B } from './rig';
 import { hullRadius, supportToRadius, type Ink, type Panel, type Tailor } from './tailor';
-import { add, bell, cross, dot, len, lumps, mad, mix, mul, norm, num, step, sub, type V3 } from './vec';
+import { add, bell, cross, dot, len, lumps, mad, mix, mul, norm, num, path, step, sub, type V3 } from './vec';
 
 /**
  * The finer half of dressmaking: open fronts, long tails, collars, hoods, pockets, belts and ties.
@@ -186,10 +186,10 @@ export function knot(t: Tailor, at: V3, size: number, drop: number, ink: Ink, bo
  */
 export function hood(t: Tailor, p: Panel, o: { size: number; ink: Ink; lining: Ink; from?: number; ease: number }): void {
   const k = t.m.k, g = t.m.g, first = o.from ?? 2, V = p.buf.verts, cols = Array.from({ length: TC + 1 - first * 2 }, (_, i) => first + i), big = 0.75 + o.size * 0.5, ease = o.ease + (t.hidden('torso', t.row(0.9), 18) ? 0.03 : t.level);
-  const info = cols.map((c) => { const e = V[end(p.rows)[c]].p, s = bell(c - 18, 17), b = bell(c - 18, 9.5), rise = num(0.012, 0.05, s) * k * big, drop = (0.03 + 0.135 * big * b ** 1.2) * k, fat = num(0.010, 0.036, s) * g * big, d = norm([e[0], 0, e[2] + 0.022]); return { c, e, s, b, rise, drop, fat, d }; });
-  const outer = Array.from({ length: 9 }, (_, i) => { const u = i / 8; return info.map(({ c, e, b, rise, drop, fat, d }) => {
-    // From the fold down to the back, narrowing to a soft point.
-    const y = e[1] + rise * Math.cos(Math.min(1, u * 2.2) * Math.PI * 0.5) - drop * step(0.12, 1.05, u), over = mad([e[0], y, e[2]], d, fat * Math.sin(Math.min(1, u * 1.9 + 0.12) * Math.PI * 0.5) * 1.15), cc = 18 + (c - 18) * num(1, 0.55, step(0.35, 1, u) * b), q = t.torso(t.rowAtY(Math.min(y, e[1] - 0.002)), cc), lie = mad([q.p[0], y, q.p[2]], [q.n[0], 0, q.n[2]], ease + fat * 0.95 * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.72)) ** 0.8);
+  const N = t.wrapped ? 6 : 8, tall = t.m.pit - t.m.crotch, info = cols.map((c) => { const e = V[end(p.rows)[c]].p, s = bell(c - 18, 17), b = bell(c - 18, 9.5), rise = num(0.012, 0.05, s) * k * big, drop = (0.03 + 0.135 * big * b ** 1.2) * k, fat = num(0.010, 0.036, s) * g * big * (t.wrapped ? 0.25 : 1), d = norm([e[0], 0, e[2] + 0.022]); return { c, e, s, b, rise, drop, fat, d }; });
+  const outer = Array.from({ length: N + 1 }, (_, i) => { const u = i / N; return info.map(({ c, e, s, b, rise, drop, fat, d }) => {
+    // From the fold down to the back, narrowing to a soft point. It follows the body down, so the sides rest on the shoulders and do not cut into them.
+    const y = e[1] + rise * Math.cos(Math.min(1, u * 2.2) * Math.PI * 0.5) - drop * step(0.12, 1.05, u), over = mad([e[0], y, e[2]], d, fat * Math.sin(Math.min(1, u * 1.9 + 0.12) * Math.PI * 0.5) * 1.15), cc = 18 + (c - 18) * num(1, 0.55, step(0.35, 1, u) * b), q = t.torso(t.row(num(1.05, 1.1, s) - (drop * step(0.12, 1.05, u)) / tall), cc), lie = mad(q.p, q.n, ease * num(1, 0.3, step(0.72, 1, u)) + fat * num(1, 0.55, step(0.72, 1, u) * (1 - b)) * 0.95 * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.72)) ** 0.8);
     return mix(over, lie, step(0.25, 0.7, u));
   }); });
   const wt = (q: V3): W => { let best = info[0], d = 9; for (const i of info) { const l = Math.hypot(i.e[0] - q[0], (i.e[2] - q[2]) * 0.6); if (l < d) { d = l; best = i; } } return blendW(V[end(p.rows)[best.c]].w, t.torso(t.row(0.95), best.c).w, step(0.02, -0.06, q[1] - best.e[1])); };
@@ -208,4 +208,10 @@ export function seam(t: Tailor, p: Panel, q: (c: number) => number, r: number, l
   const V = p.buf.verts, pts: V3[] = [], w: W[] = [], n = p.rows.length;
   for (let c = from; c <= to; c++) { const cc = ((c % TC) + TC) % TC, y = num(t.m.crotch, t.m.pit, q(c)); let i = 0; while (i < n - 2 && V[p.rows[i + 1][cc]].p[1] < y) i++; const a = V[p.rows[i][cc]], b = V[p.rows[i + 1][cc]], u = Math.max(0, Math.min(1, (y - a.p[1]) / (b.p[1] - a.p[1] || 1))), v = mix(a.p, b.p, u); if (t.hidden('torso', t.rowAtY(y), cc)) continue; pts.push(mad(v, norm([v[0], 0, v[2] + 0.01]), lift)); w.push(blendW(a.w, b.w, u)); }
   if (pts.length > 2) t.cord(pts, r, (v) => w[pts.reduce((k, s, i) => (len(sub(s, v)) < len(sub(pts[k], v)) ? i : k), 0)], ink, 3, Math.round(pts.length * 1.3));
+}
+/** Flat webbing that lies on the trunk: `line` is points along it as [share of the trunk, column]. It is read off the body all the way, so it neither bridges a hollow nor stands off a shoulder, and bends with the skin under it. `over` is room for clothes beneath, along its length. */
+export function webbing(t: Tailor, line: readonly (readonly [number, number])[], half: number, lift: number, ink: Ink, per = 3, over: (t: number) => number = () => 0): void {
+  const flat = line.map(([q, c]) => [q, c, 0] as V3), n = t.n((line.length - 1) * per, line.length), on = Array.from({ length: n + 1 }, (_, i) => { const [q, c] = path(flat, i / n).p; return t.torso(t.row(q), c); }), w = new Map<V3, W>();
+  const rows = on.map((s, i) => { const a = on[Math.max(0, i - 1)].p, b = on[Math.min(n, i + 1)].p, side = norm(cross(norm(sub(b, a)), s.n)); const o = over(i / n), low = o ? o - 0.006 : -0.0006; return [[-1, low], [-0.8, o + lift * 0.8], [0, o + lift], [0.8, o + lift * 0.8], [1, low]].map(([x, up]) => { const q = mad(mad(s.p, side, x * half), s.n, up); w.set(q, s.w); return q; }); });
+  t.grid(rows, (q) => w.get(q)!, ink);
 }
