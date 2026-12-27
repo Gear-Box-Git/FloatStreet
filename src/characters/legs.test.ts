@@ -48,7 +48,7 @@ describe('bottoms, shoes, hats, scarves and glasses', () => {
     }
   }, 180000);
   it('change shape with every slider', () => {
-    const size = (r: Resident, b = buildPerson(r)) => { let s = 0; for (const p of b.parts) if (p.key.startsWith('art:')) for (const x of p.geometry.attributes.position.array) s += x * x + Math.abs(x) * 0.31; return s; };
+    const size = (r: Resident, b: Built = buildPerson(r)) => { let s = 0; for (const p of b.parts) if (p.key.startsWith('art:')) for (const x of p.geometry.attributes.position.array) s += x * x + Math.abs(x) * 0.31; return s; };
     for (const id of all) { const d = clothing.get(id), as = size(wear(d, {}, null), usual(d)); for (const s of d.sliders!) { const r = wear(d, {}, null); r.outfits.everyday![d.layer]!.look.shape[s.id] = s.def < 0.5 ? 1 : 0; expect(Math.abs(size(r) - as), `${id} ${s.id}`).toBeGreaterThan(0.02); } }
   }, 180000);
   it('keep a fully dressed person within the limit', () => {
