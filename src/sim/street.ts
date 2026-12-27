@@ -486,7 +486,7 @@ export class Street {
         if (id === s.player.active && r.act === 'tea') continue;
         const m = c.minds.get(id);
         if (m && (m.kind === 'order' || m.actor.held || m.asleep || m.chat || m.visit)) continue;
-        if (!m && (this.out() >= (lasting ? 4 : 2) || c.absent(id))) continue;
+        if (!m && (c.absent(id) || this.out() >= (lasting ? 4 : 2))) continue;
         this.begun.set(key, day);
         if (r.near && !this.feelsNear(r, id, house, day)) continue;
         this.send(id, r, house, r.id);

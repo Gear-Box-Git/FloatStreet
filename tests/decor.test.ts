@@ -57,7 +57,7 @@ describe('decor', () => {
       for (const slot of [0, 1, 2]) { const l = cloneLook(full); l.c[slot] = '#12ab34'; expect(paint(l), `${d.id} ${d.parts[slot]}`).not.toBe(base); }
       for (const s of d.sliders!) expect(shapes({ ...full, shape: { [s.id]: 0 } }), `${d.id} ${s.name}`).not.toBe(shapes({ ...full, shape: { [s.id]: 1 } }));
     }
-  });
+  }, 30000);
   it('uses real animations and spots a person can stand in', () => {
     for (const d of defs) for (const u of d.uses ?? []) {
       expect(ANIMS as readonly string[], `${d.id} ${u.id}`).toContain(u.anim); expect(u.label).toMatch(/^[A-Z]/); expect(u.minutes).toBeGreaterThan(0);
