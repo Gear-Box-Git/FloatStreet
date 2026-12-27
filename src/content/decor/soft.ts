@@ -31,7 +31,7 @@ const curtain = (s: Record<string, number>) => ({ w: 1.75 + 0.7 * val(s, 'width'
 /** Fits a sash window: the rod sits above the frame and the cloth stops wherever the player likes. */
 piece({
   id: 'curtains', name: 'Curtains', category: 'walls', mount: 'wall', price: 26,
-  parts: ['Cloth', 'Pattern', 'Rod'], look: look('coral', 'coral', 'ink'), printable: true, printSlot: 1, ...sized(curtain),
+  parts: ['Cloth', 'Pattern', 'Rod'], look: look('coral', 'cream', 'ink'), printable: true, printSlot: 1, ...sized(curtain),
   sliders: [{ id: 'width', name: 'Rod', def: 0.3, low: 'Short', high: 'Long' }, { id: 'length', name: 'Length', def: 0.4, low: 'To the sill', high: 'To the floor' }, { id: 'open', name: 'Open', def: 0.85, low: 'Drawn', high: 'Tied back' }], tags: ['soft'],
 }, (k) => {
   const { w } = curtain(k.look.shape), y = 2.31, len = 1.38 + 0.88 * k.s('length'), half = w / 2 - 0.09, cw = half * (1 - 0.68 * k.s('open')), z = 0.075;

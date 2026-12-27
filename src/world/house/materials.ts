@@ -1,4 +1,4 @@
-import { Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import { AdditiveBlending, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import type { ArtService, Surface } from '@/art/contracts';
 import { nightUniform } from '@/art/materials';
 import { WALL_H } from '@/build/contracts';
@@ -95,7 +95,9 @@ function artVariant(base: Material, u: CutUniforms, cut: boolean): Material {
   const m = base.clone();
   const key = base.customProgramCacheKey();
   m.customProgramCacheKey = () => `${key} house ${cut}`;
-  m.onBeforeCompile = (sh, r) => { base.onBeforeCompile(sh, r); inside(sh, u, cut); };
+  m.onBeforeCompile = (sh, r) => { base.onBeforeCompile(sh, r); inside(sh, u, cut);
+    // Wallpaper is trimmed as its wall sinks, like the finishes above.
+    if (cut) sh.vertexShader = sh.vertexShader.replace('vPrintUv = uv;', 'vPrintUv = uv; if (cut.w < 0.5 && abs(normal.y) < 0.5) vPrintUv.y -= position.y - transformed.y;'); };
   return m;
 }
 
@@ -119,6 +121,28 @@ function shadeMaterial(u: CutUniforms | null): Material {
   });
 }
 
+/**
+ * The bloom round a lit lamp and the pool it throws, which come up with the dusk. Real lights are too
+ * dear to give every lamp one. `box` is the place in the glow, its size and its strength; `soft.x` is
+ * 1 for a pool lying on a floor or wall and 0 for a bloom that always faces the eye.
+ */
+function haloMaterial(u: CutUniforms | null): Material {
+  return new ShaderMaterial({
+    name: 'house halo', transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    uniforms: { cuts: u?.cuts ?? { value: [] }, houseNight: nightUniform },
+    vertexShader: `${u ? CUT_PARS : ''} attribute vec4 box; attribute vec2 soft; uniform float houseNight; varying vec2 vAt; varying vec3 vGlow; varying float vPool;
+      void main() { vAt = box.xy; vPool = soft.x; vGlow = color * box.w * houseNight;
+        vec4 p = modelViewMatrix * vec4(position, 1.0);
+        // Brought a little towards the eye, so the shade does not cut the bloom in half.
+        if (soft.x < 0.5) { p.xyz -= normalize(p.xyz) * 0.16; p.xy += box.xy * box.z; }
+        gl_Position = projectionMatrix * p;
+        ${u ? 'if (houseNight < 0.02 || cuts[int(cut.x + 0.5)] <= cut.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);' : 'if (houseNight < 0.02) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);'} }`,
+    fragmentShader: `varying vec2 vAt; varying vec3 vGlow; varying float vPool;
+      void main() { float k = max(0.0, 1.0 - length(vAt)); gl_FragColor = vec4(vGlow * mix(k * k * k, k * k, vPool), 1.0); }`,
+    vertexColors: true,
+  });
+}
+
 /** What the water and the sun see instead of the real thing: colour and form, no textures. */
 function standInMaterial(lit: boolean, u: CutUniforms | null): Material {
   const m = new MeshLambertMaterial({ vertexColors: true, name: 'stand-in' });
@@ -132,14 +156,14 @@ function standInMaterial(lit: boolean, u: CutUniforms | null): Material {
   return m;
 }
 
-/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `stand-in`, `stand-in lit` or `shade`. */
-export const SHADE = 'shade', STAND_IN = 'stand-in';
+/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `stand-in`, `stand-in lit`, `shade` or `halo`. */
+export const SHADE = 'shade', HALO = 'halo', STAND_IN = 'stand-in';
 const plainFor = (key: string, u: CutUniforms | null): Material => (key.startsWith(STAND_IN) ? standInMaterial(key !== STAND_IN, u) : finishMaterial(key.slice(2), u, false));
 const outdoors = new Map<string, Material>();
 export function outdoorMaterial(key: string, art: ArtService): Material {
   if (key.startsWith('a:')) return artMaterial(key, art);
   let m = outdoors.get(key);
-  if (!m) outdoors.set(key, (m = key === SHADE ? shadeMaterial(null) : plainFor(key, null)));
+  if (!m) outdoors.set(key, (m = key === SHADE ? shadeMaterial(null) : key === HALO ? haloMaterial(null) : plainFor(key, null)));
   return m;
 }
 function artMaterial(key: string, art: ArtService): Material {
@@ -164,12 +188,12 @@ export class IndoorMaterials {
     const id = `${key}/${cut}`, from = key.startsWith('a:') ? artMaterial(key, this.art) : null, hit = this.made.get(id);
     if (hit && hit.from === from) return hit.m;
     hit?.m.dispose();
-    const m = key === SHADE ? (cut ? shadeMaterial(this.uniforms) : outdoorMaterial(SHADE, this.art)) : key.startsWith(STAND_IN) ? (cut ? plainFor(key, this.uniforms) : outdoorMaterial(key, this.art)) : from ? artVariant(from, this.uniforms, cut) : finishMaterial(key.slice(2), this.uniforms, cut);
+    const m = key === SHADE ? (cut ? shadeMaterial(this.uniforms) : outdoorMaterial(SHADE, this.art)) : key === HALO ? (cut ? haloMaterial(this.uniforms) : outdoorMaterial(HALO, this.art)) : key.startsWith(STAND_IN) ? (cut ? plainFor(key, this.uniforms) : outdoorMaterial(key, this.art)) : from ? artVariant(from, this.uniforms, cut) : finishMaterial(key.slice(2), this.uniforms, cut);
     this.made.set(id, { from, m });
     return m;
   }
   dispose(): void {
-    for (const [id, { m }] of this.made) if (!/^(shade|stand-in).*\/false$/.test(id)) m.dispose();
+    for (const [id, { m }] of this.made) if (!/^(shade|halo|stand-in).*\/false$/.test(id)) m.dispose();
     this.depth.dispose(); this.made.clear();
   }
 }

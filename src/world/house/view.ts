@@ -8,7 +8,7 @@ import { items as itemDefs } from '@/data/defs';
 import type { CutMode, HouseView } from '../contracts';
 import { drawPole, Flag } from './flag';
 import { FULL, IndoorMaterials } from './materials';
-import { Mesher, type Pick } from './mesher';
+import { Mesher, tone, type Pick, type V3 } from './mesher';
 import { buildAccess, buildHoistPlatform, buildRaft } from './raft';
 import { buildShell, storeysOf } from './shell';
 import { buildInside, isOutside, LOW_H, NEAR_H, SLOT_BEHIND, SLOT_INNER, SLOT_OF, slotOf } from './walls';
@@ -195,8 +195,9 @@ export class BuiltHouse implements HouseView {
     if (hung) m.cut = [hung.slot, floor, -1, 0];
     this.drawnIds.add(it.id);
     m.pick({ kind: 'item', id: it.id, ...(room ? { room: room.id } : {}) }, Math.max(size.w, size.d) < 0.75);
-    const { parts } = this.art.drawItem(it.def, it.look);
+    const { parts, anchors } = this.art.drawItem(it.def, it.look);
     for (const p of parts) m.part(p, mat, hung ? { foot: Math.max(LOW_H + 0.05, it.y + size.h / 2) } : {});
+    for (const a of anchors) if (a.name === 'light' || a.name === 'bloom') this.lit(m, new Vector3(...a.at).applyMatrix4(mat), a.name === 'light' ? a.data : { ...a.data, only: 1 }, floor, rot, hung ? { foot: Math.max(LOW_H + 0.05, it.y + size.h / 2), out: a.at[2] } : null);
     if (hung || def.mount === 'ceiling' || def.mount === 'wall') return;
     if (def.mount === 'rug') return;
     const b = baseOf(parts), c = Math.cos(rot), n = Math.sin(rot), bx = x + b.x * c + b.z * n, bz = z - b.x * n + b.z * c;
@@ -204,6 +205,16 @@ export class BuiltHouse implements HouseView {
     // Above rugs, below anyone's ankles.
     m.footShade(bx, y + 0.026, bz, b.w * 0.94, b.d * 0.94, rot, 0.2, 0.34 + 0.3 * b.solid);
     if (b.solid > 0.3) m.footShade(bx, y + 0.024, bz, b.w, b.d, rot, 0.06, 0.4);
+  }
+  /** What a lamp does to the air round it and the nearest surface once it is dark. */
+  private lit(m: Mesher, at: Vector3, data: Record<string, number | string>, floor: number, rot: number, wall: { foot: number; out: number } | null): void {
+    const power = Number(data.power ?? 1), reach = Number(data.reach ?? 3), col = tone(String(data.colour ?? '#ffd9a0')), p = at.toArray() as V3, foot = wall?.foot ?? -1;
+    m.halo(p, 0.16 + 0.15 * reach, 0.85 * Math.min(1.1, 0.4 + power * 0.6), col, foot);
+    if (data.only) return;
+    if (wall) {
+      const r = reach * 0.42, c = Math.cos(rot), s = Math.sin(rot), back = wall.out - 0.02;
+      m.pool([p[0] - s * back, Math.min(p[1], floor + 1.7), p[2] - c * back], [c * r, 0, -s * r], [0, r * 0.8, 0], 0.3 * power, col, foot);
+    } else if (at.y - floor > 0.05) { const r = reach * 0.5; m.pool([p[0], floor + 0.03, p[2]], [r, 0, 0], [0, 0, -r], 0.4 * power / (1 + (at.y - floor) * 0.35), col); }
   }
   private hung(m: Mesher, it: PlacedItem, room: Room, house: House, layout: HouseLayout): void {
     const side = turnSide(it.wall!, room.rot), p = roomToHouse(room, it.x, it.z), flip: Record<Side, Side> = { n: 's', s: 'n', e: 'w', w: 'e' };

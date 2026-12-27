@@ -66,7 +66,7 @@ export function Scroll({ children, class: c, reset }: { children: ComponentChild
     el.addEventListener('scroll', check, { passive: true }); check();
     return () => { ro.disconnect(); el.removeEventListener('scroll', check); };
   });
-  useEffect(() => { ref.current!.scrollTop = 0; }, [reset]);
+  useEffect(() => { const el = ref.current!; el.scrollTop = 0; for (const s of el.querySelectorAll('.tiles.strip')) s.scrollLeft = 0; }, [reset]);
   return <div ref={ref} class={`scroll ${more ? 'has-more' : ''} ${c ?? ''}`}>{children}</div>;
 }
 

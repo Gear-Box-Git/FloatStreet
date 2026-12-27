@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, Vector3, 
 import type { ArtService, Drawn, Surface } from '@/art/contracts';
 import { hexOf } from '@/data/palette';
 import { PANE, PLAIN } from './finishes';
-import { cutY, IndoorMaterials, outdoorMaterial, SHADE, STAND_IN } from './materials';
+import { cutY, IndoorMaterials, outdoorMaterial, HALO, SHADE, STAND_IN } from './materials';
 import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '../layers';
 
 export type V3 = [number, number, number];
@@ -259,6 +259,21 @@ export class Mesher {
     return this.shade([at(-hw, hd), at(hw, hd), at(hw, -hd), at(-hw, -hd)], [0, 0], [w / 2, d / 2], soft, strength);
   }
 
+  /** Bloom round a lamp, `size` metres across the middle of it. Only shows after dark. */
+  halo(at: V3, size: number, strength: number, col: RGB, foot = -1): this {
+    return this.glowing([[-1, -1], [1, -1], [1, 1], [-1, 1]].map((q) => ({ p: at, q: q as V2 })), size, strength, col, 0, foot);
+  }
+  /** Light lying on whatever is behind or under a lamp. `right` and `up` span half of it. */
+  pool(at: V3, right: V3, up: V3, strength: number, col: RGB, foot = -1): this {
+    return this.glowing([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ p: [0, 1, 2].map((k) => at[k] + right[k] * a + up[k] * b) as V3, q: [a, b] as V2 })), 1, strength, col, 1, foot);
+  }
+  private glowing(corners: { p: V3; q: V2 }[], size: number, strength: number, col: RGB, flat: 0 | 1, foot: number): this {
+    const b = this.buf(HALO), base = b.count;
+    for (const { p, q } of corners) { b.pos.push(...p); b.box.push(q[0], q[1], size, strength); b.soft.push(flat, 0); b.col.push(...col); if (this.cuttable) b.cut.push(this.cut[0], this.cut[1], foot, 0); }
+    b.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    return this;
+  }
+
   /** `standIn` says what the plain copy is for; without one, the meshes do everything themselves. */
   finish(standIn?: 'shadow' | 'shadow and mirror'): Group {
     this.pick(null);
@@ -267,17 +282,19 @@ export class Mesher {
       if (!b.index.length) continue;
       const g = new BufferGeometry(), set = (name: string, a: Grow, k: number) => { if (a.n) g.setAttribute(name, new BufferAttribute(a.data.slice(0, a.n), k)); };
       set('position', b.pos, 3); set('cut', b.cut, 4);
-      if (key === SHADE) { set('box', b.box, 4); set('soft', b.soft, 2); } else {
+      if (key === SHADE || key === HALO) { set('box', b.box, 4); set('soft', b.soft, 2); if (key === HALO) set('color', b.col, 3); } else {
         set('normal', b.nor, 3); set('uv', b.uv, 2); set('color', b.col, 3);
         if (key.startsWith('h:') || !key.endsWith('|')) set('ink', b.ink, 3);
       }
       g.setIndex(new BufferAttribute(b.count > 65535 ? new Uint32Array(b.index) : new Uint16Array(b.index), 1));
       g.computeBoundingSphere();
       const mesh = new Mesh(g, this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
-      const clear = key === SHADE || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
+      const clear = key === SHADE || key === HALO || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
       mesh.castShadow = !clear && !standIn; if (standIn) mesh.layers.set(EYE_ONLY);
-      mesh.receiveShadow = key !== SHADE; mesh.name = key;
+      mesh.receiveShadow = key !== SHADE && key !== HALO; mesh.name = key;
       if (key === SHADE) mesh.renderOrder = 1;
+      // Last, over glass as well. Its corners are worked out on the way to the screen, so never cull it by them.
+      if (key === HALO) { mesh.renderOrder = 3; mesh.frustumCulled = false; }
       if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
       // Fingers go through HouseView's own picker, which knows how far the walls are down.
       mesh.raycast = () => {};
@@ -292,7 +309,7 @@ export class Mesher {
    */
   private standIns(mirrored: boolean): void {
     for (const lit of mirrored ? [false, true] : [false]) {
-      const from = [...this.bufs].filter(([key, b]) => b.index.length && key !== SHADE && !/^a:(glass|water)/.test(key) && lit === isLit(key));
+      const from = [...this.bufs].filter(([key, b]) => b.index.length && key !== SHADE && key !== HALO && !/^a:(glass|water)/.test(key) && lit === isLit(key));
       const count = from.reduce((n, [, b]) => n + b.count, 0);
       if (!count) continue;
       const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), cut = this.cuttable ? new Float32Array(count * 4) : null, index: number[] = [];
@@ -344,7 +361,7 @@ export class Mesher {
   hit(ray: Ray, cuts: number[] | null, best: { distance: number; pick: Pick | null; soft: { distance: number; pick: Pick } | null }): void {
     const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3();
     for (const [key, buf] of this.bufs) {
-      if (key === SHADE) continue;
+      if (key === SHADE || key === HALO) continue;
       const both = key.startsWith('a:leaf');
       for (const r of buf.ranges) {
         if (r.saved) continue;

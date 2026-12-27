@@ -7,6 +7,8 @@ import type { Link } from './link';
  */
 const LOOKUP: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const GATHER_MS = { near: 1500, far: 5000 };
+/** A busy tablet can take longer than that to find even its own address, and a code without one is no use. */
+const GATHER_MOST = 10_000;
 /** The host has both codes, so it should not take long. A guest waits for a person to carry the reply back. */
 const HOST_MS = 45_000, GUEST_MS = 15 * 60_000;
 /**
@@ -69,10 +71,15 @@ function begin(far: boolean): { pc: RTCPeerConnection; ch: RTCDataChannel; link:
 function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve();
   return new Promise((resolve) => {
-    const t = setTimeout(resolve, ms);
-    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); } };
+    let late = false;
+    const some = () => /^a=candidate:\S+ 1 udp/im.test(pc.localDescription?.sdp ?? ''), look = () => { if (pc.iceGatheringState === 'complete' || (late && some())) done(); };
+    const soon = setTimeout(() => { late = true; look(); }, ms), last = setTimeout(() => done(), GATHER_MOST);
+    const done = () => { clearTimeout(soon); clearTimeout(last); resolve(); };
+    pc.onicegatheringstatechange = look; pc.addEventListener('icecandidate', () => queueMicrotask(look));
   });
 }
+
+const reachable = (t: Ticket): Ticket => { if (!t.at.length) throw new CodeError('This device is not on a network. Turn on Wi-Fi and try again.'); return t; };
 
 export interface Invitation { code: string; accept(reply: string): Promise<Link>; cancel(): void }
 export async function makeInvitation(far: boolean): Promise<Invitation> {
@@ -80,7 +87,7 @@ export async function makeInvitation(far: boolean): Promise<Invitation> {
   try {
     await c.pc.setLocalDescription(await c.pc.createOffer());
     await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
-    const code = pack(readSdp(c.pc.localDescription!.sdp, 'offer', pair));
+    const code = pack(reachable(readSdp(c.pc.localDescription!.sdp, 'offer', pair)));
     let used = false;
     return {
       code, cancel: c.cancel,
@@ -105,6 +112,6 @@ export async function answerInvitation(code: string, far: boolean): Promise<{ re
     const { sdp } = await c.pc.createAnswer();
     await c.pc.setLocalDescription({ type: 'answer', sdp: sdp!.replace('a=setup:active', 'a=setup:passive') });
     await gathered(c.pc, far ? GATHER_MS.far : GATHER_MS.near);
-    return { reply: pack(readSdp(c.pc.localDescription!.sdp, 'answer', t.pair)), link: c.link, cancel: c.cancel };
+    return { reply: pack(reachable(readSdp(c.pc.localDescription!.sdp, 'answer', t.pair))), link: c.link, cancel: c.cancel };
   } catch (e) { c.cancel(); throw e; }
 }

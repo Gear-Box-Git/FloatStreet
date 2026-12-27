@@ -26,7 +26,7 @@ piece({
 
 piece({
   id: 'cot', name: 'Little cot', category: 'beds', mount: 'floor', price: 65,
-  parts: ['Frame', 'Blanket', 'Knobs'], look: look('white', 'sky', 'oak'), printable: true, printSlot: 0, ...sized((s) => ({ w: 0.7, d: 1.3, h: 0.7 + 0.24 * val(s, 'height') })),
+  parts: ['Frame', 'Blanket', 'Knobs'], look: look('white', 'sky', 'oak'), printable: true, printOn: 1, printSlot: 0, ...sized((s) => ({ w: 0.7, d: 1.3, h: 0.7 + 0.24 * val(s, 'height') })),
   sliders: [{ id: 'height', name: 'Side height', def: 0.4 }, { id: 'bars', name: 'Bars', def: 0.5, low: 'Few', high: 'Many' }],
   uses: [{ id: 'nap', label: 'Tuck in', anim: 'sleep', spot: { x: 0, z: -0.02, y: 0.42 }, face: 0, gives: { rest: 13 }, minutes: 420, fromChair: false }], tags: ['bed', 'child'],
 }, (k) => {

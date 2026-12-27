@@ -80,7 +80,7 @@ function leisure(c: Ctx, m: Mind): Script | null {
     const box = nav?.boxes.get(it.id);
     if (!box || (it.at.kind === 'room' && !nav!.roomReachable(it.at.id, area, m.wheels))) continue;
     const like = m.fx.reduce((n, f) => n + (f.likes?.[use.anim] ?? 0), 0), far = Math.hypot(box.x - m.actor.x, box.z - m.actor.z);
-    const stale = (since(slotKey(it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
+    const stale = (since(slotKey(m.actor.house, it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
     // The spot somebody made for them is where they would rather be.
     const mine = m.id === 'ellis' && c.game.store.state.facts['nook.item'] === it.id;
     options.push({
