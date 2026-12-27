@@ -243,12 +243,13 @@ piece({
   k.sphere(1, [0, y + h * 0.22, -h * 0.01], { ...wood, colour: 0, squash: [h * 0.145, h * 0.24, h * 0.155], rot: [-0.16, 0, 0] });
   k.box([h * 0.1, h * 0.3, h * 0.03], [0, y - h * 0.08, -h * 0.13], { ...wood, colour: 1, shade: -0.08, round: 0.004, rot: [0.3, 0, 0] }).box([h * 0.05, h * 0.27, h * 0.03], [0, y - h * 0.05, -h * 0.112], { ...wood, colour: 0, shade: -0.12, round: 0.004, rot: [0.3, 0, 0] });
   for (const s of [-1, 1]) {
-    k.sphere(1, [s * h * 0.125, y + h * 0.2, -h * 0.03], { ...wood, colour: 1, squash: [h * 0.04, h * 0.19, h * 0.11], rot: [0.12, 0, s * 0.08] }).sphere(1, [s * h * 0.138, y + h * 0.26, -h * 0.015], { ...wood, colour: 'sun', squash: [h * 0.035, h * 0.075, h * 0.08], rot: [0.12, 0, s * 0.08] });
-    k.sphere(1, [s * h * 0.055, y + h * 0.015, h * 0.05], { ...wood, colour: 'slate', squash: [h * 0.03, h * 0.022, h * 0.04] });
+    k.sphere(1, [s * h * 0.125, y + h * 0.2, -h * 0.03], { ...wood, colour: 1, squash: [h * 0.04, h * 0.19, h * 0.11], rot: [0.12, 0, s * 0.08] }).cylinder(h * 0.05, h * 0.066, h * 0.012, [s * h * 0.164, y + h * 0.25, -h * 0.015], { ...wood, colour: 'sun', rot: [0.12, 0, s * -Math.PI / 2 + s * 0.1], sides: 14, round: 0 });
+    k.box([h * 0.055, h * 0.036, h * 0.07], [s * h * 0.055, y + h * 0.015, h * 0.045], { ...wood, colour: 'slate', round: 0.004 });
   }
   k.sphere(r, [hx, hy, h * 0.015], { ...wood, colour: 0, squash: [0.95, 1, 1.02], rot: [0, 0, -tilt] });
-  for (const s of [-1, 1]) k.sphere(1, [hx + s * r * 0.72, hy + r * 0.12, h * 0.015 + r * 0.45], { ...wood, colour: 'white', squash: [r * 0.3, r * 0.42, r * 0.42] }).sphere(r * 0.15, [hx + s * r * 0.99, hy + r * 0.18, h * 0.015 + r * 0.55], { surface: 'plastic', colour: 'soot' });
-  k.sphere(1, [hx, hy - r * 0.08, h * 0.015 + r * 1.05], { surface: 'plastic', colour: 'soot', squash: [r * 0.3, r * 0.5, r * 0.45] }).sphere(1, [hx, hy - r * 0.48, h * 0.015 + r * 1.2], { surface: 'plastic', colour: 'soot', squash: [r * 0.16, r * 0.34, r * 0.2] });
+  // Flat eyes on the sides of the head, looking at your cards.
+  for (const s of [-1, 1]) k.cylinder(r * 0.36, r * 0.42, r * 0.14, [hx + s * r * 0.86, hy + r * 0.14, h * 0.015 + r * 0.42], { ...wood, colour: 'white', rot: [0, s * -0.42, s * -Math.PI / 2], sides: 14, round: 0 }).cylinder(r * 0.16, r * 0.16, r * 0.06, [hx + s * r * 0.95, hy + r * 0.16, h * 0.015 + r * 0.47], { surface: 'plastic', colour: 'soot', rot: [0, s * -0.42, s * -Math.PI / 2], sides: 10, round: 0 });
+  k.sphere(0.05, [hx, hy - r * 0.08, h * 0.015 + r * 1.05], { surface: 'plastic', colour: 'soot', squash: [r * 6, r * 10, r * 9] }).sphere(0.05, [hx, hy - r * 0.48, h * 0.015 + r * 1.2], { surface: 'plastic', colour: 'soot', squash: [r * 3.2, r * 6.8, r * 4] });
 });
 
 /** `growth`: leaves and a feeling, then blossom, a green bead, a green lemon, and a lemon. */
