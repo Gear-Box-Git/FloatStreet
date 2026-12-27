@@ -3,7 +3,7 @@ import '@/content';
 import { PEOPLE } from '@/content/people/starters';
 import type { Body, Resident } from '@/core/types';
 import { aids, cloneLook, clothing, hairs } from '@/data/defs';
-import { peek, posed, type Stance } from './fit.kit';
+import { cling, peek, posed, type Stance } from './fit.kit';
 import { buildPerson, CHAIR, LIMIT, SLIP, TAGS, type Built, type Tag } from './geom/person';
 
 const ends = (v: number): Partial<Body> => ({ weight: v, muscle: v, height: v, shoulders: v, hips: v, chest: v });
@@ -56,5 +56,22 @@ describe('hats', () => {
   it('leave hair above an open band as it was', () => {
     const top = (pieces: string, hair: string) => { let y = 0; for (const p of buildPerson(dressed('middling', pieces, hair)).parts) if (/hair|curl|plait/.test(p.key)) { const P = p.geometry.attributes.position, t = p.geometry.userData.tags as Uint8Array; t.forEach((g, i) => { if (g >> 2 === TAGS.indexOf('hair')) y = Math.max(y, P.getY(p.geometry.index!.getX(i * 3))); }); } return y; };
     for (const hair of ['hair-high-puff', 'hair-two-puffs', 'hair-space-buns', 'hair-afro']) { const bare = top('top-tee legs-jeans', hair); for (const hat of ['hat-flowers', 'hat-crown']) expect(top(`top-tee legs-jeans ${hat}`, hair), `${hair} in ${hat}`).toBeGreaterThan(bare - 0.006); expect(top('top-tee legs-jeans hat-cap', hair), `${hair} in a cap`).toBeLessThan(bare - 0.006); }
+  }, 60000);
+});
+
+describe('thin straps', () => {
+  const stances: Stance[] = ['do:cheer', 'do:hug', 'do:wave', 'do:sad', 'do:dance', 'walk0.25', 'sit'];
+  /** How far a garment stands off bare shoulders at rest, and the most it lifts further in any of the poses, in millimetres. */
+  const straps = (size: Size, pieces: string, cloth: Tag) => {
+    const r = dressed(size, pieces), nude = structuredClone(r); nude.outfits.everyday = {}; const b = buildPerson(r), n = buildPerson(nude), { m } = b;
+    const c = cling(posed(b, r, 'stand'), posed(n, nude, 'stand'), { cloth, from: m.pit - 0.02, inside: m.shoulder[0] * 0.95 });
+    return { rest: c.rest * 1000, most: Math.max(...stances.map((s) => c.most(posed(b, r, s), posed(n, nude, s)))) * 1000 };
+  };
+  it('of a slip dress lie on the skin in every pose', () => { for (const size of ['middling', 'small', 'big', 'child'] as const) { const s = straps(size, 'dress-slip', 'dress'); expect(s.rest, `${size}, standing`).toBeGreaterThan(1); expect(s.rest, `${size}, standing`).toBeLessThan(8); expect(s.most, `${size}, moving`).toBeLessThan(6); } }, 60000);
+  it('of dungarees stay on the shoulders, over whatever is under them', () => {
+    for (const [size, top] of [['middling', 'top-jumper'], ['small', 'top-tee'], ['big', 'top-shirt'], ['child', 'top-tee']] as const) {
+      const pieces = `${top} legs-dungarees`, s = straps(size, pieces, 'legs'), r = dressed(size, pieces), b = buildPerson(r); expect(s.most, `${pieces} on ${size}, moving`).toBeLessThan(6); expect(s.rest, `${pieces} on ${size}, standing`).toBeLessThan(21);
+      for (const stance of ['stand', 'do:sad'] as const) expect(peek(posed(b, r, stance), 'legs', ['top'], { turns: 6, low: b.m.pit, deep: 0.012 }).poke, `${pieces} on ${size}, ${stance}`).toBeLessThan(FEW);
+    }
   }, 60000);
 });

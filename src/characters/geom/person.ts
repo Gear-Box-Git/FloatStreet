@@ -33,7 +33,7 @@ const WORN = new Set<ClothingLayer>(['scarf', 'coat', 'dress', 'top', 'legs']);
 
 /** Tops that need room under a coat, and tops that have to lie flat under a bib. */
 const THICK: Record<string, number> = { 'top-jumper': 0.008, 'top-hoodie': 0.01, 'top-waistcoat': 0.009, 'top-sailor': 0.004 };
-const FLAT = new Set(['top-hoodie', 'top-waistcoat', 'top-kurta', 'top-pyjama', 'top-blouse', 'top-sailor', 'top-polo', 'top-wrap', 'top-rash']);
+const FLAT = new Set(['top-jumper', 'top-shirt', 'top-hoodie', 'top-waistcoat', 'top-kurta', 'top-pyjama', 'top-blouse', 'top-sailor', 'top-polo', 'top-wrap', 'top-rash']);
 
 interface Bare { bs: BodySurf; heads: HeadPart[]; m: Measures; rig: Rig }
 const bare = new Map<string, Bare>();
