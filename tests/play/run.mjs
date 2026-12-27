@@ -25,7 +25,7 @@ const base = `http://localhost:${port}`, up = async () => { try { return (await 
 let server;
 if (!(await up())) {
   server = spawn('npx', ['vite', ...(dist ? ['preview'] : []), '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore', detached: true });
-  for (let i = 0; i < 80 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
+  for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 }
 const names = readdirSync(`${here}/scripts`).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((n) => !args.length || args.some((a) => n.includes(a))).sort();
 const browser = await pw.chromium.launch({ slowMo: slow ? 250 : 0, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'] });
@@ -52,7 +52,7 @@ try {
       if (problems.length) bad++;
     }
   }
-} finally { await browser.close(); if (server) process.kill(-server.pid); }
+} finally { await browser.close(); if (server) try { process.kill(-server.pid); } catch { /* It had already stopped. */ } }
 if (!names.length) { console.error('No script by that name in tests/play/scripts'); process.exit(1); }
 console.log(bad ? `${bad} went wrong. Pictures are in shots/play.` : 'All played through. Pictures are in shots/play.');
 process.exit(bad ? 1 : 0);
