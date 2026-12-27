@@ -86,8 +86,11 @@ export function farewell(c: Ctx, m: Mind, boat: LaunchBoat, others: Mind[]): voi
   others.forEach((q, i) => { q.visit = { house: home, until: end, act: 'farewell' }; c.start(q, see(q, i)); });
 }
 
-/** Everybody at home goes down to the end of the jetty to meet the launch, and walks back with them. */
-export function meet(c: Ctx, id: Id, boat: LaunchBoat, others: Mind[]): void {
+/**
+ * Everybody at home goes down to the end of the jetty to meet the launch, and walks back with them. `due` says the
+ * launch has yet to set out; without it, and with nobody in the boat, they are not coming, or are home already.
+ */
+export function meet(c: Ctx, id: Id, boat: LaunchBoat, others: Mind[], due: () => boolean, waiting: () => void): void {
   const name = resident(c, id)!.name, clock = c.game.store.state.clock, end = clock.day * 1440 + clock.minute + 240;
   others.forEach((q, i) => {
     const home = resident(c, q.id)!.home;
@@ -96,20 +99,21 @@ export function meet(c: Ctx, id: Id, boat: LaunchBoat, others: Mind[]): void {
       q.actor.doing = `Off to meet ${name}`;
       yield* wait(1 + i * 2);
       const p = { x: 0.55 + (i % 3) * 0.75, y: STEP.y, z: STEP.z - 2.1 - Math.floor(i / 3) * 0.9 };
-      if (!(yield* travel(c, q, null, p, PACE.brisk))) return false;
+      q.light = false; // no stopping for a chat, or they miss it
+      try { if (!(yield* travel(c, q, null, p, PACE.brisk))) return false; } finally { q.light = true; }
       yield* face(q, 0);
       q.light = false; q.gain = { company: 20 };
       try {
-        q.actor.doing = `Looking out for ${name}`;
+        q.actor.doing = `Looking out for ${name}`; waiting();
         let said = false;
-        for (let t = 0; t < 110; t += yield) {
+        while (due() || boat.booked === id) {
           const coming = boat.booked === id, ashore = c.minds.get(id)?.actor.doing === ASHORE;
           q.actor.anim = ashore ? 'cheer' : coming ? 'wave' : 'idle';
           if (ashore && !said) { said = true; c.says(q.id, WELCOMED[i % WELCOMED.length], 'happy'); }
-          if (said && !coming) break;
+          yield;
         }
       } finally { q.light = true; q.gain = {}; q.actor.anim = 'idle'; }
-      q.actor.doing = `Walking ${name} home`;
+      q.actor.doing = resident(c, id)?.home === home ? `Walking ${name} home` : 'Walking back, for now';
       return yield* travel(c, q, resident(c, q.id)?.home || null);
     })());
   });
@@ -122,7 +126,7 @@ export function comeAshore(c: Ctx, id: Id, boat: LaunchBoat): void {
   m.visit = { house: home, until: clock.day * 1440 + clock.minute + 240, act: 'voyage' };
   boat.call(id, true);
   const seat = boat.seat(); Object.assign(m.actor, { house: null, x: seat.x, y: seat.y, z: seat.z, heading: seat.heading, anim: 'sit' });
-  c.start(m, (function* (): Script {
+  const ride = (function* (): Script {
     let landed = false;
     m.actor.doing = 'Nearly home, and standing up too early';
     try {
@@ -139,5 +143,7 @@ export function comeAshore(c: Ctx, id: Id, boat: LaunchBoat): void {
       c.says(id, RETURNED[2], 'happy');
       return true;
     } finally { m.gait = 'walk'; m.visit = null; m.actor.anim = 'idle'; if (!landed) Object.assign(m.actor, { ...STEP, speed: 0 }); boat.forget(id); }
-  })());
+  })();
+  // Into the scene at once: one that is stopped before it has begun would never let go of the launch.
+  c.start(m, ride); ride.next();
 }

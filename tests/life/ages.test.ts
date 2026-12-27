@@ -122,6 +122,27 @@ describe('the long voyage', () => {
     expect(h.minutes(200, () => again.length > 0)).toBe(true); h.minutes(2); const k = await h.reload(); k.minutes(3);
     expect(k.s.residents.mara.home).toBe('home'); expect(k.game.actors.get('mara')?.house).toBe('home'); expect(Object.values(k.s.storage).filter((i) => i.def === 'made-parrot').length).toBe(1);
   }, 40000);
+  it('lets go of the launch and the family, whenever the arrival is interrupted', async () => {
+    for (const after of [0, 4]) {
+      const g = await atSea(AWAY, (s) => { s.facts['homeward.mara'] = 60; }), back: string[] = []; g.game.bus.on('voyage.back', (e) => back.push(e.resident));
+      expect(g.minutes(200, () => back.length > 0)).toBe(true); if (after) g.minutes(after);
+      g.sim.hold('mara', 'talk'); g.minutes(3); g.sim.hold('mara', null);
+      g.minutes(25); expect(g.game.actors.get('ellis')?.doing).not.toMatch(/Looking out/); expect(g.game.actors.get('mara')!.y).toBeGreaterThan(-0.01);
+      expect(g.minutes(120, () => g.game.actors.get('mara')?.house === 'home')).toBe(true);
+      // The launch is free again, so the next one home gets a ride too.
+      g.edit((s) => { s.residents.ellis.home = ''; s.facts['voyage.ellis'] = `gone:${s.clock.day - AWAY + 1}`; s.facts['homeward.ellis'] = s.clock.day + 1; }); nextDay(g, 565);
+      expect(g.minutes(300, () => back.length > 1)).toBe(true);
+    }
+  }, 40000);
+  it('says so if the last bed goes after they have written', async () => {
+    const g = await atSea(AWAY, (s) => { s.facts['homeward.mara'] = 61; for (let i = 0; i < 7; i++) s.residents[`x${i}`] = { ...structuredClone(s.residents.ellis), id: `x${i}`, bonds: {} }; }), cards: string[] = []; g.game.bus.on('postcard', (e) => cards.push(e.place));
+    nextDay(g); g.minutes(60); expect(cards).toEqual([NO_BED.place]); g.edit((s) => { delete s.residents.x0; });
+    nextDay(g); g.minutes(20); expect(cards).toEqual([NO_BED.place, HOMEWARD.place]); nextDay(g); nextDay(g); g.minutes(300); expect(g.s.residents.mara.home).toBe('home');
+  }, 40000);
+  it('waits for the family to get there from the far end of the harbour', async () => {
+    const g = await atSea(AWAY, (s) => { s.facts['homeward.mara'] = 60; const taken = Object.values(s.houses).find((h) => h.berth === 'b5'); if (taken) taken.berth = s.houses.home.berth; s.houses.home.berth = 'b5'; }); let met = false;
+    g.minutes(400, () => { met ||= g.game.actors.get('mara')?.doing === 'Home from a long voyage' && g.game.actors.get('ellis')?.anim === 'cheer'; }); expect(met).toBe(true);
+  }, 30000);
   it('never empties the house, nor leaves it to a child', async () => {
     const g = await start((s) => { elderMara(s); delete s.residents.ellis; }); g.minutes(300); expect(voyageOf(g.s, 'mara')).toBe('none'); expect(voyageProblem(g.s, 'mara')).toMatch(/mind the house/);
     const k = await start((s) => { elderMara(s); delete s.residents.ellis; moveIn('pip')(s); }); k.minutes(300); expect(voyageOf(k.s, 'mara')).toBe('none');

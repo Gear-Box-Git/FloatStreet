@@ -1,5 +1,5 @@
 import { CanvasTexture, DataTexture, DoubleSide, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type BufferGeometry, type Object3D, type Texture } from 'three';
-import { printCanvas, repeatOf, stamped } from '@/art/prints';
+import { printCanvas, spanOf, stamped } from '@/art/prints';
 import type { Look } from '@/core/types';
 import { LINE, SCORE, type Emblem } from '@/data/emblems';
 import { hexOf } from '@/data/palette';
@@ -34,7 +34,7 @@ function paint(l: Look, e: Emblem): HTMLCanvasElement {
   c.fillStyle = cloth; c.fillRect(0, 0, W, H);
   if (l.print) {
     // At arm's length a print would be a grey blur from the jetty, so it is flown larger than it is worn.
-    const tile = Math.round(Math.min(H, Math.max(H * 0.45, (repeatOf(l.print) / PEN_H) * H * 1.6))), one = printCanvas(l.print, l.c[0], l.c[1], tile);
+    const tile = Math.round(Math.min(W, Math.max(H * 0.45, (spanOf(l.print) / PEN_H) * H * 1.6))), one = printCanvas(l.print, l.c[0], l.c[1], tile);
     for (let i = 0; i < W; i += tile) for (let j = 0; j < H; j += tile) c.drawImage(one, i, j);
     c.beginPath(); c.arc(x + size / 2, H / 2, size * 0.58, 0, Math.PI * 2); c.fill();
   }

@@ -81,6 +81,8 @@ export function dotsOf(id: string): Uint8Array {
   for (let i = 0; i < px.length; i++) px[i] = d[i * 4] > 120 ? 1 : d[i * 4 + 1] > 120 ? 2 : 0;
   return px;
 }
+/** Metres across the whole picture of a print, which for a drawn one holds two repeats. */
+export const spanOf = (id: string): number => art.get(id)?.repeat ?? 1;
 export const repeatOf = (id: string): number => drawn.get(id)?.repeat ?? art.get(id)?.repeat ?? REPEAT.usual;
 
 function paint(a: PrintArt, size: number): HTMLCanvasElement {

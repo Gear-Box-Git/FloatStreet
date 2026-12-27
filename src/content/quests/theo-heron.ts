@@ -6,7 +6,7 @@ import { smallTalk } from '@/quests/legacy';
 
 const ID = 'theo-heron';
 const PARTS = ['hull', 'railing', 'flag'] as const;
-const sign = (e: Exterior, p: (typeof PARTS)[number]) => `${p === 'railing' ? e.railing : ''}/${lookSign(e[`${p}Look`])}`;
+const sign = (e: Exterior, p: (typeof PARTS)[number]) => `${p === 'railing' ? e.railing : ''}/${lookSign({ ...e[`${p}Look`], shape: {} })}`;
 const boat = (s: Readonly<GameState>) => PARTS.map((p) => sign(homeOf(s).exterior, p)).join('|');
 /** Parts that look different now, and the loud colour in each if it has one. */
 const changed = (s: Readonly<GameState>) => {

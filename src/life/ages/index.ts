@@ -67,8 +67,8 @@ function setCake(s: GameState, years: number): void {
 /** Only ever ours. A friend moored here may have a cake out too, and it goes by the same id. */
 const clearCake = (g: Game): void => { const s = g.store.state, h = s.player.house; if (s.houses[h]?.items[CAKE]) g.store.dispatch('sim.write', { apply: (d) => { delete d.houses[h].items[CAKE]; } }); };
 
-/** `due`: somebody whose family is on the way to the jetty, and the minute their launch sets out. Not saved: it just starts again. */
-let live: { game: Game; day: number; due?: { id: Id; at: number } } | null = null;
+/** `due`: somebody whose family is on the way to the jetty, since when, and the minute their launch sets out. Not saved: it just starts again. */
+let live: { game: Game; day: number; due?: { id: Id; from: number; at: number } } | null = null;
 let off: (() => void)[] = [];
 
 /** One night goes by for everybody. */
@@ -106,7 +106,7 @@ function birthdays(c: Ctx): void {
     // The rest of the house is fetched home in good time, kept from wandering off again, and waited for a little.
     const house = over || minute < 800 ? [] : [...c.minds.values()].filter((o) => s.residents[o.id]?.home === r.home && o.kind === 'auto' && !o.actor.held && !s.facts[`visit.${o.id}`] && !shiftsOf(c)?.needed(c, o.id, minute, 960));
     const out = house.filter((o) => o.id !== id && o.actor.house !== r.home), stay = { house: r.home, until: day * 1440 + 990, act: 'birthday' };
-    for (const o of house) if (!o.visit) o.visit = stay; else if (o.actor.house !== r.home && !o.chat && !['birthday', 'work', 'gathering'].includes(o.visit.act ?? '')) { o.visit = stay; c.start(o, goHome(c, o)); }
+    for (const o of house) if (!o.visit) o.visit = stay; else if (o.actor.house !== r.home && !o.chat && !['birthday', 'work', 'gathering', 'farewell', 'voyage'].includes(o.visit.act ?? '')) { o.visit = stay; c.start(o, goHome(c, o)); }
     if (out.length && minute < 930) continue;
     const ready = minute >= 900 && m && m.actor.house === r.home && m.kind === 'auto' && !m.actor.held && !m.chat && !m.asleep && g.mode.id === 'live' && !g.services.find('quests')?.talk();
     if (!ready && !over) continue;
@@ -140,8 +140,8 @@ function homeward(c: Ctx, id: Id): boolean {
   }
   const boat = shiftsOf(c)?.boat;
   if (live!.due?.id === id) {
-    // A minute or two late is no trouble, but nobody waits on a jetty all day for a launch that is busy.
-    if (now > live!.due.at + 60) { live!.due = undefined; return true; }
+    // Nobody waits on a jetty all day for a launch that is busy, or for somebody whose bed has gone.
+    if (!room || now > live!.due.from + 160) { live!.due = undefined; return true; }
     if (now < live!.due.at || !quiet || !boat?.free) return true;
     live!.due = undefined;
     if (!g.store.dispatch('voyage.home', { resident: id }).ok) return true;
@@ -149,12 +149,16 @@ function homeward(c: Ctx, id: Id): boolean {
     g.bus.emit('voyage.back', { resident: id });
     return true;
   }
+  // The last bed went after they wrote. They say so, and write again when there is one.
+  if (day >= on && !room && quiet && !live!.due) { note('full'); g.bus.emit('postcard', { resident: id, ...NO_BED }); return true; }
   if (day < on || live!.due || !room || !quiet || !boat?.free || minute < 570 || minute > 1020) return true;
   // Whoever is in, or already out on the jetty. If they are all busy it can wait a while, but not past noon.
-  const family = [...c.minds.values()].filter((o) => s.residents[o.id]?.home === s.player.house && (o.actor.house === s.player.house || !o.actor.house) && !o.asleep && !o.actor.held && o.kind === 'auto' && !o.visit && !o.chat);
+  const family = [...c.minds.values()].filter((o) => s.residents[o.id]?.home === s.player.house && (o.actor.house === s.player.house || !o.actor.house) && !o.asleep && !o.actor.held && o.kind === 'auto' && !o.visit && !o.chat && !shiftsOf(c)?.needed(c, o.id, minute, minute + 60));
   if (!family.length && minute < 720) return true;
-  live!.due = { id, at: now + 16 };
-  meet(c, id, boat, family.slice(0, 5));
+  // It sets out once the first of them is at the end of the jetty, however far that is, and the rest are close behind.
+  const due: { id: Id; from: number; at: number } = { id, from: now, at: now + (family.length ? 90 : 0) }, l = live!;
+  l.due = due;
+  meet(c, id, boat, family.slice(0, 5), () => l.due === due, () => { const t = g.store.state.clock; due.at = Math.min(due.at, t.day * 1440 + t.minute + 5); });
   return true;
 }
 
