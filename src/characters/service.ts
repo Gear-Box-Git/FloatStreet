@@ -38,7 +38,7 @@ export class Cast implements CharacterService {
     // Small steps glide; big ones are a change of place, so jump.
     const far = Math.hypot(a.x - l.x, a.z - l.z) > 1.2, k = far ? 1 : 1 - Math.exp(-dt * 16), kh = far ? 1 : 1 - Math.exp(-dt * 9);
     l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); 
-    const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
+    const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk', 'lantern'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
     p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
     const cam = world.rig?.camera, distance = cam ? p.root.getWorldPosition(p.root.userData.at ??= p.root.position.clone()).distanceTo(cam.position) : 0; p.setDetail(near && distance < 45 ? 0 : distance < 22 ? 0 : 1); p.update(dt);
   }

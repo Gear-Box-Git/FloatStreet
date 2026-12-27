@@ -7,6 +7,7 @@ import type { NavPoint } from '@/sim/contracts';
 import { fromItem, type HouseNav } from '@/sim/nav';
 import { colourWord, shortName } from '@/sim/words';
 import { BERTHS, JETTY_Y, WALKWAYS } from '@/world/berths';
+import { BENCHES, clearEdge, POSTS } from '@/world/quay';
 
 export interface Place {
   draw: Draw; house: Id | null;
@@ -141,26 +142,17 @@ export function stillThere(p: Place, nav: HouseNav): boolean {
 /* ---------- Out on the jetties ---------- */
 /** Lamp posts and the ends of gangways need leaving clear. */
 const onJetty = (x: number, z: number): boolean => !Object.values(BERTHS).some((b) => Math.hypot(b.jetty.x - x, b.jetty.z - z) < 1.5);
-const BENCHES = [[-37, -52.6], [9.5, -52.6], [-8, -52.6], [-19, -52.6]];
-/** Lamp posts and mooring bollards, set out as world/harbour.ts puts them. */
-const POSTS: [number, number][] = (() => {
-  const [main, west, q] = WALKWAYS, line = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n), out: [number, number][] = [];
-  for (const z of line(14.2, q.z1, 6)) out.push([main.x1 - 0.12, z]); for (const z of line(west.z1 - 0.6, q.z1, 3)) out.push([west.x0 + 0.12, z]);
-  for (const x of line(q.x0 + 1, q.x1 - 1, 6)) out.push([x, q.z1 - 0.7], [x, q.z0 + 0.7]);
-  for (let x = q.x0 + 3.3; x < q.x1; x += 5) out.push([x, q.z1 - 0.35], [x, q.z0 + 0.35]);
-  return out;
-})();
 /** Spots within a walk of a point. */
 export function placesOut(near: { x: number; z: number }, minute: number, rand: () => number, far = 24): Place[] {
   const out: Place[] = [], close = (x: number, z: number) => Math.hypot(x - near.x, z - near.z) < far, sun = !!sunAt(minute);
   for (let i = 0; i < 10; i++) for (const w of WALKWAYS) {
     const quay = w.id === 'quay', left = rand() < 0.5, x = quay ? w.x0 + 1 + rand() * (w.x1 - w.x0 - 2) : left ? w.x0 + 0.33 : w.x1 - 0.42, z = quay ? (left ? w.z0 + 0.35 : w.z1 - 0.35) : w.z0 + 1 + rand() * (w.z1 - w.z0 - 2);
-    if (!close(x, z) || !onJetty(x, z) || POSTS.some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.55)) continue;
+    if (!close(x, z) || !onJetty(x, z) || (quay && !clearEdge(x, left ? 'north' : 'south')) || POSTS.some((p) => Math.hypot(p.x - x, p.z - z) < 0.55)) continue;
     // Along the quay's front edge the finger jetties join it: people come that way.
     if (quay && !left && WALKWAYS.some((q) => q !== w && x > q.x0 - 0.4 && x < q.x1 + 0.4)) continue;
     const face = quay ? (left ? Math.PI : 0) : left ? -HALF : HALF;
     out.push({ draw: 'jetty', house: null, at: { x, y: JETTY_Y, z }, face: rand() < 0.35 ? face + Math.PI : face, sleepy: sun, sits: rand() < 0.5 ? 'Watching the water go by' : 'Sitting on the jetty', naps: 'Asleep on warm boards' });
   }
-  for (const [x, z] of BENCHES) for (const s of [-0.4, 0.4]) if (close(x, z)) out.push({ draw: 'bench', house: null, at: { x: x + s, y: JETTY_Y + 0.46, z: z - 0.03 }, from: { x: x + s, y: JETTY_Y, z: z - 0.62 }, face: Math.PI + (rand() - 0.5) * 0.6, sleepy: true, sits: 'Sitting on the bench', naps: 'Asleep on the bench' });
+  for (const { x, z, back } of BENCHES) for (const s of [-0.4, 0.4]) if (close(x, z)) out.push({ draw: 'bench', house: null, at: { x: x + s, y: JETTY_Y + 0.46, z: z + (back ? -0.03 : 0.03) }, from: { x: x + s, y: JETTY_Y, z: z + (back ? -0.62 : 0.62) }, face: (back ? Math.PI : 0) + (rand() - 0.5) * 0.6, sleepy: true, sits: 'Sitting on the bench', naps: 'Asleep on the bench' });
   return out;
 }

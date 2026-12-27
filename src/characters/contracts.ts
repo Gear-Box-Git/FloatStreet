@@ -6,6 +6,7 @@ export const ANIMS = [
   'idle', 'walk', 'sit', 'sit-relax', 'sleep', 'talk', 'talk-big', 'listen', 'laugh', 'wave', 'point', 'cook', 'eat', 'drink',
   'wash', 'type', 'read', 'garden', 'fish', 'dance', 'hug', 'argue', 'sad', 'cheer', 'think', 'carry', 'pet-cat', 'work-hands', 'pose',
   'paint', 'knit', 'tune', 'gaze', 'swim',
+  'wash', 'type', 'read', 'garden', 'fish', 'dance', 'hug', 'argue', 'sad', 'cheer', 'think', 'carry', 'pet-cat', 'work-hands', 'pose', 'lantern', 'set-down', 'clap', 'make-lantern',
 ] as const;
 export type Anim = (typeof ANIMS)[number];
 export type Mood = 'neutral' | 'happy' | 'sad' | 'cross' | 'surprised' | 'love' | 'tired';

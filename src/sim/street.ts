@@ -244,7 +244,7 @@ const oneOf = <T,>(c: Ctx, l: readonly T[]): T => l[Math.floor(c.rand() * l.leng
 function* at(c: Ctx, m: Mind, p: Place, then: Script, pace = PACE.easy): Script {
   const book = placesOf(c);
   book.claim(p, m.id);
-  try { return (yield* travel(c, m, null, p.kind === 'bench' ? { x: p.x, y: JETTY_Y, z: p.z - 0.55 } : pointOf(p), pace)) && (yield* then); } finally { then.return(false); book.leave(p, m.id); m.gain = {}; if (!m.actor.house) m.light = true; }
+  try { return (yield* travel(c, m, null, pointOf(p), pace)) && (yield* then); } finally { then.return(false); book.leave(p, m.id); m.gain = {}; if (!m.actor.house) m.light = true; }
 }
 const BENCH = ['Watching the ferries go by', 'Sitting on the quay bench', 'Counting masts', 'Having a sit-down on the quay'];
 function* bench(c: Ctx, m: Mind, minutes: number): Script {
@@ -252,9 +252,9 @@ function* bench(c: Ctx, m: Mind, minutes: number): Script {
   if (!p) return false;
   m.actor.doing = 'Off to sit on the quay';
   return yield* at(c, m, p, (function* (): Script {
-    yield* face(m, Math.PI);
+    yield* face(m, p.face);
     // A wheelchair is its own bench.
-    if (!m.wheels) { m.perch = { x: m.actor.x, y: m.actor.y, z: m.actor.z }; yield* shift(m, { x: p.x, y: BENCH_TOP, z: p.z }, Math.PI); }
+    if (!m.wheels) { m.perch = { x: m.actor.x, y: m.actor.y, z: m.actor.z }; yield* shift(m, { x: p.x, y: BENCH_TOP, z: p.z }, p.face); }
     m.actor.anim = m.wheels ? 'idle' : 'sit-relax'; m.actor.doing = oneOf(c, BENCH); m.gain = { rest: 14, purpose: 4 };
     const end = c.now() + minutes, beside = placesOf(c), other = p.id.slice(0, -1) + (p.id.endsWith('a') ? 'b' : 'a');
     while (c.now() < end) {

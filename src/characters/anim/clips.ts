@@ -134,6 +134,17 @@ const CLIPS: Record<Anim, Clip> = {
     p.reset(); p.hips.set(0, (-0.3 + 0.03 * pull) * k, -0.42 * k); p.turn('hips', 1.12 - 0.1 * pull); p.back(-0.12); p.head(-0.72 - 0.06 * pull, 0.08 * drift(c.t, 1));
     for (const s of SIDES) { p.arm(s, mix([2.5, 0.12, 0.1, 0.25, 1.1], [1.35, 0.95, 0.3, 1.1, 0.9], pull)); p.hand(s, 'flat'); const o = s === 'L' ? 1 : -1; p.turn(`thigh${s}`, -0.5 * kick, 0, o * (0.08 + 0.3 * kick)).turn(`shin${s}`, 0.18 + 1.0 * kick).turn(`foot${s}`, 0.9 - 0.8 * kick); }
   },
+  /** Something small and bright held at the waist by its raft. */
+  lantern: (p, c) => { const f = front(c), t = c.now; p.back(-0.03); p.head(0.1 + 0.05 * drift(t * 0.5, 1), 0.22 * drift(t * 0.4, c.seed)); for (const s of SIDES) { p.touch(s, 0.12 * c.m.k, f.y - 0.03 + 0.006 * sin(t * 1.5), f.z - 0.02, { palm: 0.95, wrist: 0.1, elbow: [0.75, -0.7, -0.4] }); p.hand(s, 'soft'); } },
+  /** Down on one knee, arms out over the edge, a moment there, and up again. */
+  'set-down': (p, c) => {
+    const k = c.m.k, d = step(0, 1.15, c.t) * (1 - step(2.6, 3.7, c.t)), out = step(0.35, 1.3, c.t) * (1 - step(1.75, 2.5, c.t)), f = front(c);
+    if (c.posture === 'stand') { p.hips.y -= 0.47 * k * d; p.hips.z = -0.06 * k * d; p.turn('hips', 0.42 * d); p.foot('L', c.m.hip[0] * 1.2, 0, 0.2 * k * d, 0.12, 0, 0.25 * d); p.foot('R', c.m.hip[0] * 1.1, 0.08 * k * d, -0.24 * k * d, 0.08, 0.8 * d, 0.15 * d); p.back(0.42 * d); p.head(0.12 + 0.1 * d); } else { p.back(0.5 * d); p.head(0.25); }
+    for (const s of SIDES) { p.touch(s, 0.12 * k, num(f.y - 0.03 - (c.posture === 'stand' ? 0.4 * k * d : 0), c.posture === 'stand' ? 0.02 : 0.3, out), num(f.z - 0.02, (c.posture === 'stand' ? 0.66 : 0.72) * k, out), { palm: 0.9, wrist: 0.1, elbow: [0.6, -0.5, -0.5] }); p.hand(s, 'soft'); }
+  },
+  clap: (p, c) => { const f = front(c), a = rise(c.t, 0.3), w = Math.abs(sin(c.t * 9 + c.seed * 5)); p.head(-0.04 + 0.02 * w, 0.1 * drift(c.now, 2)); for (const s of SIDES) { p.touch(s, 0.012 + 0.1 * w + 0.12 * (1 - a), f.y + 0.24 * a, f.z - 0.02, { palm: 0.15, wrist: 0.1, elbow: [0.9, -0.5, -0.2] }); p.hand(s, 'flat'); } },
+  /** Folding, pressing the crease, holding it up to look. */
+  'make-lantern': (p, c) => { const f = front(c), t = c.t + c.seed * 6, press = beat(t, 2.4, 0.5), look = beat(t, 9, 0.2); p.head(0.34 - 0.2 * look, 0.05 * sin(t * 0.8)); p.back(0.1 - 0.05 * look); p.touch('R', 0.08 + 0.07 * press, f.y + 0.12 - 0.02 * press + 0.16 * look, f.z + 0.02, { palm: 1.1, elbow: [0.8, -0.5, -0.3] }); p.touch('L', 0.09, f.y + 0.11 + 0.16 * look, f.z, { palm: 0.5, elbow: [0.8, -0.5, -0.3] }); p.hand('R', 'flat').hand('L', 'soft'); },
 };
 export const PROPS: Partial<Record<Anim, [Prop, Side][]>> = { read: [['book', 'L']], drink: [['mug', 'R']], eat: [['spoon', 'R'], ['bowl', 'L']], cook: [['spoon', 'R']], garden: [['can', 'R']], fish: [['rod', 'R']], carry: [['box', 'L']], 'work-hands': [['spanner', 'R']],
   paint: [['brush', 'R'], ['palette', 'L']], knit: [['knitting', 'R']], tune: [['squeezebox', 'L']], gaze: [['spyglass', 'R']] };
@@ -142,7 +153,7 @@ export const knownAnim = (a: string): Anim => (a in CLIPS ? (a as Anim) : a.star
 /** Work out a whole frame. */
 export function pose(p: Poser, anim: Anim, c: Ctx): void {
   p.reset();
-  if (c.posture === 'stand' && (anim === 'walk' || c.speed > 0.08)) { stride(p, c); if (anim === 'carry') CLIPS.carry(p, c); if (anim === 'walk' && c.cane) caneWalk(p, c); return; }
+  if (c.posture === 'stand' && (anim === 'walk' || c.speed > 0.08)) { stride(p, c); if (anim === 'carry' || anim === 'lantern') CLIPS[anim](p, c); if (anim === 'walk' && c.cane) caneWalk(p, c); return; }
   base(p, c);
   if (c.posture === 'chair' && (anim === 'walk' || Math.abs(c.speed) > 0.06)) { roll(p, c); return; }
   CLIPS[anim](p, c);

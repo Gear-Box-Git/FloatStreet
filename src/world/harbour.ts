@@ -8,6 +8,7 @@ import type { Daylight } from './daylight';
 import { Far } from './far';
 import { Mesher } from './house/mesher';
 import { barrel, bench, bollard, crate, dinghy, ferryArch, lampPost, lobsterPot, noticeBoard, planter, ringStand, ropeCoil, shelter, stall, swag, wire } from './props';
+import { BENCHES, fenders, poles } from './quay';
 import { signs, type Sign } from './signs';
 
 const PLANKS = ['#c98d54', '#bd7d45', '#d49a62', '#b87a44', '#cb8a4c', '#c08450'];
@@ -100,9 +101,10 @@ export class Harbour {
   /** Leave these moorings empty for now: a tow draws their gangways itself, going up and down. */
   setBare(berths: readonly Id[]): void { this.bare = berths; this.setHouses(this.houses); }
   setUnlocks(unlocks: Readonly<Record<string, true>>): void { this.setHouses(this.houses, unlocks); }
-  setNight(night: number, day?: Daylight, camera?: Camera): void {
+  /** `dim` turns the bulbs down for a scene, below what the hour alone would do. */
+  setNight(night: number, day?: Daylight, camera?: Camera, dim = 1): void {
     const lit = Math.min(1, Math.max(0, (night - 0.3) / 0.4));
-    this.bulbInk.color.set('#efe6d2').lerp(LIT, lit);
+    this.bulbInk.color.set('#efe6d2').lerp(LIT, lit).multiplyScalar(0.12 + 0.88 * dim);
     (this.halos.material as PointsMaterial).opacity = lit * 0.5; this.halos.visible = lit > 0.01;
     if (day) this.far.set(day, camera);
   }
@@ -122,19 +124,10 @@ export class Harbour {
       return [x, JETTY_Y + POLE_H - 0.08, z];
     };
     const run = (points: [number, number][], sag: number) => { const tops = points.map((p) => pole(...p)); tops.slice(1).forEach((t, i) => string(tops[i], t, sag)); return tops; };
-    const steps = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-    if (w.id === 'main') run(steps(14.2, w.z0, 6).map((z) => [w.x1 - 0.12, z]), 0.95);
-    if (w.id === 'west') run(steps(w.z1 - 0.6, w.z0, 3).map((z) => [w.x0 + 0.12, z]), 0.95);
-    if (w.id === 'friends') {
-      // Wide enough to gather on, so its lights hang down both sides and across.
-      const zs = steps(w.z1 - 0.6, w.z0, 5), one = run(zs.map((z) => [w.x0 + 0.12, z]), 0.95), two = run(zs.map((z) => [w.x1 - 0.12, z]), 0.95);
-      one.slice(0, -1).forEach((p, i) => string(p, two[i + 1], 0.6));
-    }
-    if (w.id !== 'quay') return;
-    // Every ten metres, however long the quay grows.
-    const xs: number[] = []; for (let x = -43 - 10 * Math.floor((-43 - w.x0 - 0.5) / 10); x < w.x1 - 0.5; x += 10) xs.push(x);
-    const front = run(xs.map((x) => [x, w.z1 - 0.7]), 1.0), back = run(xs.map((x) => [x, w.z0 + 0.7]), 1.0);
-    front.forEach((f, i) => string(f, back[i], 0.75));
+    const [front, back] = poles(w).map((row) => run(row, w.id === 'quay' ? 1.0 : 0.95));
+    // The friends' jetty is wide enough to gather on, so its lights cross over as well.
+    if (w.id === 'friends') front.slice(0, -1).forEach((p, i) => string(p, back[i + 1], 0.6));
+    if (w.id === 'quay') front.forEach((f, i) => string(f, back[i], 0.75));
   }
 
   /**
@@ -143,20 +136,21 @@ export class Harbour {
    */
   private dress(k: Kit, w: Walkway, boards: Sign[], posts: Vector3[]): void {
     const north = w.z0, south = w.z1;
+    for (const b of BENCHES) bench(k, b.x, b.z, b.back);
     // The ferry's end.
-    ferryArch(k, -56, north + 0.35, boards); shelter(k, -50.5, north + 1.1, boards); bench(k, -60.6, north + 1.1); planter(k, -62.6, north + 0.6, 1.5, '#e9b93c');
+    ferryArch(k, -56, north + 0.35, boards); shelter(k, -50.5, north + 1.1, boards); planter(k, -62.6, north + 0.6, 1.5, '#e9b93c');
     ringStand(k, -53.6, north + 0.5); posts.push(lampPost(k, -58.4, north + 0.55), lampPost(k, -47.4, north + 0.55));
     barrel(k, -46.4, north + 0.7, '#3f74b5'); crate(k, -45.6, north + 0.75, 0.15);
     // Noor's corner.
-    stall(k, -37.6, north + 1.0, boards); planter(k, -40.6, north + 0.6, 1.5); planter(k, -34.4, north + 0.55, 1.3, '#f2dc7a'); planter(k, -29.6, north + 0.55, 1.5); bench(k, -27.3, north + 1.05);
+    stall(k, -37.6, north + 1.0, boards); planter(k, -40.6, north + 0.6, 1.5); planter(k, -34.4, north + 0.55, 1.3, '#f2dc7a'); planter(k, -29.6, north + 0.55, 1.5);
     crate(k, -41.9, north + 0.7, -0.1, 0, 0.62); crate(k, -41.85, north + 0.72, 0.25, 0.46, 0.52);
     // Fishing gear outside Finn's, some of it in use.
     noticeBoard(k, 3.7, north + 0.55, boards); ringStand(k, 8.1, north + 0.5);
     lobsterPot(k, 9.6, north + 0.75, 0.1); lobsterPot(k, 10.55, north + 0.7, -0.15); lobsterPot(k, 10.05, north + 0.74, 0.05, 0.44); ropeCoil(k, 11.6, north + 0.7); barrel(k, 12.5, north + 0.62); barrel(k, 13.2, north + 0.75, '#8a5c34');
     crate(k, 14.4, north + 0.7, 0.3); crate(k, 15.15, north + 0.62, -0.05); crate(k, 14.75, north + 0.68, 0.12, 0.45, 0.54); ropeCoil(k, 16.2, north + 0.8, 0.3, '#5a8f9c');
     // The sunny edge.
-    bench(k, 9.5, south - 0.75, true); planter(k, 7.4, south - 0.55, 1.5, '#d98a9a'); planter(k, 11.6, south - 0.55, 1.5, '#f6f4ee'); lobsterPot(k, 14.2, south - 0.7, 0.2); ropeCoil(k, 13.1, south - 0.65, 0.3);
-    bench(k, -47, south - 0.75, true); planter(k, -49.2, south - 0.55, 1.5, '#d98a9a'); planter(k, -44.8, south - 0.55, 1.5, '#e9b93c'); ringStand(k, -30.6, south - 0.55); crate(k, -35.2, south - 0.7, 0.2); ropeCoil(k, -36.2, south - 0.65);
+    planter(k, 7.4, south - 0.55, 1.5, '#d98a9a'); planter(k, 11.6, south - 0.55, 1.5, '#f6f4ee'); lobsterPot(k, 14.2, south - 0.7, 0.2); ropeCoil(k, 13.1, south - 0.65, 0.3);
+    planter(k, -49.2, south - 0.55, 1.5, '#d98a9a'); planter(k, -44.8, south - 0.55, 1.5, '#e9b93c'); ringStand(k, -30.6, south - 0.55); crate(k, -35.2, south - 0.7, 0.2); ropeCoil(k, -36.2, south - 0.65);
     dinghy(k, -38.6, south + 1.15, Math.PI / 2 + 0.05); dinghy(k, -34.4, south + 1.2, Math.PI / 2 - 0.08, '#e2623c', 2.6); dinghy(k, 12.4, south + 1.05, -Math.PI / 2 + 0.04, '#e9b93c');
     for (const [x, b] of [[-38.6, -37.7], [-34.4, -32.7], [12.4, 12.3]]) swag(k, [x + 1.1, 0.5, south + 1], [b, JETTY_Y + 0.2, south - 0.35], 0.12);
   }
@@ -201,12 +195,11 @@ function quay(k: Kit, w: Walkway): void {
     const z = cz + s * depth / 2;
     k.box([width + 0.12, 0.12, 0.1], [cx, JETTY_Y - 0.03, z], { surface: 'paint', colour: '#e9e5dc', round: 0.02 });
     k.box([0.1, 0.12, depth + 0.1], [cx + s * width / 2, JETTY_Y - 0.03, cz], { surface: 'paint', colour: '#e9e5dc', round: 0.02 });
-    // Counted from x = 0, so lengthening the quay never moves what is already there.
-    for (let x = Math.ceil((w.x0 + 0.8) / 5) * 5 - 1.5; x < w.x1; x += 5) {
-      if (x < w.x0 + 0.4 || s > 0 && WALKWAYS.some((q) => q.id !== 'quay' && x > q.x0 - 1.3 && x < q.x1 + 0.5)) continue;
-      k.cylinder(0.14, 0.14, 0.7, [x, JETTY_Y - 0.42, z + s * 0.1], { surface: 'rubber', colour: '#22262a', round: 0, sides: 10 });
-      if (!Object.values(BERTHS).some((b) => b.edge === 's' && s < 0 && Math.abs(b.x - x - 0.8) < 1.1)) bollard(k, x + 0.8, JETTY_Y, z - s * 0.35);
-    }
+  }
+  for (const f of fenders(w)) {
+    const z = cz + f.side * depth / 2;
+    k.cylinder(0.14, 0.14, 0.7, [f.x, JETTY_Y - 0.42, z + f.side * 0.1], { surface: 'rubber', colour: '#22262a', round: 0, sides: 10 });
+    if (f.bollard) bollard(k, f.x + 0.8, JETTY_Y, z - f.side * 0.35);
   }
 }
 /** Weathered boards from the jetty to the raft, level with both decks. */

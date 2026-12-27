@@ -103,3 +103,4 @@ function Soon() {
   return null;
 }
 hudParts.add({ id: 'gathering', view: Soon });
+hudParts.add({ id: 'have-round', view: () => (company() && !viewing.value?.includes('~') ? <Btn class="hud-round card" icon="guests" label="Have people round" size={26} onClick={() => openPanel('gathering')} /> : null) });

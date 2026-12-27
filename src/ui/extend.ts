@@ -19,4 +19,4 @@ export const openPanel = (id: string, args: Record<string, string> = {}): void =
 /** Small things drawn over the main view: a card, a pill, a bubble. */
 export const hudParts = new Registry<{ id: string; view: View }>('hudParts');
 /** More rows for the little menu beside a finger. Return null for things you have nothing to say about. */
-export const tapRows = new Registry<{ id: string; /** May this be tapped at all? */ knows?(hit: Hit): string | null; view: View<{ hit: Hit; me: Id; close: () => void }> }>('tapRows');
+export const tapRows = new Registry<{ id: string; /** Makes other things worth tapping, by giving the menu their name. */ knows?(hit: Hit): string | null; view: View<{ hit: Hit; me: Id; close: () => void }> }>('tapRows');

@@ -68,7 +68,6 @@ panels.add({ id: 'neighbour', view: Neighbour });
 /* ---------- Beside a finger ---------- */
 tapRows.add({
   id: 'neighbour',
-  knows: (hit) => (hit.kind === 'actor' && hit.id && state.value.residents[hit.id] ? hit.id : null),
   view: ({ hit, me, close }) => {
     const s = state.value, r = hit.kind === 'actor' && hit.id ? s.residents[hit.id] : undefined, c = company();
     // A lightning flag is a question, so answer it with something to do.

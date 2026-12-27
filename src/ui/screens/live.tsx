@@ -6,7 +6,7 @@ import type { Id } from '@/core/types';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
-import { openPanel } from '../extend';
+import { openPanel, tapRows } from '../extend';
 import { Icon } from '../icons';
 import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
 import { frameHouse, framePerson, layout, useCover, viewing, whereIs } from '../stage';
@@ -20,7 +20,7 @@ export function Live() {
   const s = state.value, h = s.houses[s.player.house], up = layout.value === 'upright', bottom = useCover<HTMLElement>(up ? 'bottom' : null), top = useCover<HTMLElement>(up ? 'top' : null);
   useEffect(() => { if (!viewing.value) viewing.value = s.player.house; }, []);
   useEffect(() => game.services.find('world')?.addGestures({ priority: 5, tap: (p, hit) => {
-    const known = (hit.kind === 'actor' && hit.id) || (hit.kind === 'item' && usesOf(hit).length) || (['floor', 'deck', 'item', 'jetty'].includes(hit.kind) && (hit.local || hit.kind === 'jetty')) || (hit.kind === 'flag' && hit.house);
+    const known = (hit.kind === 'actor' && hit.id) || (hit.kind === 'item' && usesOf(hit).length) || (['floor', 'deck', 'item', 'jetty'].includes(hit.kind) && (hit.local || hit.kind === 'jetty')) || (hit.kind === 'flag' && hit.house) || tapRows.all().some((t) => t.knows?.(hit));
     spot.value = known ? { hit, x: p.x, y: p.y } : null;
     if (known) tap('select');
     return !!known;
@@ -94,14 +94,15 @@ function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     </>;
   } else if (hit.kind === 'flag' && hit.house) {
     title = s.houses[hit.house]?.name ?? ''; rows = <p class="note">{sim?.flagReason(hit.house) || 'All quiet.'}</p>;
-  } else {
+  } else if (!['floor', 'deck', 'item', 'jetty'].includes(hit.kind)) title = tapRows.all().map((t) => t.knows?.(hit)).find((t) => t) ?? '';
+  else {
     const it = itemOf(hit), p = hit.local ?? hit.point;
     title = it ? items.find(it.def)?.name ?? '' : '';
     rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id, hit.house))} />)}
       <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
       {it && hit.house === s.player.house && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', it.at.kind === 'room' ? { room: it.at.id } : {}); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
   }
-  return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}</div></div>;
+  return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}{tapRows.all().map((t) => <t.view key={t.id} hit={hit} me={me.id} close={close} />)}</div></div>;
 }
 const USE_ICON: Record<string, string> = { sit: 'armchair', 'sit-relax': 'armchair', sleep: 'bed', cook: 'pot', eat: 'pot', drink: 'mug', wash: 'bath', read: 'book', type: 'table', garden: 'plant', dance: 'star', 'work-hands': 'hammer' };
 
