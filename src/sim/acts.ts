@@ -67,7 +67,11 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     if (!box || !again || moved(placed, again) || occupied(c, m, st.at)) return false;
     const anim = o.anim ?? use.animFor?.(again.look.shape) ?? use.anim, settled = { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) };
     // With a table in front of the sofa they come at it from the side: edge along to the seat first, then sit.
-    if (st.sits && anim !== 'sleep' && Math.hypot(st.at.x - st.stand.x, st.at.z - st.stand.z) > STEP_IN && !stepsIn(use)) { m.perch = { ...st.stand }; yield* sidle(m, { ...edgeOf(st.at, st.face), y: st.stand.y }); }
+    if (st.sits && anim !== 'sleep' && Math.hypot(st.at.x - st.stand.x, st.at.z - st.stand.z) > STEP_IN && !stepsIn(use)) {
+      m.perch = { ...st.stand }; yield* sidle(m, { ...edgeOf(st.at, st.face), y: st.stand.y });
+      // Somebody quicker may have sat down, or it may have been taken from under their nose.
+      const here = houseOf(c, m.actor.house)?.items[item]; if (!here || moved(placed, here) || occupied(c, m, st.at)) { yield* standUp(c, m); return false; }
+    }
     yield* face(m, st.face);
     // Down they go as they step back, not once they are standing in the cushions. Into bed is by way of sitting up in it.
     if (st.sits) { m.perch = { ...st.stand }; Object.assign(m.actor, settled, anim === 'sleep' ? { anim: 'sit-stretch' } : {}); yield* shift(m, st.at, st.face, anim === 'sleep' ? 1.1 : 0.7); m.claim = { x: st.stand.x, z: st.stand.z }; }
