@@ -3,7 +3,7 @@ import { look } from '@/data/palette';
 import { addFinish, boards, joint, smooth } from '@/world/house/finishes';
 import { deckShapes, floorShapes } from '@/world/house/styles';
 
-/** Six floors and three decks. */
+/** Seven floors and three decks. */
 const frac = (t: number) => t - Math.floor(t);
 addFinish(
   { id: 'plank', tile: [4.2, 1.12], rough: 0.5, bump: 1.5, size: 512, fn: (u, v, n) => boards(u, v, n, 8, 3, { gap: 0.035, end: 0.004, vary: 0.2, grain: 0.3, dark: 0.45 }) },
@@ -38,6 +38,8 @@ add('tile', 'Big tiles', 16, look('white', 'chalk'), ['Tile', 'Grout', 'Grout'],
 add('check', 'Chequerboard', 20, look('white', 'slate'), ['Light', 'Dark', 'Dark'], 'check');
 add('parquet', 'Parquet', 24, look('oak'), BOARDS, 'parquet', true);
 add('carpet', 'Carpet', 14, look('sage'), ['Carpet', 'Carpet', 'Carpet'], 'carpet');
+// A painted floor. Any print goes on it, the player's own as well.
+floorStyles.add({ id: 'stencilled', name: 'Any-print floor', price: 22, look: look('cream', 'slate', 'slate', 'chequer'), parts: ['Ground', 'Print', 'Print'], printable: true }); floorShapes.add({ id: 'stencilled', finish: 'wallpaint', print: true });
 add('terrazzo', 'Terrazzo', 26, look('cream', 'coral'), ['Ground', 'Chips', 'Chips'], 'terrazzo');
 
 const deck = (id: string, name: string, price: number, l: ReturnType<typeof look>, finish: string) => {

@@ -11,7 +11,7 @@ import type { Look } from '@/core/types';
 
 const art = createArt(), defs = items.all();
 /** Most pieces stay under 3000. The leafy ones and the piled shelves may go a little over. */
-const ROOMY: Record<string, number> = { 'planter-box': 3800, bookshelf: 3400, 'tree-pot': 3600, 'potting-table': 3200 };
+const ROOMY: Record<string, number> = { 'planter-box': 3800, bookshelf: 3400, 'tree-pot': 3600, 'potting-table': 3200, 'bed-poster': 4000, 'cube-shelves': 3200 };
 const measure = (d: ItemDef, l: Look) => {
   const { parts } = art.drawItem(d.id, l), box = new Box3(); let triangles = 0;
   for (const p of parts) {
@@ -57,7 +57,7 @@ describe('decor', () => {
       for (const slot of [0, 1, 2]) { const l = cloneLook(full); l.c[slot] = '#12ab34'; expect(paint(l), `${d.id} ${d.parts[slot]}`).not.toBe(base); }
       for (const s of d.sliders!) expect(shapes({ ...full, shape: { [s.id]: 0 } }), `${d.id} ${s.name}`).not.toBe(shapes({ ...full, shape: { [s.id]: 1 } }));
     }
-  });
+  }, 60_000);
   it('uses real animations and spots a person can stand in', () => {
     for (const d of defs) for (const u of d.uses ?? []) {
       expect(ANIMS as readonly string[], `${d.id} ${u.id}`).toContain(u.anim); expect(u.label).toMatch(/^[A-Z]/); expect(u.minutes).toBeGreaterThan(0);

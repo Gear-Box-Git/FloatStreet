@@ -8,9 +8,9 @@ Each can be its own thread once stage 1's foundation is on `main`.
 
 - **Houses and building:** all 12 room blocks, 5 roofs, 8 window styles, two floors with stairs, bigger rafts up to twelve rooms, gardens, hull and flag design, towing.
 - **People:** create-a-resident with pull-to-sculpt faces, 20 hairstyles, 60 clothes, 24 quirks, 6 voices, outfits for occasions, canes and hearing aids.
-- **Decor:** 120 pieces, 24 prints, draw your own print, recipes used anywhere.
+- **Decor (done):** 159 pieces, 24 prints, draw your own print, prints on walls and floors, lamps that glow after dark, recipes used anywhere.
 - **Harbour and street life:** map and moorings, neighbours' homes and routines, visits, cats, jobs and hobbies, optional ageing.
-- **Quests:** 24 or more favours, 8 life stories, 4 harbour projects, each with two or more answers.
+- **Quests (done):** 27 favours, 9 life stories and 4 harbour projects, each with two or more answers. See QUESTS.md.
 - **Friends and Lantern Night:** up to four houses on one jetty, visiting, helping by permission, swapping recipes, making and floating lanterns, and the same night played solo.
 - **Sound and music:** full score, voices, harbour sounds.
 

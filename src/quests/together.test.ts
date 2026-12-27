@@ -1,5 +1,6 @@
 /** Things that only go wrong when life goes on around a quest: other quests, other tools, older saves. */
 import { describe, expect, it } from 'vitest';
+import '@/characters/commands';
 import { newGame } from '@/app/newGame';
 import { play } from '../../tests/support/play';
 import { readyFor } from '../../tests/support/quests';

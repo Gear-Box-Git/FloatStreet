@@ -112,8 +112,8 @@ quests.add({
       { who: 'juno', text: 'Not yet. It wants real lamps in, and a coat of paint. First we’ve all got to fall out about the colour.' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 150 }],
-  rewardText: '150 shells, from a whip-round on the ferry.',
+  rewards: [{ do: 'unlock', key: 'item:telescope' }, { do: 'give', def: 'telescope' }, { do: 'shells', amount: 150 }],
+  rewardText: 'A telescope, in your chest, and more to be had. 150 shells from a whip-round on the ferry.',
 });
 
 /* ---------- 2. What colour is safe? ---------- */

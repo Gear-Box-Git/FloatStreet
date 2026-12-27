@@ -124,8 +124,8 @@ quests.add({
       { who: 'oda', text: 'It’s a floor, Noor. We’ll do something about it.' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 150 }],
-  rewardText: '150 shells, found under the old steps.',
+  rewards: [{ do: 'unlock', key: 'item:ship-bell' }, { do: 'give', def: 'ship-bell' }, { do: 'shells', amount: 150 }],
+  rewardText: 'The landing’s old bell, in your chest. 150 shells, found under the steps.',
 });
 
 /* ---------- 2. Somewhere to wait ---------- */

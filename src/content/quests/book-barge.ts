@@ -115,9 +115,9 @@ quests.add({
   rewards: [
     // Shelved, dried or sold. Either way they are off the floor.
     { do: 'run', fn: (g) => void g.store.dispatch('sim.write', { apply: (d) => { const l = d.houses[SITE]?.items ?? {}; for (const k of Object.keys(l)) if (k.startsWith(`${SITE}.pile`)) delete l[k]; } }) },
-    { do: 'shells', amount: 150 },
+    { do: 'unlock', key: 'item:record-player' }, { do: 'give', def: 'record-player' }, { do: 'shells', amount: 150 },
   ],
-  rewardText: '150 shells, pressed flat between pages.',
+  rewardText: 'A record player, in your chest. It was under the poetry. 150 shells, pressed flat between pages.',
 });
 
 /* ---------- 2. Quiet, please ---------- */

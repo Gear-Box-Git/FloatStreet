@@ -4,11 +4,12 @@ import { makeRoom } from '@/build/rooms';
 import type { Game } from '@/core/game';
 import type { Access, Exterior, House, Look } from '@/core/types';
 import { look } from '@/data/palette';
+import { wallStyles } from '@/data/defs';
 import { deriveLayout } from '@/build/layout';
 import { Mesher, tone } from './mesher';
 import { buildAccess, buildHoistPlatform, buildRaft } from './raft';
 import { buildShell } from './shell';
-import { deckShapes, floorShapes, railShapes, wallShapes } from './styles';
+import { deckShapes, floorShapes, railShapes, skin, wallShapes } from './styles';
 import { Face, laid } from './walls';
 
 export type StyleKind = 'roof' | 'porch' | 'siding' | 'deck' | 'railing' | 'hull' | 'wall' | 'floor' | 'access' | 'opening';
@@ -19,11 +20,11 @@ export function styleSample(kind: StyleKind, id: string, colours: Look, game: Ga
   if (kind === 'opening') return art.toObject(art.drawOpening(id, colours, WALL_T, 0).parts);
   if (kind === 'wall' || kind === 'floor') {
     const wall = wallShapes.get(kind === 'wall' ? id : 'paint'), wc = kind === 'wall' ? colours : look('cream'), floor = floorShapes.get(kind === 'floor' ? id : 'plank'), size = 2;
-    laid(m, `h:${floor.finish}`, { x: 0, z: 0, w: size, d: size }, 0, kind === 'floor' ? colours : look('oak'), floor.boards);
+    laid(m, kind === 'floor' ? skin(floor, colours) : `h:${floor.finish}`, { x: 0, z: 0, w: size, d: size }, 0, kind === 'floor' ? colours : look('oak'), floor.boards);
     for (const side of ['n', 'w'] as const) {
       const f = new Face({ x0: 0, z0: 0, side }, 0, 1, 0), split = wall.wainscot?.height ?? 0, high = 1.7;
       if (wall.wainscot) { f.rect(m, `h:${wall.wainscot.finish}`, 0, size, 0, split, tone(wc.c[1]), tone(wc.c[0])); f.strip(m, 0, size, split - 0.03, split + 0.03, 0.026, tone(wc.c[1])); }
-      f.rect(m, `h:${wall.finish}`, 0, size, split, high, tone(wc.c[0]), tone(wc.c[1]));
+      f.rect(m, skin(wall, wc), 0, size, split, high, tone(wc.c[0]), tone(wc.c[wall.print ? wallStyles.find(id)?.printSlot ?? 1 : 1]));
       f.strip(m, 0, size, 0, 0.11, 0.016, tone('white')); f.strip(m, -0.05, size, high, high + 0.04, 0.02, tone('white'), undefined, -0.08);
       f.shadeUp(m, 0, size, 0.11, 0.5, 0.2); f.shadeSide(m, 0, 1, 0, high, 0.5, 0.2); f.shadeFloor(m, 0, size, 0.004, 0.5, 0.4);
     }

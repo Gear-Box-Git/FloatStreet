@@ -2,6 +2,7 @@
 export function player({ page, context, size, base, pictures }) {
   const find = (what) => (typeof what !== 'string' ? what : /^[.#[]|^text=|>>/.test(what) ? page.locator(what) : page.getByRole('button', { name: what }).or(page.getByRole('tab', { name: what })));
   const t = {
+    pictures,
     page, context, size,
     /** True for a narrow, upright screen, where the interface is laid out differently. */
     upright: page.viewportSize().height > page.viewportSize().width,

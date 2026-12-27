@@ -29,6 +29,8 @@ export function doingWith(r: Resident, item: PlacedItem, use: Use, anim = use.an
   const the = `the ${colour}${thing}`, their = THEIR[r.pronouns], beside = r.aids.some((a) => a.def.includes('wheelchair'));
   switch (anim) {
     case 'sit-relax': return beside ? `Relaxing by ${the}` : `Relaxing on ${the}`;
+    case 'sit-stretch': return beside ? `Relaxing by ${the}` : `Stretched out on ${the}`;
+    case 'sit-doze': return beside ? `Dozing by ${the}` : `Dozing in ${the}`;
     case 'sit': return beside ? `Pulled up to ${the}` : `Sitting on ${the}`;
     case 'sleep': return beside ? `Asleep by ${the}` : `Asleep in ${the}`;
     case 'read': return def?.category === 'seating' ? `Reading on ${the}` : `Reading by ${the}`;
