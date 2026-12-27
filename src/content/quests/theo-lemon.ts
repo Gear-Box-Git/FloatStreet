@@ -27,7 +27,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Ask Theo about the flowerpot', talk: { with: 'theo', start: 'hello' }, marker: () => ({ resident: 'theo' }) },
     {
-      id: 'window', phase: 1, task: 'Find the lemon a window, and paint it a view', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'window', phase: 1, task: 'Put the lemon by a window, and repaint', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, h = homeOf(s), l = lemons(s), lit = l.find((p) => nearWindow(h, p, 1.9));
         return checklist([[l.length > 0, 'The little tree is in your storage chest.'], [!!lit, 'Stand it close to a window, indoors.'], [l.some((p) => nearWindow(h, p, 1.9) && repainted(s, placeOf(p))), 'Repaint the walls of its room. It has opinions about colour.']]);
@@ -35,7 +35,7 @@ quests.add({
       then: [{ do: 'run', fn: (g) => { const s = g.store.state, l = lemons(s).find((p) => nearWindow(homeOf(s), p, 1.9)), r = l && homeOf(s).rooms[placeOf(l)]; if (r) setVars(g, ID, { colour: colourWord(r.wall.c[0]) }); } }, { do: 'step', step: 'end' }],
     },
     {
-      id: 'deck', phase: 1, task: 'Give the lemon a place on deck, with company', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
+      id: 'deck', phase: 1, task: 'Put the lemon on deck, with other plants', talk: { with: 'theo', start: 'again' }, tool: () => ({ mode: 'decorate' }),
       goal: (game) => {
         const s = game.store.state, l = lemons(s), out = l.filter((p) => placeOf(p) === 'deck'), most = Math.max(0, ...out.map((p) => company(s, p)));
         return checklist([[l.length > 0, 'The little tree is in your storage chest.'], [out.length > 0, 'Stand it out on the deck.'], [most >= 2, `Two more plants close by, so it isn’t lonely. ${most} so far.`]]);

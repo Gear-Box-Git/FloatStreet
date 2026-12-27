@@ -71,7 +71,7 @@ export function finnHouse(): House {
     })
     .deck([
       ['bench', 5.5, 9.42, 0, dye(look('walnut', 'ink', 'orange', null, { width: 0.2 }))], ['toy-box', 7.1, 9.36, 0, dye(look('walnut', 'bark', 'orange', null, { width: 1, toys: 1 }))], ['toy-box', 8.45, 7.6, LEFT, dye(look('navy', 'cream', 'sun', null, { toys: 0.8 }))],
-      ['planter-box', 0.7, 9.4, 0, dye(look('#8a5c34', 'orange', '#4f9a48', null, { length: 0 }))], ['stool', 8.4, 8.75, 0.4, dye(look('walnut', 'bark', 'bark'))], ['plant-spiky', 8.45, 9.9, 0, dye(look('#5c8f5a', '#8fb37a', 'navy', null, { spread: 0.1 }))],
+      ['planter-box', 0.7, 9.4, 0, dye(look('#8a5c34', 'orange', '#4f9a48', null, { length: 0 }))], ['stool', 8.45, 9.5, 0.4, dye(look('walnut', 'bark', 'bark'))], ['plant-spiky', 8.45, 8.72, 0, dye(look('#5c8f5a', '#8fb37a', 'navy', null, { spread: 0.1 }))],
       ['workbench', 0.42, 3.2, RIGHT, dye(look('walnut', 'navy', 'orange', null, { width: 0 }))], ['stool', 0.5, 10.9, 0, dye(look('orange', 'bark', 'bark'))],
     ]).house;
 }

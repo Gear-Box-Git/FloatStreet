@@ -21,9 +21,9 @@ const before = (): GameState => {
 const start = (s: GameState) => createGame(JSON.parse(JSON.stringify(s)) as GameState, [part]);
 
 describe('settling in', () => {
-  it('starts a new game with all eight people at home, and the two berths beside the player free', () => {
+  it('starts a new game with all eight neighbours at home, and the two berths beside the player free', () => {
     const s = newGame();
-    expect(Object.keys(s.residents).sort()).toEqual(Object.keys(PEOPLE).sort());
+    expect(Object.keys(s.residents).sort()).toEqual(Object.keys(PEOPLE).filter((id) => id !== 'juno').sort()); // Juno comes later, on the ferry
     expect(Object.fromEntries(OURS.map((h) => [h, s.houses[h].berth]))).toEqual({ 'finn-house': 'b8', 'noor-house': 'b6', 'wren-house': 'b7', 'theo-house': 'b5' });
     expect(Object.values(s.houses).map((h) => h.berth)).not.toContain('b3'); expect(Object.values(s.houses).map((h) => h.berth)).not.toContain('b4');
     expect(s.residents.pip.home).toBe('theo-house'); expect(s.residents.theo.home).toBe('theo-house');

@@ -85,7 +85,15 @@ export function fakeServices(q: URLSearchParams): System {
       accessReport: () => (q.has('ok') ? { ok: true, text: 'Oda can roll straight in from the jetty.', slope: 1 / 13 } : { ok: false, text: 'A bit steep for a chair. Make it longer, or add a leg.', slope: 1 / 7 }), onChange,
     };
     const quest: QuestService = {
-      offer() {}, begin() {}, pinned: () => ({ id: 'oda-step', title: 'Oda’s front step', task: 'Find a way up without stairs', progress: 0.33, dots: { done: 1, total: 3 } }),
+      offer() {}, begin() {}, pin() {},
+      log: () => {
+        const at = { kind: 'favour' as const, giver: 'finn', pinned: false, started: true };
+        return {
+          open: [{ ...at, id: 'a', title: 'Mind the gap', kind: 'project' as const, giver: 'oda', pinned: true, text: 'Find Oda a way up to the waiting room', series: { id: 'landing', title: 'The landing', part: 1, of: 3 } }, { ...at, id: 'b', title: 'The hideous scarf', text: 'Finn is on your deck, hiding something under his coat', started: false }],
+          done: [{ ...at, id: 'c', title: 'Oda’s front step', kind: 'story' as const, giver: 'oda', answer: 'Fit a hoist', text: 'Pip never stops riding it.' }, { ...at, id: 'd', title: 'Forty-one things', giver: 'pip', answer: 'Open a museum', text: 'Pip comes to dust the museum.' }],
+        };
+      },
+      pinned: () => ({ id: 'oda-step', title: 'Oda’s front step', task: 'Find a way up without stairs', progress: 0.33, dots: { done: 1, total: 3 } }),
       talk: () => (line < 0 ? null : { quest: 'oda-step', with: 'oda', line: { who: 'oda', text: TALK[line].text }, choices: TALK[line].choices, more: line < TALK.length - 1 }),
       follow: () => false, startTalk: () => { line = 0; bump(); return true; }, next: () => { line = line < TALK.length - 1 ? line + 1 : -1; bump(); }, choose: (id) => { console.log('chose', id); line = -1; bump(); }, onChange,
     };

@@ -6,9 +6,10 @@ import type { Lantern, Night } from '@/net/contracts';
 import { isForeign } from '@/net/doc';
 import { surprise as shuffle } from '@/ui/lib/customise';
 import { isLocked } from '@/ui/lib/words';
-import { STREET } from './commands';
+import './commands';
+import { junoAshore } from '@/sim/street';
 import { lanternShapes, type Act, type Draft, type EveningService, type Gift, type Invite, type Label, type Phase, type S } from './contracts';
-import { DUSK, freshLook, HANDS, isOurEvening, LATE, launchFor, neighbourLantern, readGlow, readWishes, SATURDAY, stageFor, type Stage } from './rules';
+import { DUSK, freshLook, HANDS, isOurEvening, LATE, launchFor, neighbourLantern, NEIGHBOURS, readGlow, readWishes, SATURDAY, stageFor, type Stage } from './rules';
 
 /** How long the harbour's moment lasts, and when each part of it begins. */
 export const MOMENT = { hush: 0, brighten: 2.6, rise: 5.2, bell: 13, lamps: 17, end: 23 };
@@ -67,11 +68,11 @@ export class Evening implements EveningService {
   private family(): Id[] { const { residents, player } = this.s; return Object.values(residents).filter((r) => r.home === player.house && !isForeign(r.id)).map((r) => r.id).sort((a, b) => (a === player.active ? -1 : b === player.active ? 1 : 0)); }
   makers(): Id[] { return this.family(); }
   /** Neighbours on the quay tonight, whether they live on the street or came along for it. */
-  neighbours(): Id[] { const mine = new Set(this.family()); return STREET.filter((id) => this.s.residents[id] && !mine.has(id)); }
+  neighbours(): Id[] { const mine = new Set(this.family()); return [...NEIGHBOURS, ...(junoAshore(this.s) ? ['juno'] : [])].filter((id) => this.s.residents[id] && !mine.has(id)); }
   private enter(): void {
     const { game } = this;
     this.night = this.net!.night(); this.stage = stageFor(this.s); this.waited = 0; this.paused = false;
-    if (STREET.some((id) => !this.s.residents[id])) game.store.dispatch('lantern.gather', {});
+    if (NEIGHBOURS.some((id) => !this.s.residents[id])) game.store.dispatch('lantern.gather', {});
     this.homes.clear();
     for (const id of this.family()) { const a = game.actors.get(id); if (a) this.homes.set(id, { house: a.house, x: a.x, y: a.y, z: a.z, heading: a.heading }); }
     this.go_('quay');

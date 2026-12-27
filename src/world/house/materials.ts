@@ -1,4 +1,4 @@
-import { AdditiveBlending, DoubleSide, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
+import { AdditiveBlending, Material, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, ShaderMaterial, type WebGLProgramParametersWithUniforms } from 'three';
 import type { ArtService, Surface } from '@/art/contracts';
 import { nightUniform } from '@/art/materials';
 import { WALL_H } from '@/build/contracts';
@@ -122,22 +122,6 @@ function shadeMaterial(u: CutUniforms | null): Material {
   });
 }
 
-/** What the water and the sun see instead of the real thing: colour and form, no textures. */
-function standInMaterial(lit: boolean, u: CutUniforms | null): Material {
-  const m = new MeshLambertMaterial({ vertexColors: true, name: 'stand-in', side: DoubleSide }); // leaves are single sheets
-  m.customProgramCacheKey = () => `stand-in ${lit} ${!!u}`;
-  m.onBeforeCompile = (sh) => {
-    if (u) { sh.uniforms.cuts = u.cuts; sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN); }
-    if (!lit) return;
-    sh.uniforms.houseNight = nightUniform;
-    sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', '#include <common>\nuniform float houseNight;'), 'emissivemap_fragment', 'totalEmissiveRadiance += vec3(1.3, 0.78, 0.33) * houseNight;');
-  };
-  return m;
-}
-
-/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `stand-in`, `stand-in lit`, `shade` or `halo`. */
-export const SHADE = 'shade', HALO = 'halo', STAND_IN = 'stand-in';
-const plainFor = (key: string, u: CutUniforms | null): Material => (key.startsWith(STAND_IN) ? standInMaterial(key !== STAND_IN, u) : finishMaterial(key.slice(2), u, false));
 /**
  * The bloom round a lit lamp and the pool it throws, which come up with the dusk. Real lights are too
  * dear to give every lamp one. `box` is the place in the glow, its size and its strength; `soft.x` is
@@ -160,6 +144,22 @@ function haloMaterial(u: CutUniforms | null): Material {
   });
 }
 
+/** What the water and the sun see instead of the real thing: colour and form, no textures. */
+function standInMaterial(lit: boolean, u: CutUniforms | null): Material {
+  const m = new MeshLambertMaterial({ vertexColors: true, name: 'stand-in' });
+  m.customProgramCacheKey = () => `stand-in ${lit} ${!!u}`;
+  m.onBeforeCompile = (sh) => {
+    if (u) { sh.uniforms.cuts = u.cuts; sh.vertexShader = swap(swap(sh.vertexShader, 'common', `#include <common>\n${CUT_PARS}`), 'begin_vertex', CUT_BEGIN); }
+    if (!lit) return;
+    sh.uniforms.houseNight = nightUniform;
+    sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', '#include <common>\nuniform float houseNight;'), 'emissivemap_fragment', 'totalEmissiveRadiance += vec3(1.3, 0.78, 0.33) * houseNight;');
+  };
+  return m;
+}
+
+/** Mesh keys: `h:<finish>`, `a:<surface>|<print>`, `stand-in`, `stand-in lit`, `shade` or `halo`. */
+export const SHADE = 'shade', HALO = 'halo', STAND_IN = 'stand-in';
+const plainFor = (key: string, u: CutUniforms | null): Material => (key.startsWith(STAND_IN) ? standInMaterial(key !== STAND_IN, u) : finishMaterial(key.slice(2), u, false));
 const outdoors = new Map<string, Material>();
 export function outdoorMaterial(key: string, art: ArtService): Material {
   if (key.startsWith('a:')) return artMaterial(key, art);

@@ -219,7 +219,7 @@ export class Herd implements CatService, CatWorld {
     }
     for (const at of p.def?.rounds ?? []) if (t >= at && t < at + 60 && p.recent.get(`round:${at}`) !== day) add('round', 45, () => { p.recent.set(`round:${at}`, day); return this.rounds(p); });
     // A place to be.
-    for (const q of this.spots(p, wake).slice(0, 4)) add('stay', 10 + (q.house ? 1 : 0), () => this.stay(p, q, this.span(p, wake, q.sleepy), this.rand() > wake * 0.7));
+    for (const q of this.spots(p, wake).slice(0, 4)) add('stay', 10 + (q.house ? 1 : 0) + (q.sleepy && (t < 330 || t > 1275) ? 5 : 0), () => this.stay(p, q, this.span(p, wake, q.sleepy), this.rand() > wake * 0.7));
     // Other people's houses.
     for (const h of Object.keys(s.houses)) if (h !== p.house && this.may(p, h) && this.fond(p, h) > 0.4) { const e = jettyEnd(s.houses[h]), w = p.world(), far = Math.hypot(e.x - w.x, e.z - w.z); if (far < 60) add(`house:${h}`, (t < 330 || t > 1275 ? -6 : 3) + wake * 10 + Math.min(9, this.fond(p, h)) - far * 0.1 - (p.since(`house:${h}`) < 260 ? 7 : 0), () => this.visit(p, h, wake)); }
     if (p.house && this.may(p, p.house) && wake > 0.3) add('out', wake * 9 + (p.def?.likes.jetty ?? 0) - 1, () => this.outside(p, wake));

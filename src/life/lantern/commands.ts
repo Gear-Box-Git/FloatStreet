@@ -5,13 +5,12 @@ import { cloneLook, items, prints } from '@/data/defs';
 import { isForeign } from '@/net/doc';
 import { quayEnd } from '@/sim/gangway';
 import { lanternShapes, type Gift } from './contracts';
-import { keepsakeOf, NEWS, readWishes, WISH_MAX } from './rules';
+import { keepsakeOf, NEIGHBOURS, NEWS, readWishes, WISH_MAX } from './rules';
 
-/** The street, whoever the player has or has not met. The first two live at the player's. */
-export const STREET = Object.keys(PEOPLE).filter((id) => id !== 'mara' && id !== 'ellis');
 
+/** Anybody on the quay tonight whom the player has not met yet. */
 defineCommand('lantern.gather', {}, (s) => {
-  for (const id of STREET) {
+  for (const id of NEIGHBOURS) {
     if (s.residents[id]) continue;
     const r = structuredClone(PEOPLE[id]), at = quayEnd(id);
     r.spot = { house: '', x: at.x, y: at.y, z: at.z, heading: 0 };

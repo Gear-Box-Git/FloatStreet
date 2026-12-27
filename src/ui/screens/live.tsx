@@ -3,13 +3,18 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Hit } from '@/world/contracts';
 import type { Id } from '@/core/types';
+import type { QuestService } from '@/quests/contracts';
+import { mayEdit } from '@/build/rules';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
 import { openPanel, tapRows } from '../extend';
+import { Gift, gift } from '../gift';
+import { Guide, guideRing, guideTip } from '../guide';
 import { Icon } from '../icons';
 import { FLAGS, moodFlag, needWords, NEED_IDS, possessive, quirkOf, shells, tide } from '../lib/words';
 import { frameHouse, framePerson, layout, useCover, viewing, whereIs } from '../stage';
+import { JournalButton } from './journal';
 
 const card = signal<Id | null>(null);
 /** The little menu beside a finger. */
@@ -27,7 +32,9 @@ export function Live() {
   } }), []);
   useEffect(() => () => { spot.value = null; card.value = null; }, []);
   const quest = game.services.find('quests')?.pinned(), family = Object.values(s.residents).filter((r) => r.home === s.player.house);
-  const away = viewing.value && viewing.value !== s.player.house;
+  const acting = !!quest?.acting, away = !acting && viewing.value && viewing.value !== s.player.house;
+  // The tools open wherever they are looking, if they may change things there.
+  const at: Record<string, string> = viewing.value && mayEdit(s, viewing.value) ? { house: viewing.value } : {};
   const pick = (id: Id) => { if (s.player.active === id) { card.value = card.value === id ? null : id; return; } act('player.active', { resident: id }); if (card.value) card.value = id; framePerson(id); };
   return <>
     <header class="hud-top" ref={top}>
@@ -37,19 +44,28 @@ export function Live() {
     <Btn class="hud-gear card" icon="gear" label="Settings and saves" size={26} onClick={() => { overlay.value = 'settings'; }} />
     <div class="hud-side">
       <div class="crew" role="group" aria-label={`People at ${h.name}`}>{family.map((r) => { const f = moodFlag(r), on = r.id === s.player.active; return <button type="button" key={r.id} class="who" aria-pressed={on} aria-label={`${r.name}, ${FLAGS[f].label}${on ? '. Tap again for more' : ''}`} onClick={() => { tap('select'); pick(r.id); }}><Portrait r={r} /><FlagTag flag={f} /></button>; })}</div>
-      {card.value && s.residents[card.value] ? <PersonCard id={card.value} /> : quest && <section class="quest card" aria-label="Your favour">
-        <h2>{quest.title}</h2><p>{quest.task}</p>{quest.hint && <p class="hint">{quest.hint}</p>}
-        <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(quest.progress * 100)} aria-label="How far along"><i style={{ width: `${Math.max(4, quest.progress * 100)}%` }} /></div></section>}
+      {card.value && s.residents[card.value] ? <PersonCard id={card.value} /> : quest && <QuestCard quest={quest} />}
+      {!card.value && !acting && guideTip() === null && <JournalButton />}
     </div>
-    {away && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
-    <nav class="hud-main" ref={bottom} aria-label="Main">
-      <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build')}>Build</Btn>
-      <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate')}>Decorate</Btn>
+    {away && guideTip() === null && !gift.value && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
+    {gift.value ? <Gift /> : <Guide />}
+    <nav class={`hud-main ${acting ? 'aside' : ''} ${guideRing() === 'main' ? 'ring' : ''}`} ref={bottom} aria-label="Main">
+      <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build', at)}>Build</Btn>
+      <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate', at)}>Decorate</Btn>
       <Btn class="main card" icon="tee" size={32} onClick={() => game.setMode('dress', { resident: s.player.active })}>Dress</Btn>
       <Btn class="main teal" icon="map" size={32} onClick={() => game.setMode('harbour')}>Harbour</Btn>
     </nav>
     {spot.value && <TapMenu key={`${spot.value.x},${spot.value.y}`} {...spot.value} />}
   </>;
+}
+
+/** The favour in hand. A tap does the next thing: walk over and talk, or open the right tool. */
+function QuestCard({ quest }: { quest: NonNullable<ReturnType<QuestService['pinned']>> }) {
+  const q = game.services.get('quests'), go = quest.action, ring = guideRing() === 'quest';
+  const inside = <><h2>{quest.title}</h2><p>{quest.task}</p>{quest.hint && <p class="hint">{quest.hint}</p>}
+    <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(quest.progress * 100)} aria-label="How far along"><i style={{ width: `${Math.max(4, quest.progress * 100)}%` }} /></div>
+    {go && <span class="quest-go"><Icon name={go.icon} size={20} />{go.text}<Icon name="next" size={18} /></span>}</>;
+  return go ? <button type="button" class={`quest card ${ring ? 'ring' : ''}`} onClick={() => { tap('confirm'); q.follow(); }}>{inside}</button> : <section class="quest card" aria-label="Your favour">{inside}</section>;
 }
 
 const SPEEDS = [{ id: 0, name: 'Pause', icon: 'pause' }, { id: 1, name: 'Normal pace', icon: 'play' }, { id: 2, name: 'Quicker', icon: 'fast' }, { id: 3, name: 'Quickest', icon: 'faster' }] as const;
@@ -100,7 +116,7 @@ function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     title = it ? items.find(it.def)?.name ?? '' : '';
     rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id, hit.house))} />)}
       <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
-      {it && hit.house === s.player.house && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', it.at.kind === 'room' ? { room: it.at.id } : {}); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
+      {it && hit.house && mayEdit(s, hit.house) && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', { house: hit.house!, ...(it.at.kind === 'room' ? { room: it.at.id } : {}) }); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
   }
   return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}{tapRows.all().map((t) => <t.view key={t.id} hit={hit} me={me.id} close={close} />)}</div></div>;
 }
@@ -128,8 +144,22 @@ function clearOf(x: number, y: number, w: number, h: number): { x: number; y: nu
   }
   return { x, y };
 }
-export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble key={b.id} who={b.who} text={b.text} />)}</div>;
-function Bubble({ who, text }: { who: Id; text: string }) {
+export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble key={b.id} id={b.id} who={b.who} text={b.text} />)}</div>;
+interface Box { x: number; y: number; w: number; h: number }
+/** Where each bubble has settled, oldest first, so two people talking do not talk over each other. */
+const boxes = new Map<number, Box>();
+/** Bubbles stay below the clock and the shells. */
+const ceiling = () => (document.querySelector('.hud-top')?.getBoundingClientRect().bottom ?? 0) + 8;
+const clash = (a: Box, b: Box) => a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && a.y < b.y + b.h + 6 && b.y < a.y + a.h + 6;
+function settle(box: Box, id: number): void {
+  Object.assign(box, clearOf(box.x, box.y, box.w, box.h));
+  for (const [other, b] of boxes) if (other < id && clash(box, b)) {
+    const above = b.y - box.h - 8, up = above > ceiling() ? clearOf(box.x, above, box.w, box.h) : null;
+    Object.assign(box, up && up.y === above && up.x === box.x ? up : clearOf(box.x, b.y + b.h + 8, box.w, box.h));
+  }
+  boxes.set(id, box);
+}
+function Bubble({ id, who, text }: { id: number; who: Id; text: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const follow = () => {
@@ -141,11 +171,12 @@ function Bubble({ who, text }: { who: Id; text: string }) {
       // The square corner points at the speaker; it swaps sides near the left edge.
       const flip = at.x - el.offsetWidth + 24 < 12, left = flip ? at.x - 24 : at.x - el.offsetWidth + 24;
       el.classList.toggle('flip', flip);
-      const w0 = el.offsetWidth, h0 = el.offsetHeight, spot = clearOf(Math.min(innerWidth - w0 - 12, Math.max(12, left)), Math.max(8, at.y - h0 - 6), w0, h0);
-      el.style.transform = `translate(${spot.x}px,${spot.y}px)`;
+      const box = { x: Math.min(innerWidth - el.offsetWidth - 12, Math.max(12, left)), y: Math.max(ceiling(), at.y - el.offsetHeight - 6), w: el.offsetWidth, h: el.offsetHeight };
+      settle(box, id);
+      el.style.transform = `translate(${box.x}px,${box.y}px)`;
     };
     onFrame.add(follow); follow();
-    return () => void onFrame.delete(follow);
+    return () => { onFrame.delete(follow); boxes.delete(id); };
   }, []);
   return <div class="bubble" ref={ref} role="status"><span class="sr">{possessive(state.value.residents[who]?.name ?? 'Someone')} words: </span>{text}</div>;
 }

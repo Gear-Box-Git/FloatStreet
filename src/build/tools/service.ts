@@ -1,16 +1,17 @@
 import type { Actor, Game } from '@/core/game';
-import type { Exterior, House, Id, PlacedItem } from '@/core/types';
+import type { Access, Exterior, House, Id, PlacedItem } from '@/core/types';
 import { newId } from '@/core/util';
 import { cloneLook, items as itemDefs, openings as openingDefs, rooms as roomDefs } from '@/data/defs';
 import type { GestureHandler, Hit } from '@/world/contracts';
 import { findItemSpot, findRoomSpot, fitOpening } from '../aim';
-import { corners } from '../boxes';
+import { accessLegs } from '../access';
+import { corners, DIR } from '../boxes';
 import { DECK_H, PLINTH, WALL_H, type BuildService, type DragLabel, type Selection, type TrayPiece } from '../contracts';
 import { deriveLayout, itemBox, roomFloorY, roomRect, turnSide } from '../layout';
 import { moveAlong } from '../people';
-import { changeRamp, firstHoist, firstRamp, legsOf, type RampAction } from '../rampPlan';
+import { changeRamp, firstHoist, firstRamp, legsOf, slideHoist, WIDTH, type RampAction } from '../rampPlan';
 import { costFor, isUnlocked, itemProblem, mayEdit, nearestSpot, restingOn, roomPrice, sizeOf, wallsByView } from '../rules';
-import { accessBoxes, doorOf, houseReport, raisedDoors } from '../wayUp';
+import { accessBoxes, accessObstacle, doorOf, gangwayBox, houseReport, raisedDoors } from '../wayUp';
 import { AccessTool } from './accessTool';
 import { report, sightOf, type Bench, type Drag } from './bench';
 import { ItemDrag, OpeningDrag, standing, turnStep } from './itemDrag';
@@ -48,8 +49,9 @@ export class BuildTools implements BuildService {
     };
     let houses = game.store.state.houses;
     this.offs.push(
-      game.store.subscribe((s) => {
-        if (s.houses !== houses) { const before = houses; houses = s.houses; this.follow(before); }
+      game.store.subscribe((s, ch) => {
+        // Another save is not a room being moved: its people are already where they should be.
+        if (s.houses !== houses) { const before = houses; houses = s.houses; if (ch.type !== 'replace') this.follow(before); }
         if (this.picked && !this.exists(this.picked)) this.select(null);
         this.access?.refresh();
         this.changed();
@@ -231,13 +233,13 @@ export class BuildTools implements BuildService {
   }
   private viewLevel(): 0 | 1 { return this.game.mode.args.level === '1' ? 1 : this.game.mode.args.room ? this.bench.house.rooms[this.game.mode.args.room]?.level ?? 0 : this.bench.level; }
 
-  placeForMe(what: TrayPiece): boolean {
+  placeForMe(what: TrayPiece, room?: Id): boolean {
     this.stopDrag();
     const s = this.game.store.state, h = this.bench.house, no = this.locked(what);
     if (no) { this.bench.say(no); return true; }
     const price = what.kind === 'room' ? roomPrice(what.def, what.furnished) : what.kind === 'item' ? (what.stored ? 0 : itemDefs.get(what.def).price) : openingDefs.get(what.def).price;
     if (s.shells < costFor(s, h.id, price)) { this.bench.say('You need a few more shells.'); return true; }
-    const near = this.roomInHand(), level = this.viewLevel();
+    const near = room ?? this.roomInHand(), level = room ? h.rooms[room]?.level ?? 0 : this.viewLevel();
     if (what.kind === 'room') {
       if (Object.keys(h.rooms).length >= h.raft.maxRooms) { report(this.bench, this.game.store.dispatch('room.add', { house: h.id, def: what.def, furnished: what.furnished, x: 0, z: 0, rot: 0, level: 0, raised: false })); return true; }
       const spot = findRoomSpot(h, what.def, what.furnished);
@@ -247,7 +249,7 @@ export class BuildTools implements BuildService {
     }
     if (what.kind === 'item') {
       const it = findItemSpot(h, this.fresh(what), near, level);
-      if (!it) return false;
+      if (!it || (room && !(it.at.kind === 'room' && it.at.id === room))) return false;
       new ItemDrag(this.bench, it, true, what.stored, null).placeAt(it);
       return true;
     }
@@ -341,15 +343,32 @@ export class BuildTools implements BuildService {
   }
   ramp(action: RampAction): void {
     const s = this.picked, h = this.bench.house;
-    const a = s?.kind === 'access' ? h.access[s.id] : Object.values(h.access).find((q) => q.kind === 'ramp');
-    if (!a || a.kind !== 'ramp') return;
-    const next = changeRamp(h, { ...a, legs: legsOf(a) }, action);
+    const a = s?.kind === 'access' ? h.access[s.id] : Object.values(h.access).find((q) => q.kind !== 'steps');
+    if (!a || a.kind === 'steps') return;
+    const next = a.kind === 'hoist' ? this.changeHoist(h, a, action) : changeRamp(h, { ...a, legs: legsOf(a) }, action, (q, r) => !accessObstacle(q, r) && this.footReached(q, r));
     if (JSON.stringify(next) === JSON.stringify(a)) { this.game.bus.emit('ui.tap', { kind: 'error' }); return; }
     if (report(this.bench, this.game.store.dispatch('access.set', { house: h.id, access: next }))) this.game.bus.emit('access.notch', { house: h.id, id: a.id });
   }
+  private changeHoist(h: House, a: Access, action: RampAction): Access {
+    if (action === 'wider' || action === 'narrower') return { ...a, width: Math.round(Math.min(WIDTH.max, Math.max(0.9, a.width + (action === 'wider' ? 0.1 : -0.1))) * 10) / 10 };
+    const door = doorOf(a, raisedDoors(h)), by = action === 'left' ? -0.5 : action === 'right' ? 0.5 : 0, [dx, dz] = DIR[turnSide(a.dir, 1)];
+    return door && by ? slideHoist(h, a, door, { x: a.x + dx * by, z: a.z + dz * by }, true) : a;
+  }
   accessReport(house: Id): { ok: boolean; text: string; slope?: number } {
     const h = this.game.store.state.houses[house];
-    return h ? houseReport(h) : { ok: false, text: 'There is no such house.' };
+    if (!h) return { ok: false, text: 'There is no such house.' };
+    const report = houseReport(h), sim = this.game.services.find('sim');
+    if (!report.ok || !sim) return report;
+    // A perfect ramp is no use if the way to it, or on from it, is blocked. Ask the people who will be doing the rolling.
+    for (const r of Object.values(h.rooms)) if (r.level === 0) { const go = sim.canReach(h, r.id, { wheels: true }); if (!go.ok) return { ...report, ok: false, text: go.why ?? 'Something is in the way.' }; }
+    return report;
+  }
+  /** Long ramps can fence off their own bottom end. */
+  private footReached(house: House, a: Access): boolean {
+    const sim = this.game.services.find('sim'), end = accessLegs(house, a).at(-1)!, [dx, dz] = DIR[end.dir];
+    if (!sim) return true;
+    const g = gangwayBox(house), foot = { x: end.b.x + dx * 0.5, y: 0, z: end.b.z + dz * 0.5 };
+    return !!sim.path({ ...house, access: { ...house.access, [a.id]: a } }, { x: g.x, y: 0, z: g.z }, foot, { wheels: true });
   }
 
   /* ---------- Each frame ---------- */

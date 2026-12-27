@@ -82,6 +82,8 @@ export function coloursOf(r: Resident): Pick<Look, 'c' | 'print'> {
 export const freshLook = (r: Resident | undefined, style: string): Look => { const def = lanternShapes.find(style), look = def ? cloneLook(def.look) : { c: ['cream', 'brick', 'bark'] as Look['c'], print: null, shape: {} }; return r ? { ...look, ...coloursOf(r) } : look; };
 
 /* ---------- The neighbours' lanterns ---------- */
+/** The street from the first night on, whoever the player has or has not met. Every device must agree on it, since it decides who made which lantern. */
+export const NEIGHBOURS: Id[] = ['oda', 'finn', 'noor', 'theo', 'wren', 'pip'];
 /** People from further along, who are only ever a name on a lantern. */
 const FURTHER: [string, Look['c'], string | null][] = [
   ['the ferry crew', ['white', 'red', 'navy'], 'stripe'], ['the lock keeper', ['mint', 'bottle', 'bark'], null], ['the post boat', ['sun', 'red', 'soot'], 'stripe-pin'], ['the twins on Gull Row', ['sky', 'navy', 'oak'], 'gulls'],
@@ -93,7 +95,7 @@ const held = HANDS.length * 2;
 /** Neighbour `i`'s lantern. It can be worked out from the night alone, so nothing has to be sent. */
 export function neighbourLantern(night: Pick<Night, 'id' | 'neighbours'>, i: number): Lantern & { who: Id | null } {
   const r = rng(hash(`${night.id}/${i}`)), shapes = lanternShapes.all().filter((d) => !d.locked), pick = <T>(a: T[]): T => a[Math.min(a.length - 1, Math.floor(r() * a.length))];
-  const hands = i < held ? HANDS[i % HANDS.length] : null, street = Object.keys(PEOPLE).filter((id) => id !== 'mara' && id !== 'ellis');
+  const hands = i < held ? HANDS[i % HANDS.length] : null, street = NEIGHBOURS;
   const who = hands ? hands.who : r() < 0.55 ? pick(street) : null, def = pick(shapes), base = cloneLook(def.look);
   const far = who ? null : pick(FURTHER), dress = who ? coloursOf(PEOPLE[who]) : { c: far![1], print: far![2] };
   const all = prints.all().filter((p) => !p.locked), print = dress.print ?? (r() < 0.4 && all.length ? pick(all).id : null);

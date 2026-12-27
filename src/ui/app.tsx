@@ -7,6 +7,7 @@ import { Dress } from './screens/dress';
 import { Talk } from './screens/talk';
 import { Title } from './screens/title';
 import { SettingsCard } from './screens/settings';
+import { JournalCard } from './screens/journal';
 import { SavesCard } from './screens/saves';
 import { FriendsLayer } from './screens/friends';
 import { Toasts } from './toasts';
@@ -26,7 +27,7 @@ export function App() {
     {talking ? <Talk /> : Own ? <Own /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'title' ? <Title /> : <Live />}
     {!talking && m === 'live' && <><Bubbles />{hudParts.all().filter((p) => p.low === undefined).map((p) => <p.view key={p.id} />)}<div class="hud-low">{hudParts.all().filter((p) => p.low !== undefined).sort((a, b) => a.low! - b.low!).map((p) => <p.view key={p.id} />)}</div></>}
     {card && Panel && <Panel key={`${card.id} ${JSON.stringify(card.args)}`} args={card.args} close={() => { panel.value = null; }} />}
-    {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}{overlay.value === 'journal' && <JournalCard />}
     {studio.value && <Studio job={studio.value} />}
     <FriendsLayer quiet={talking} />
     <Toasts />

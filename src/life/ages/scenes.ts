@@ -15,7 +15,8 @@ export function tea(c: Ctx, m: Mind, guests: { m: Mind; far: boolean }[], cake: 
   const until = c.now() + 75, lines = [...SUNG];
   const come = function* (q: Mind, far: boolean, i: number): Script {
     q.actor.doing = q === m ? 'Pretending not to have noticed' : far ? `Off to ${name}’s birthday tea` : 'Hiding a candle';
-    if (far) { if (!(yield* travel(c, q, house, undefined, PACE.brisk))) return false; c.says(q.id, `Many happy returns, ${name}.`, 'happy'); }
+    q.light = false; // no stopping for a chat on the way to the cake
+    if (far) { if (!(yield* travel(c, q, house, undefined, PACE.brisk))) { q.light = true; return false; } c.says(q.id, `Many happy returns, ${name}.`, 'happy'); }
     const angle = (i / Math.max(2, guests.length + 1)) * Math.PI * 2, p = freeSpot(c, q, { x: middle.x + Math.sin(angle) * 1.2, y: middle.y, z: middle.z + Math.cos(angle) * 1.2 }, 2.2, (x, z) => Math.hypot(x - middle.x, z - middle.z) > 0.7);
     if (p) yield* walkTo(c, q, p);
     yield* face(q, angleTo(q.actor, middle));

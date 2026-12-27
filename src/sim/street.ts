@@ -14,7 +14,7 @@ import { habits } from './habits';
 import { ANSWERS, KNOCKS, LEFT, pairKey } from './lines';
 import { angleTo, houseOf, navFor, resident, type Ctx, type Mind, type Script } from './mind';
 import { face, freeSpot, PACE, shift, travel, turnTowards, wait, walkTo } from './moves';
-import { BENCH_TOP, onFoot, Places, pointOf, type Place } from './places';
+import { BENCH_TOP, onFoot, PLACES, Places, pointOf, type Place } from './places';
 import { factor } from './quirks';
 
 declare module '@/core/events' {
@@ -39,11 +39,15 @@ export interface Routine {
 const home = (s: Readonly<GameState>) => s.player.house, odas = () => 'oda-house';
 /** Has their own house here, so they can be out and about without coming all the way from the end of the quay. */
 const housed = (id: Id) => (s: Readonly<GameState>): boolean => !!s.houses[s.residents[id]?.home ?? ''];
+/** The city has Noor on weekdays: all week once she takes the job there, and in the daytime while she is trying it out. */
+export const noorAbout = (s: Readonly<GameState>, evening = false): boolean => s.clock.day % 7 >= 5 || !(s.facts['noor.job'] === 'city' || (!evening && typeof s.facts['oven.interview'] === 'string' && !s.facts['noor.job']));
+/** Unless she has gone to sea for the year. */
+export const junoAshore = (s: Readonly<GameState>): boolean => s.facts['juno.end'] !== 'sails';
 const is = (key: string, value: unknown) => (s: Readonly<GameState>) => s.facts[key] === value;
 
 export const ROUTINES: Routine[] = [
   // What each way of helping Oda leaves behind.
-  { id: 'cakes', who: ['noor', 'theo'], act: 'cakes', from: 900, to: 1020, house: odas, when: is('oda.fix', 'ramp'), minutes: 70 },
+  { id: 'cakes', who: ['noor', 'theo'], act: 'cakes', from: 900, to: 1020, house: odas, when: (s) => s.facts['oda.fix'] === 'ramp' && noorAbout(s), minutes: 70 },
   { id: 'hoist', who: ['pip'], act: 'hoist', from: 930, to: 1050, house: odas, when: is('oda.fix', 'hoist'), minutes: 40 },
   { id: 'story-guests', who: ['pip', 'finn', 'mara'], act: 'story', from: 1000, to: 1080, house: odas, when: is('oda.fix', 'move'), minutes: 75 },
   { id: 'story', who: ['oda'], act: 'tale', from: 1000, to: 1080, house: odas, when: is('oda.fix', 'move'), minutes: 75 },
@@ -51,17 +55,17 @@ export const ROUTINES: Routine[] = [
   { id: 'lemon', who: ['theo'], act: 'lemon', from: 600, to: 720, house: home, when: (s) => s.facts['lemon.end'] === 'window' || s.facts['lemon.end'] === 'deck', minutes: 45 },
   { id: 'lemon-lesson', who: ['theo'], act: 'tea', from: 660, to: 760, house: odas, when: is('lemon.end', 'oda'), minutes: 45, days: (d) => d % 2 === 1 },
   { id: 'museum', who: ['pip'], act: 'museum', from: 840, to: 900, house: home, when: (s) => s.facts['museum.end'] === 'shelf', minutes: 50, days: (d) => d % 2 === 0 },
-  { id: 'bread', who: ['noor'], act: 'tea', from: 500, to: 580, house: home, when: (s) => typeof s.facts['crumbs.end'] === 'string', minutes: 40, days: (d) => d % 3 === 0 },
+  { id: 'bread', who: ['noor'], act: 'tea', from: 500, to: 580, house: home, when: (s) => typeof s.facts['crumbs.end'] === 'string' && s.facts['noor.job'] !== 'city' && noorAbout(s), minutes: 40, days: (d) => d % 3 === 0 },
   { id: 'party', who: ['wren', 'finn'], act: 'party', from: 1140, to: 1230, house: home, when: (s) => typeof s.facts['party.end'] === 'string', minutes: 110, days: (d) => d % 7 === 4 },
   // Company for Oda, now that people can find her in. She returns the calls.
-  { id: 'finn-oda', who: ['finn'], act: 'tea', from: 680, to: 760, house: odas, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 !== 1 },
+  { id: 'finn-oda', who: ['finn'], act: 'tea', from: 680, to: 760, house: odas, when: (s) => s.facts['oda.home'] === true && s.residents.finn?.home !== 'oda-house', minutes: 60, days: (d) => d % 3 !== 1 },
   { id: 'mara-oda', who: ['mara'], act: 'tea', from: 640, to: 700, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 3 },
   { id: 'ellis-oda', who: ['ellis'], act: 'tea', from: 860, to: 920, house: odas, when: is('oda.home', true), minutes: 45, days: (d) => d % 4 === 1 },
   { id: 'oda-calls', who: ['oda'], act: 'tea', from: 680, to: 740, house: home, when: is('oda.home', true), minutes: 60, days: (d) => d % 3 === 1, near: true },
   // Everyday life on the jetty.
   { id: 'finn-tea', who: ['finn'], act: 'tea', from: 930, to: 1000, house: home, minutes: 60, days: (d) => d % 3 === 1, near: true },
   { id: 'finn-stroll', who: ['finn'], act: 'stroll', from: 550, to: 660, house: home, minutes: 0 },
-  { id: 'noor-stroll', who: ['noor'], act: 'stroll', from: 430, to: 520, house: home, minutes: 0, days: (d) => d % 2 === 0 },
+  { id: 'noor-stroll', who: ['noor'], act: 'stroll', from: 430, to: 520, house: home, when: (s) => noorAbout(s), minutes: 0, days: (d) => d % 2 === 0 },
   { id: 'wren-stroll', who: ['wren'], act: 'stroll', from: 1080, to: 1180, house: home, minutes: 0, days: (d) => d % 2 === 1 },
   { id: 'pip-stroll', who: ['pip'], act: 'stroll', from: 760, to: 900, house: home, minutes: 0, days: (d) => d % 3 === 0 },
   { id: 'finn-fish', who: ['finn'], act: 'fish', from: 360, to: 420, house: home, minutes: 80, when: housed('finn') },
@@ -97,7 +101,12 @@ function* greet(c: Ctx, m: Mind, topic?: string): Script {
     const p = freeSpot(c, m, { x: g.x + (h.raft.w / 2 - g.x) * 0.4, z: g.z + (g.z > h.raft.d / 2 ? -0.3 : 0.3), y: 0 }, 3, (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && Math.hypot(x - g.x, z - g.z) > 1.2);
     if (p) yield* walkTo(c, m, p);
   }
-  for (let i = 0; i < 20; i++) { const h = hostOf(c, m); if (h && !h.chat && (yield* chat(c, m, h.id, topic))) return true; yield* wait(4); if (i > 2 && !h) break; }
+  for (let i = 0; i < 20; i++) {
+    const h = hostOf(c, m);
+    // Nobody takes the host aside in the middle of a birthday tea.
+    if (h?.visit?.act === 'birthday' && !h.light) { yield* face(m, angleTo(m.actor, h.actor)); c.says(m.id, 'Oh! There’s cake. Many happy returns!', 'happy'); return true; }
+    if (h && !h.chat && (yield* chat(c, m, h.id, topic))) return true; yield* wait(4); if (i > 2 && !h) break;
+  }
   return false;
 }
 /** Which room someone would show a guest into. */
@@ -448,6 +457,8 @@ export class Street {
   private begun = new Map<string, number>();
   private day = -1; private calls: Call[] = []; private outings = new Map<Id, { day: number; n: number; last: number }>();
   constructor(private c: Ctx) {}
+  /** Another save, another day: nobody has been anywhere yet. */
+  reset(): void { this.begun.clear(); }
 
   private out(): number { return [...this.c.minds.values()].filter((m) => !houseOf(this.c, resident(this.c, m.id)?.home ?? null)).length; }
   /** Anyone with a gathering on their hands, and the house it is at. They have enough to do. */
@@ -466,9 +477,13 @@ export class Street {
     if (this.day !== day) this.newDay(day);
     for (const [key, house] of Object.entries(s.facts)) {
       if (!key.startsWith('visit.')) continue;
-      const id = key.slice(6), m = c.minds.get(id);
+      const id = key.slice(6), m = c.minds.get(id), lives = s.residents[id]?.home;
+      // Whoever lives there is in already, and the player's own household is called over once a day, not marched back.
+      if (lives === house) continue;
+      if (lives === s.player.house) { if (this.begun.get(`${key}:${house}`) === day || m?.asleep) continue; }
       if (typeof house !== 'string' || !s.houses[house] || minute < 450 || minute > 1230) continue;
-      if (m?.visit?.act === 'visit' || m?.kind === 'order' || m?.actor.held) continue;
+      if ((m?.visit?.act === 'visit' && m.visit.house === house) || m?.kind === 'order' || m?.actor.held) continue;
+      this.begun.set(`${key}:${house}`, day);
       this.send(id, { id: key, who: [id], act: 'stay', from: 0, to: 1440, house: () => house, minutes: 1260 - minute }, house, 'visit');
     }
     // Once they have had their answer they stay for a chat, then make a move.
@@ -477,7 +492,7 @@ export class Street {
     const busy = this.busy();
     for (const r of ROUTINES) {
       if (minute < r.from || minute >= r.to || (r.days && !r.days(day)) || (r.when && !r.when(s))) continue;
-      const lasting = !!r.when, house = r.house(s);
+      const lasting = !!r.when && r.act !== 'stroll', house = r.house(s);
       for (const [i, id] of r.who.entries()) {
         const key = `${r.id}:${id}`;
         // Guests come a little apart, not as a parade.
@@ -548,8 +563,11 @@ export class Street {
   private passing(): void {
     const c = this.c, s = c.game.store.state, t = c.now();
     const out = [...c.minds.values()].filter((m) => !m.actor.house && m.moving && !m.aside && !m.chat && m.kind === 'auto' && !m.actor.held && !m.id.includes('~') && m.visit?.act !== 'gathering' && !s.facts[`visit.${m.id}`]);
+    // Not on top of somebody who is already standing there, or where somebody is about to.
+    const book = placesOf(c), kept = PLACES.filter((p) => book.has(p.id));
+    const crowded = (m: Mind) => [...c.minds.values()].some((o) => o !== m && !o.actor.house && !o.moving && Math.hypot(o.actor.x - m.actor.x, o.actor.z - m.actor.z) < 0.7) || kept.some((p) => book.has(p.id) !== m.id && Math.hypot(p.x - m.actor.x, p.z - m.actor.z) < 0.7);
     for (const a of out) for (const b of out) {
-      if (a.id >= b.id || a.aside || b.aside || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) > 2.4 || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) < 0.6 || rowBetween(s, a.id, b.id) || t - (a.recent.get(`pass:${b.id}`) ?? -1e6) < 300) continue;
+      if (a.id >= b.id || crowded(a) || crowded(b) || a.aside || b.aside || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) > 2.4 || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) < 0.6 || rowBetween(s, a.id, b.id) || t - (a.recent.get(`pass:${b.id}`) ?? -1e6) < 300) continue;
       a.recent.set(`pass:${b.id}`, t);
       if (c.rand() * 100 > 25 + likes(s, a.id, b.id) * 0.7) continue;
       const talk = { speaker: null as Id | null, over: false }, was = [a.actor.doing, b.actor.doing], names = [a, b].map((m) => resident(c, m.id)?.name ?? 'someone');

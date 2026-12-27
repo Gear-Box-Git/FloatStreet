@@ -14,7 +14,7 @@ const deviceSlots = async (): Promise<Slots> => slots ??= new Slots(await device
 
 export interface Loaded { state: GameState; slot: string; /** The newest copy was damaged, so this is the one before it. */ recovered: boolean }
 /** What the save system should follow. `main` sets it before the systems start. */
-let playing: { slot: string; clean: boolean } | null = null;
+let playing: { slot: string; clean: boolean; scenery?: boolean } | null = null;
 
 /**
  * The game to open: the newest save that works, or null for a new player.
@@ -29,7 +29,7 @@ export async function loadLatest(opts: { slot?: string; earlier?: boolean } = {}
   return { state: got.value, slot, recovered: got.recovered };
 }
 /** Say that a new game is about to start, and where to keep it. */
-export const beginSlot = (slot: string = newId('slot')): void => { playing = { slot, clean: false }; };
+export const beginSlot = (slot: string = newId('slot')): void => { playing = { slot, clean: false, scenery: true }; };
 
 export let saveService: Autosave | null = null;
 export const saveSystem: System = {
@@ -39,7 +39,7 @@ export const saveSystem: System = {
     // Learns the newest write number, so ours count on from it.
     await own.list().catch(() => []);
     const at = playing ?? { slot: newId('slot'), clean: false };
-    const service = saveService = createSaveService(game, { slots: own, slot: at.slot, clean: at.clean, platform, read: readState });
+    const service = saveService = createSaveService(game, { slots: own, slot: at.slot, clean: at.clean, scenery: 'scenery' in at && at.scenery, platform, read: readState });
     game.services.provide('save', service);
     if (typeof document === 'undefined') return;
     // Ask once there is something worth keeping, so the browser does not clear it when space runs low.

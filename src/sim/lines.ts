@@ -63,9 +63,9 @@ export const TOPICS: Topic[] = [
   { id: 'fish', quirk: 'fish-tales', lines: ['It was this big.', 'Last week it was that big.', 'It’s been growing.'] },
   { id: 'fish2', quirk: 'old-salt', lines: ['Wind’s in the west.', 'Is that good?', 'It’s in the west.'] },
   { id: 'ropes', quirk: 'worrier', lines: ['Did you hear a creak?', 'We live on a raft.', 'So yes.'] },
-  { id: 'lemon', quirk: 'green-thumb', lines: ['The lemon’s put out a leaf.', 'How’s it feeling?', 'Leafy. Cautiously leafy.'] },
+  { id: 'lemon', quirk: 'green-thumb', lines: ['The lemon’s put out a leaf.', 'How’s it feeling?', 'Leafy. Cautiously leafy.'], when: (s) => !s.facts['lemon.flower'] },
   { id: 'up', quirk: 'optimist', lines: ['Good day, isn’t it?', 'It’s raining on one side.', 'And the other side’s lovely.'] },
-  { id: 'tune', quirk: 'whistler', lines: ['How does the end go?', 'You never got to the end.', 'I live in hope.'] },
+  { id: 'tune', quirk: 'whistler', lines: ['How does the end go?', 'You never got to the end.', 'I live in hope.'], when: (s) => s.facts['juno-tune.end'] !== 'ending' },
   { id: 'dress', quirk: 'show-off', lines: ['Be honest. Too much?', 'For the shops?', 'So, not enough.'] },
   { id: 'jar', quirk: 'magpie', lines: ['I found something.', 'What is it?', 'I don’t know. That’s the good bit.'] },
   { id: 'wet', quirk: 'splasher', lines: ['Guess how deep it is.', 'How deep?', 'Up to the pockets.'] },
@@ -74,7 +74,7 @@ export const TOPICS: Topic[] = [
   { id: 'ramp', who: 'oda', lines: ['I went up my ramp twice today.', 'What did you forget?', 'Nothing. I just like it.'], when: fact('oda.fix', 'ramp'), mood: 'happy' },
   { id: 'hoist', who: 'oda', lines: ['Pip rang my bell again.', 'To visit?', 'To ride. I am second to a machine.'], when: fact('oda.fix', 'hoist'), mood: 'happy' },
   { id: 'move', who: 'oda', lines: ['I rolled straight out this morning.', 'No steps at all?', 'Not one. I went back in and did it again.'], when: fact('oda.fix', 'move'), mood: 'happy' },
-  { id: 'oda-home', who: 'finn', lines: ['Quiet on the boat now Oda’s home.', 'You miss the company.', 'I miss the soup.'], when: fact('oda.home') },
+  { id: 'oda-home', who: 'finn', lines: ['Quiet on the boat now Oda’s home.', 'You miss the company.', 'I miss the soup.'], when: (s) => s.facts['oda.home'] === true && !s.facts['finnoda.soup'] },
   { id: 'scarf-hat', who: 'finn', lines: ['People ask where I got the hat.', 'What do you say?', 'I say you can’t. It’s a one-off.'], when: fact('scarf.end', 'hat') },
   { id: 'scarf-truth', who: 'finn', lines: ['Oda’s knitting again.', 'For you?', 'We agreed on socks. Nobody sees socks.'], when: fact('scarf.end', 'truth') },
   { id: 'hush', to: 'mara', who: 'ellis', lines: ['Lovely and quiet.', 'I’m using the rubber hammer.', 'I love the rubber hammer.'], when: fact('nook.end', 'truce') },
@@ -245,13 +245,14 @@ export const TOPICS: Topic[] = [
   { id: 'row-draughts', lines: ['You moved my piece.', 'The house tilted.', 'It tilted in your favour.'], tiff: true, mood: 'cross', when: friends, why: '{a} and {b} fell out over a game of draughts', sorry: ['You won. I’ve thought about it.', 'I did cheat a little.', 'I know. So did I. Rematch?'] },
 ];
 export const GREETINGS: Record<string, string[]> = {
-  finn: ['Ahoy. Got the kettle on?', 'Morning, or thereabouts.', 'Mind the third plank.', 'Permission to come aboard. I’m aboard.', 'Wind’s behaving itself.'],
+  finn: ['Ahoy. Got the kettle on?', 'Morning, or thereabouts.', 'Mind the third plank.', 'Wind’s behaving itself.'],
   noor: ['Fresh this morning.', 'Don’t look at my apron.', 'I brought a loaf. It’s fine. It’s nearly fine.', 'Is it a bad time? I can go.'],
   theo: ['Seen the lemon?', 'Lovely growing weather.', 'Your planters look cheerful.', 'I’ve wiped my boots. Mostly.'],
-  wren: ['You’re coming on Saturday, yes?', 'Loving that deck.', 'I’m not stopping. Shall I sit here?', 'Don’t get up. Do look up, though.'],
+  wren: ['You’re coming on Friday, yes?', 'Loving that deck.', 'I’m not stopping. Shall I sit here?', 'Don’t get up. Do look up, though.'],
   pip: ['I found a thing!', 'Watch this!', 'Guess what’s in my pocket.', 'I’m not dripping. Much.'],
   oda: ['Afternoon, dear.', 'I can see you, you know.', 'Budge up. I’ve brought my own seat.', 'Don’t fuss. Put the kettle on.'],
   mara: ['Hello, you!', 'Come over!', 'Need anything put up? Or taken down?'],
+  juno: ['Permission to come aboard. I’m aboard.', 'Don’t mind me. I’m only looking at your knots.', 'I counted the planks. You’ve one too many.'],
   ellis: ['Oh. Hello.', 'Nearly finished this chapter.', 'I came out. On purpose.'],
 };
 export const FALLBACK_GREETINGS = ['Hello there.', 'Lovely day for it.', 'Only me.'];

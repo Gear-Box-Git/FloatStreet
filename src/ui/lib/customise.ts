@@ -35,7 +35,14 @@ export function variants(look: Look, count: number): Look[] {
   return SETS.filter((s) => s[0] !== look.c[0]).slice(0, count).map((c) => ({ ...cloneLook(look), c: [...c] }));
 }
 
-const nameOf = (c: string): string => PALETTE.find((p) => p.id === c)?.name ?? 'Hand-mixed';
+const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** A colour mixed by hand goes by the name of its nearest neighbour. */
+function nameOf(c: string): string {
+  const known = PALETTE.find((p) => p.id === c);
+  if (known || !/^#[0-9a-f]{6}$/i.test(c)) return known?.name ?? 'Hand-mixed';
+  const [r, g, b] = rgb(c), far = (hex: string) => { const q = rgb(hex); return Math.hypot(q[0] - r, q[1] - g, q[2] - b); };
+  return [...PALETTE].sort((p, q) => far(p.hex) - far(q.hex))[0].name;
+}
 export function recipeName(look: Look, taken: string[]): string {
   const [a, b] = [nameOf(look.c[0]), nameOf(look.c[1])];
   const base = a === b ? `All ${a.toLowerCase()}` : `${a} and ${b.toLowerCase()}`;

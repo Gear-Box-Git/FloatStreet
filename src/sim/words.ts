@@ -15,7 +15,7 @@ export function colourWord(colour: string): string {
   const near = PALETTE.map((p) => ({ id: p.id, d: rgb(p.hex).reduce((n, v, i) => n + (v - c[i]) ** 2, 0) })).sort((a, b) => a.d - b.d)[0];
   return PLAIN[near.id] ?? '';
 }
-const NOUNS = ['sofa', 'armchair', 'chair', 'stool', 'bench', 'bed', 'table', 'desk', 'lamp', 'bath', 'shower', 'basin', 'sink', 'cooker', 'bookshelf', 'shelf', 'plant', 'planter', 'piano', 'easel', 'hammock', 'telly'];
+const NOUNS = ['sofa', 'armchair', 'chair', 'stool', 'bench', 'bed', 'lamp', 'table', 'desk', 'bath', 'shower', 'basin', 'sink', 'cooker', 'bookshelf', 'shelf', 'plant', 'planter', 'piano', 'easel', 'hammock', 'telly'];
 /** "Three-seat sofa" is a sofa to anyone sitting on it. */
 export function shortName(def: string): string {
   const name = (items.find(def)?.name ?? 'thing').toLowerCase();

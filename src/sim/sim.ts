@@ -89,7 +89,7 @@ export class Sim implements SimService, Ctx {
   /** Match the people on the map to the save, for a new game or a loaded one. */
   private wakeAll(): void {
     for (const id of [...this.minds.keys()]) this.leave(id);
-    this.away.clear(); this.slots.clear();
+    this.away.clear(); this.slots.clear(); this.street.reset();
     this.time = Math.max(this.time, this.game.store.state.clock.day * DAY + this.minute());
     for (const id of Object.keys(this.game.store.state.residents)) this.arrive(id);
     this.readFlags();
@@ -197,7 +197,8 @@ export class Sim implements SimService, Ctx {
     if (nav === m.nav && !m.stuck) return;
     m.nav = nav;
     if (m.perch) {
-      if (a.using && nav.boxes.has(a.using.item)) { m.stuck = 0; return; }
+      // Look again once they get up: the way out may have gone while they sat.
+      if (a.using && nav.boxes.has(a.using.item)) { m.stuck = 0; m.nav = null; return; }
       if (m.script && !m.stuck) { m.stuck = 0.01; return; }
     }
     const level = nav.levelOf(a.y), floor = nav.heightAt(a.x, a.z, level), sunk = nav.clearance(a, m.wheels) < -0.12, off = Math.abs(floor - a.y) > 0.12 && !(nav.wayAt(a.x, a.z)?.way.kind === 'hoist');

@@ -51,7 +51,7 @@ export function gangwayBox(house: House): Box {
 /** What on the raft this way up runs into, or null. */
 export function accessObstacle(house: House, a: Access): string | null {
   const legs = accessLegs(house, a), end = legs.at(-1)!, boxes = legs.map(legBox), raft = { x: 0, z: 0, w: house.raft.w, d: house.raft.d };
-  if (boxes.some((b) => !within(b, raft, 0.02))) return 'It runs off the raft.';
+  if (boxes.some((b) => !within(b, raft, 0.02))) return 'It runs off the raft. Shorten it, or turn a corner.';
   for (const r of Object.values(house.rooms)) if (r.level === 0) {
     const q = roomRect(r);
     if (boxes.some((b) => overlaps(b, boxOf(q.x, q.z, q.w, q.d), 0.05))) return `It runs into the ${roomName(house, r.id)}.`;
@@ -65,9 +65,9 @@ export function accessObstacle(house: House, a: Access): string | null {
   for (const it of Object.values(house.items)) {
     if (it.at.kind !== 'deck' || it.on || itemDefs.find(it.def)?.mount === 'rug' || !itemDefs.has(it.def)) continue;
     const q = itemBox(house, it);
-    if (boxes.some((b) => overlaps(b, q)) || (wheels && overlaps(landing, q))) return `The ${name(it.def)} is in the way.`;
+    if (boxes.some((b) => overlaps(b, q)) || (wheels && overlaps(landing, q))) return `The ${name(it.def)} is in the way. Press and hold it, then drag it aside.`;
   }
-  if (wheels && (!within(landing, raft, 0.02) || Object.values(house.rooms).some((r) => { const q = roomRect(r); return r.level === 0 && overlaps(landing, boxOf(q.x, q.z, q.w, q.d), 0.05); }))) return 'There is no room to turn at the bottom.';
+  if (wheels && (!within(landing, raft, 0.02) || Object.values(house.rooms).some((r) => { const q = roomRect(r); return r.level === 0 && overlaps(landing, boxOf(q.x, q.z, q.w, q.d), 0.05); }))) return 'There is no room to turn at the bottom. Shorten it, or turn a corner.';
   return null;
 }
 
@@ -87,7 +87,7 @@ export function judgeAccess(house: House, a: Access, doors = raisedDoors(house))
   if (off > 0.15) return { ok: false, slope, text: 'The top does not meet the door.' };
   const bad = accessObstacle(house, a);
   if (bad) return { ok: false, slope, text: bad };
-  if (along < GENTLE - 0.02) return { ok: false, slope, text: `Too steep: 1 in ${ratio === GENTLE ? 9.9 : ratio}. It needs 1 in ${GENTLE} or gentler.` };
+  if (along < GENTLE - 0.02) return { ok: false, slope, text: `Too steep: 1 in ${ratio === GENTLE ? 9.9 : ratio}. It needs 1 in ${GENTLE}, so make it ${metres(Math.max(0.1, Math.ceil((GENTLE * PLINTH - slopeLength(a)) * 10 - 1e-6) / 10))} longer.` };
   if (a.width < CLEAR_WIDTH - 0.001) return { ok: false, slope, text: `Too narrow: ${metres(a.width)}. A wheelchair needs ${metres(CLEAR_WIDTH)}.` };
   return { ok: true, slope, text: `1 in ${ratio}. An easy roll to the door.` };
 }

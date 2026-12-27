@@ -4,7 +4,7 @@ import { rng } from '@/core/util';
 import { clothing, items, openings } from '@/data/defs';
 import { hexOf, look } from '@/data/palette';
 import { applyRecipe, hexToHsl, hslToHex, recipeName, surprise, variants, withColour } from './customise';
-import { openingAt, openingSpot } from './openings';
+import { openingAt, openingSpots } from './openings';
 import { targetOf } from './targets';
 import { wearSteps } from './wardrobe';
 import { deriveLayout } from '@/build/layout';
@@ -27,6 +27,7 @@ describe('looks', () => {
   it('names recipes and keeps shapes when applying them', () => {
     expect(recipeName(look('mist', 'marigold'), [])).toBe('Mist and marigold');
     expect(recipeName(look('mist', 'marigold'), ['Mist and marigold'])).toBe('Mist and marigold 2');
+    expect(recipeName(look('#80999f', 'marigold'), [])).toBe('Mist and marigold');
     const out = applyRecipe({ ...sofa, printable: false }, look('red', 'red', 'red', null, { width: 1 }), { id: 'r', name: '', maker: '', createdDay: 0, look: look('sun', 'ink', 'ink', 'dots', { width: 0 }) });
     expect(out).toEqual(look('sun', 'ink', 'ink', null, { width: 1 }));
   });
@@ -49,7 +50,7 @@ describe('openings', () => {
       const h = structuredClone(newGame().houses.home); h.rooms = { a: { ...h.rooms['home.bed'], id: 'a', openings: {}, rot } };
       const have = () => deriveLayout(h).walls.flatMap((w) => w.openings).filter((o) => !o.auto).length;
       for (let i = 0; i < 4; i++) {
-        const spot = openingSpot(h, 'a', 'win-small')!;
+        const spot = openingSpots(h, 'a', 'win-small')[0];
         h.rooms.a.openings[`o${i}`] = { ...spot, def: 'win-small', look: openings.get('win-small').look };
         expect(have()).toBe(i + 1);
       }

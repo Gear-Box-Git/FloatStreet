@@ -20,6 +20,7 @@ const SPOTS: Record<Id, Spot> = {
   noor: { x: 2.55, z: -2.5, h: -0.1, with: 'wren', beats: ['idle', 'chat', 'listen', 'chat', 'wave', 'laugh'] },
   wren: { x: 4.05, z: -2.05, h: -0.35, with: 'noor', beats: ['chat', 'wave', 'chat', 'dance', 'idle', 'laugh', 'dance'] },
   theo: { x: 5.7, z: -2.75, h: -0.12, beats: ['talk', 'wave', 'idle', 'laugh', 'dance', 'point'] },
+  juno: { x: -8.75, z: -3.1, h: 0.4, with: 'oda', beats: ['idle', 'chat', 'point', 'listen', 'laugh', 'idle'] }, // once Juno has come ashore
   pip: { x: 0.85, z: -1.35, h: 0.05, beats: ['cheer', 'run', 'wave', 'run', 'dance', 'run'] },
 };
 /** Ours stand left of the middle, as in the picture; a big household spreads into what is left. */

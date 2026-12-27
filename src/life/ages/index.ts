@@ -7,6 +7,7 @@ import { newId } from '@/core/util';
 import { cloneLook, items } from '@/data/defs';
 import { look } from '@/data/palette';
 import { isForeign } from '@/net/doc';
+import { goHome } from '@/sim/brain';
 import { habits } from '@/sim/habits';
 import type { Ctx, Mind } from '@/sim/mind';
 import { shiftsOf } from '../work';
@@ -83,10 +84,16 @@ function overnight(g: Game): void {
 /** Three in the afternoon, or as soon after as they are home and free. By dusk it is just said. */
 function birthdays(c: Ctx): void {
   const g = c.game, s = g.store.state, { day, minute } = s.clock;
+  for (const m of c.minds.values()) if (m.visit?.act === 'birthday' && m.actor.house === s.residents[m.id]?.home && day * 1440 + minute >= m.visit.until) m.visit = null;
   for (const [k, v] of Object.entries(s.facts)) {
     if (!k.startsWith('birthday.')) continue;
     const id = k.slice(9), [on, grew] = String(v).split('|'), r = s.residents[id], m = c.minds.get(id), over = Number(on) !== day || minute > 1170;
     if (!r || (!s.settings.ageing && !over)) { g.store.dispatch('sim.write', { apply: (d) => { delete d.facts[k]; } }); continue; }
+    // The rest of the house is fetched home in good time, kept from wandering off again, and waited for a little.
+    const house = over || minute < 800 ? [] : [...c.minds.values()].filter((o) => s.residents[o.id]?.home === r.home && o.kind === 'auto' && !o.actor.held && !s.facts[`visit.${o.id}`] && !shiftsOf(c)?.needed(c, o.id, minute, 960));
+    const out = house.filter((o) => o.id !== id && o.actor.house !== r.home), stay = { house: r.home, until: day * 1440 + 990, act: 'birthday' };
+    for (const o of house) if (!o.visit) o.visit = stay; else if (o.actor.house !== r.home && !o.chat && !['birthday', 'work', 'gathering'].includes(o.visit.act ?? '')) { o.visit = stay; c.start(o, goHome(c, o)); }
+    if (out.length && minute < 930) continue;
     const ready = minute >= 900 && m && m.actor.house === r.home && m.kind === 'auto' && !m.actor.held && !m.chat && !m.asleep && g.mode.id === 'live' && !g.services.find('quests')?.talk();
     if (!ready && !over) continue;
     const years = s.crafts[id]?.birthday ?? yearsAt(r.ageDays);
@@ -98,7 +105,7 @@ function birthdays(c: Ctx): void {
 }
 /** Whoever is in, and the two neighbours who like them best. */
 function guests(c: Ctx, id: Id): { m: Mind; far: boolean }[] {
-  const s = c.game.store.state, me = s.residents[id], free = (m: Mind | undefined): m is Mind => !!m && m.kind === 'auto' && !m.actor.held && !m.chat && !m.asleep && !m.visit;
+  const s = c.game.store.state, me = s.residents[id], free = (m: Mind | undefined): m is Mind => !!m && m.kind === 'auto' && !m.actor.held && !m.chat && !m.asleep && (!m.visit || (m.visit.act === 'birthday' && m.visit.house === me.home));
   const family = [...c.minds.values()].filter((m) => m.id !== id && m.actor.house === me.home && s.residents[m.id]?.home === me.home && free(m)).map((m) => ({ m, far: false }));
   const keen = Object.values(s.residents).filter((r) => r.home !== me.home && !isForeign(r.id) && voyageOf(s, r.id) !== 'gone' && !c.absent(r.id) && !s.facts[`visit.${r.id}`] && !shiftsOf(c)?.needed(c, r.id, 880, 1020) && (!c.minds.has(r.id) || free(c.minds.get(r.id))))
     .sort((a, b) => (me.bonds[b.id]?.like ?? 0) - (me.bonds[a.id]?.like ?? 0)).slice(0, 2);

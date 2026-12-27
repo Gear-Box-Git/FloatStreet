@@ -5,6 +5,7 @@ import { measure } from '@/characters/geom/rig';
 import type { GameState } from '@/core/types';
 import { grow, sameHeight, STAGES, stageAt, startDays, turn, voyageOf, voyageProblem, yearsAt, YEAR } from '@/life/ages/rules';
 import { settle } from '@/life/work/rules';
+import { quests } from '@/quests/contracts';
 import { look } from '@/data/palette';
 import { PEOPLE } from '@/content/people/starters';
 import { live, type Live } from '../support/life';
@@ -14,7 +15,7 @@ const fast = (g: Live) => { g.game.store.dispatch('clock.speed', { speed: 3 }); 
 /** Skip to a night's end without living through the day. */
 const tomorrow = (g: Live) => { g.edit((s) => { s.clock.minute = 1438; }); g.minutes(3); };
 const moveIn = (id: string, age?: 'child' | 'elder') => (s: GameState) => { const r = structuredClone(PEOPLE[id]); r.home = 'home'; r.spot = { house: 'home', x: 5, y: 0, z: 10.5, heading: 0 }; if (age) r.body.age = age; s.residents[id] = r; s.crafts[id] = { xp: {} }; };
-const elderMara = (s: GameState) => { s.residents.mara.body.age = 'elder'; s.residents.mara.ageDays = 240; delete s.residents.mara.job; delete s.residents.ellis.job; for (const q of ['ellis-nook', 'oda-front-step', 'finn-scarf', 'noor-crumbs', 'pip-museum', 'theo-lemon', 'wren-party']) s.quests[q] = { status: 'done', step: 'end', answer: null, vars: {}, startedDay: 0, doneDay: 1 }; };
+const elderMara = (s: GameState) => { s.residents.mara.body.age = 'elder'; s.residents.mara.ageDays = 240; delete s.residents.mara.job; delete s.residents.ellis.job; for (const q of quests.all()) s.quests[q.id] = { status: 'done', step: 'end', answer: null, vars: {}, startedDay: 0, doneDay: 1 }; };
 
 describe('growing older, switched off', () => {
   it('changes nobody, for as long as you like', async () => {
@@ -67,7 +68,7 @@ describe('growing older, switched on', () => {
   });
   it('counts in sums that agree with each other', () => {
     STAGES.forEach((q) => expect(stageAt(q.from)).toBe(q.id)); for (let d = 1; d < 400; d++) expect(yearsAt(d)).toBeGreaterThanOrEqual(yearsAt(d - 1));
-    for (const r of Object.values(PEOPLE)) expect(stageAt(startDays(r)), r.id).toBe(r.body.age); expect(new Set(Object.values(PEOPLE).map((r) => startDays(r) % YEAR)).size).toBe(8);
+    for (const r of Object.values(PEOPLE)) expect(stageAt(startDays(r)), r.id).toBe(r.body.age); expect(new Set(Object.values(PEOPLE).map((r) => startDays(r) % YEAR)).size).toBe(Object.keys(PEOPLE).length);
     expect(sameHeight(0.5, 'adult', 'adult')).toBeCloseTo(0.5); const s = newGame(), r = s.residents.ellis, was = measure(r.body).S; grow(s, r, 'elder'); expect(measure(r.body).S).toBeCloseTo(was, 1);
     expect(ANIMS).toContain('cheer');
   });

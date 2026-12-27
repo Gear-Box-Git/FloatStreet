@@ -13,7 +13,7 @@ export let game: Game;
 export const state = signal<Readonly<GameState>>(null as never);
 export const mode = signal<ModeState>({ id: 'live', args: {} });
 /** Cards that can open over any screen. */
-export const overlay = signal<'settings' | 'saves' | null>(null);
+export const overlay = signal<'settings' | 'saves' | 'journal' | null>(null);
 /** Bumped by BuildService and QuestService. Read it before asking the service anything. */
 export const buildTick = signal(0);
 export const questTick = signal(0);
