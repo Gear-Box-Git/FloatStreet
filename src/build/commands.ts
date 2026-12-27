@@ -2,6 +2,7 @@ import { current, isDraft } from 'immer';
 import { defineCommand, reject, Rejection } from '@/core/store';
 import type { Access, GameState, House, Id, Look, PlacedItem, Room } from '@/core/types';
 import { newId } from '@/core/util';
+import { findItemSpot } from './aim';
 import { cloneLook, decks, floorStyles, items as itemDefs, openings as openingDefs, porches, railings, roofs, rooms as roomDefs, sidings, wallStyles } from '@/data/defs';
 import { look as makeLook } from '@/data/palette';
 import { boxOf, overlaps } from './boxes';
@@ -9,7 +10,7 @@ import type { BuildOutcome, RoomSpot } from './contracts';
 import { deriveLayout, houseToRoom, itemBox, roomRect, roomToHouse, stairBox, turnSide } from './layout';
 import { moveAlong } from './people';
 import { makeRoom } from './rooms';
-import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isSite, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingProblem, removeProblem, restingOn, roomPrice, roomProblem, isCurtain } from './rules';
+import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isSite, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingBlocked, openingProblem, removeProblem, restingOn, roomPrice, roomProblem } from './rules';
 import { accessBoxes, accessObstacle, doorOf, groundGroups, raisedDoors, roomName } from './wayUp';
 
 const NOT_YOURS = 'This is not your house to change.';
@@ -113,6 +114,14 @@ function settle(s: GameState, h: House, before: House, touched: Id[]): BuildOutc
     if (!standing(it) || it.at.kind === 'roof' || (it.at.kind === 'deck') !== way.deck || (it.at.kind === 'room' && house().rooms[it.at.id].level !== way.level) || !overlaps(itemBox(house(), it), way.box)) continue;
     const spot = nearestSpot({ ...house(), items: { ...house().items, [it.id]: { ...it, at: { kind: 'roof' } } } }, it);
     if (spot && spot !== it) { shift(h, it.id, spot); out.moved.push(it.id); out.notes.push(`The ${itemName(it)} moved out of the doorway.`); }
+  }
+  // A wall may have gained a doorway, or gone. What hung there finds another place. A neighbour's picture is left alone.
+  if (!lent) for (const { id } of Object.values(house().items).filter((it) => it.wall && it.at.kind === 'room' && itemDefs.has(it.def))) {
+    const it = house().items[id];
+    if (!it || it.at.kind !== 'room' || !itemProblem(house(), it) || (before.items[id] && itemProblem(before, before.items[id]))) continue;
+    const to = findItemSpot(house(), it, it.at.id, house().rooms[it.at.id].level);
+    if (to?.wall && to.at.kind === 'room' && to.at.id === it.at.id) { shift(h, id, to); h.items[id].wall = to.wall; out.moved.push(id); out.notes.push(`The ${itemName(it)} ${/s$/.test(itemName(it)) ? 'hang' : 'hangs'} somewhere else now.`); }
+    else { out.stored.push(...pack(s, h, id)); out.notes.push(`The ${itemName(it)} went into storage. There was no wall left for ${/s$/.test(itemName(it)) ? 'them' : 'it'}.`); }
   }
   return out;
 }
@@ -240,9 +249,8 @@ defineCommand('opening.set', { undo: true }, (s, a) => {
     if (!was || was.def !== a.opening.def || was.t !== a.opening.t || was.side !== a.opening.side) {
       const bad = openingProblem(before, plain(h), a.room, a.id);
       if (bad) return reject(bad);
-      const block = Object.values(plain(h).items).find((it) => it.at.kind === 'room' && it.at.id === a.room && it.wall === a.opening!.side && itemDefs.has(it.def) && !isCurtain(itemDefs.get(it.def)) && itemProblem(plain(h), it) && !itemProblem(before, it));
-      if (block) return reject(`The ${itemName(block)} is hanging there.`);
-      if (def.kind === 'door' && doorsBlocked(plain(h)) > doorsBlocked(before)) return reject('Something is standing in front of it.');
+      const block = openingBlocked(before, plain(h), a.room, a.id);
+      if (block) return reject(block);
     }
   } else {
     if (!was) return reject('There is nothing there to take out.');

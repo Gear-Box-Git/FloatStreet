@@ -30,7 +30,7 @@ export function roomProblem(house: House, p: RoomPlace): string | null {
   const r = roomRect(p), others = Object.values(house.rooms).filter((o) => o.id !== p.id);
   if (![p.x, p.z].every(Number.isInteger)) return 'Rooms sit on the grid.';
   if (!p.id || !house.rooms[p.id]) {
-    if (others.length >= house.raft.maxRooms) return `This raft holds ${inWords(house.raft.maxRooms)} rooms.`;
+    if (others.length >= house.raft.maxRooms) return `This raft holds ${inWords(house.raft.maxRooms)} rooms. Pack one away to make space.`;
   }
   if (r.x < 0 || r.z < 0 || r.x + r.w > house.raft.w || r.z + r.d > house.raft.d) return 'That would hang over the water.';
   if (p.level === 0 && overlaps(boxOf(r.x, r.z, r.w, r.d), gangwayBox(house))) return 'That would block the gangway.';
@@ -161,8 +161,8 @@ export function itemProblem(house: House, it: PlacedItem, doorsBefore?: number):
     const clash = others.find((o) => o.wall === it.wall && !o.on && isCurtain(itemDefs.get(o.def)) === curtain && cross(span, [(along ? o.x : o.z) - sizeOf(o).w / 2, (along ? o.x : o.z) + sizeOf(o).w / 2]) && cross(band(it), band(o)));
     return clash ? `The ${itemName(clash)} is in the way.` : null;
   }
-  // Standing on a floor, a deck or a terrace.
-  if (room) { if (!within(box, roomInside(room), 0.06)) return 'It would poke through the wall.'; }
+  // Standing on a floor, a deck or a terrace. The last hair of slack is for rounding, so turning a room never puts its furniture in the wrong.
+  if (room) { if (!within(box, roomInside(room), 0.060001)) return 'It would poke through the wall.'; }
   else if (!within(box, { x: 0, z: 0, w: house.raft.w, d: house.raft.d }, 0.02)) return 'That would hang over the water.';
   const ground = Object.values(house.rooms).filter((r) => r.level === 0);
   if (it.at.kind === 'roof') {
@@ -235,4 +235,10 @@ export function openingProblem(house: House, after: House, room: Id, id: Id): st
   if (seg?.openings.some((q) => Math.abs(q.t - (DIR[seg.side][0] ? p.z - seg.z0 : p.x - seg.x0)) < (q.w + def.w) / 2 + 0.05)) return 'There is something there already.';
   if (seg && !seg.other && def.kind === 'door') return me.level === 1 ? 'That is a long step down.' : 'That door would open onto the water.';
   return 'It does not fit on that wall.';
+}
+/** Is anything standing or hanging where the new window or door would be? */
+export function openingBlocked(house: House, after: House, room: Id, id: Id): string | null {
+  const o = after.rooms[room].openings[id], hung = Object.values(after.items).find((it) => it.at.kind === 'room' && it.at.id === room && it.wall === o.side && itemDefs.has(it.def) && !isCurtain(itemDefs.get(it.def)) && itemProblem(after, it) && !itemProblem(house, it));
+  if (hung) return `The ${itemName(hung)} is hanging there.`;
+  return openingDefs.get(o.def).kind === 'door' && doorsBlocked(after) > doorsBlocked(house) ? 'Something is standing in front of it.' : null;
 }

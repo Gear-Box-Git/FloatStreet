@@ -12,15 +12,16 @@ const ACTOR_H = 1.72, ACTOR_R = 0.26;
  * First visible thing along a ray. Three's own raycast also returns hidden objects, so this walks
  * the tree itself. People are picked by a capsule: testing a skinned body triangle by triangle is
  * slow, and fingers are wide. `slack` is the world size of a fingertip per metre of distance.
+ * Without `people` the ray goes straight through them.
  */
-export function pickAlong(ray: Ray, roots: Object3D[], slack = 0): { hit: Intersection; tag: PickTag; house?: string } | null {
+export function pickAlong(ray: Ray, roots: Object3D[], slack = 0, people = true): { hit: Intersection; tag: PickTag; house?: string } | null {
   caster.ray.copy(ray); found.length = 0;
   let person: { distance: number; tag: PickTag; house?: string; point: Vector3 } | null = null;
   const walk = (o: Object3D, house: string | undefined) => {
     if (!o.visible) return;
     const data = o.userData as Tagged, home = data.house ?? house;
     if (data.pick?.kind === 'actor') {
-      const p = capsule(ray, o, slack);
+      const p = people && capsule(ray, o, slack);
       if (p && (!person || p.distance < person.distance)) person = { ...p, tag: data.pick, house: home };
       return;
     }

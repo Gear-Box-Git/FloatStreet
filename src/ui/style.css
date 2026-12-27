@@ -81,15 +81,15 @@
 .tiles { display: flex; gap: 12px; }
 .strip { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; padding: 5px; margin: -5px; } .strip::-webkit-scrollbar { display: none; }
 .tray .tiles { flex: 1; min-width: 0; }
-.tile { flex: none; width: 174px; display: flex; flex-direction: column; } .ui .tile { touch-action: pan-x pan-y; } .strip .tile.pull { touch-action: pan-x; } .grid .tile.pull { touch-action: pan-y; }
+.tile { flex: none; width: 174px; display: flex; flex-direction: column; } .ui .tile { touch-action: pan-x pan-y; } .ui .tile.pull { touch-action: none; }
 .pic { position: relative; display: block; width: 100%; aspect-ratio: 174 / 129; border-radius: 12px; background: var(--wash); overflow: hidden; transition: background .15s; }
 .cap { padding: 7px 2px 3px; text-align: center; font-size: 1em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
-.tile[aria-pressed=true] .pic { background: #fff; outline: 4px solid var(--coral); }
+.tile[aria-pressed=true] .pic, .dragging .tile.held .pic { background: #fff; outline: 4px solid var(--coral); }
 .thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; }
 .stand-in { display: grid; place-items: center; color: #fff; } .stand-in .icon { padding: 14px; width: 62px; height: 62px; border-radius: 18px; background: linear-gradient(135deg, var(--a) 55%, var(--b) 55.5%); stroke: #fff; filter: drop-shadow(0 1px 1px #0004); }
 .tag { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border-radius: 8px; background: #ffffffe8; font-size: 13px; font-weight: 800; } .tag .icon { color: var(--coral); }
 .none { position: absolute; inset: 0; display: grid; place-items: center; opacity: .5; }
-.split .paint { width: min(39%, 460px); flex: none; border-left: 2px solid var(--wash); padding-left: 18px; max-height: 176px; }
+.split .paint { width: min(39%, 460px); flex: none; border-left: 2px solid var(--wash); padding-left: 18px; max-height: 214px; }
 .paint-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .paint-head .round { height: 38px; width: 42px; }
 .upright .tray { padding: 13px var(--pad) 12px; } .upright .tray-top { flex-wrap: wrap; gap: 9px; margin-bottom: 11px; } .upright .tray-top .tabs { flex-basis: 100%; }
 .upright .tray-body { flex-direction: column; min-height: 0; gap: 12px; } .upright .tile { width: 112px; } .upright .tiles, .short .tiles { gap: 10px; } .upright .tray .tiles { flex: none; }
@@ -103,14 +103,14 @@
 .upright .panel { top: auto; left: calc(var(--dock) + var(--sl)); right: calc(var(--dock) + var(--sr)); bottom: calc(var(--dock) + var(--sb)); width: auto; max-width: 720px; margin: 0 auto; max-height: 38vh; padding: 14px var(--pad) 13px; gap: 11px; } .upright .shelves { max-height: 42vh; } .upright .shelves .tiles.strip { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: 98px; justify-content: start; gap: 8px 10px; } .upright .shelves .tiles.strip .tile { width: 100%; } .upright .wardrobe { max-height: 47vh; }
 .scroll { overflow-y: auto; overflow-x: hidden; min-height: 0; flex: 0 1 auto; padding: 5px; margin: -5px; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; } .scroll::-webkit-scrollbar { display: none; }
 .scroll.has-more { mask-image: linear-gradient(#000 calc(100% - 34px), #0002); }
-.panel-head { display: flex; align-items: center; gap: 10px; min-height: 40px; } .panel-head h2 { flex: 1; min-width: 0; font-size: calc(26px * var(--f)); } .owned { font-size: 1.03em; }
+.panel-head { display: flex; align-items: center; gap: 10px; min-height: 40px; } .panel-head h2 { flex: 1; min-width: 0; font-size: calc(26px * var(--f)); } .owned { font-size: 1.03em; } .tablet .panel-head .round + h2 { font-size: calc(23px * var(--f)); }
 .upright .panel-head h2, .short .panel-head h2 { font-size: calc(22px * var(--f)); } .upright .panel-head .round, .short .panel-head .round { width: 40px; height: 36px; border-radius: 10px; }
 .tablet .wardrobe .tabs { gap: 7px; } .tablet .wardrobe .tab { padding: 0 13px; font-size: 1.06em; } .shelves .scroll { flex: 1; } .shelves .tabs { flex: none; } .grid .cap { white-space: normal; } .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .grid .tile { width: 100%; } .grid > .note { grid-column: 1 / -1; }
 .short .tray-top { flex-wrap: wrap; margin: 0; gap: 8px; } .short .tray-top .tabs { flex-basis: 100%; } .short .tray-body { flex-direction: column; overflow-y: auto; min-height: 0; gap: 12px; padding: 5px; margin: -5px; scrollbar-width: none; touch-action: pan-y; } .short .tray .tiles { flex: none; } .short .split .paint { width: 100%; border: 0; padding: 5px; max-height: none; flex: none; }
 
 /* ---------- Customiser ---------- */
 .customiser { display: flex; flex-direction: column; gap: 13px; }
-.parts { display: flex; flex-wrap: wrap; gap: 9px; } .ui .part { flex: 1 1 auto; min-width: 0; height: 48px; justify-content: flex-start; padding: 0 12px 0 9px; gap: 9px; font-size: 1.03em; } .fit { overflow: hidden; text-overflow: ellipsis; }
+.parts { display: flex; flex-wrap: wrap; gap: 9px; } .ui .part { flex: 1 1 auto; min-width: min-content; height: 48px; justify-content: flex-start; padding: 0 12px 0 9px; gap: 9px; font-size: 1.03em; } .fit { overflow: hidden; text-overflow: ellipsis; } .part .fit { white-space: normal; text-align: left; line-height: 1.05; }
 .dot { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1px #1d34393b; }
 .part[aria-checked=true] { outline: 3px solid var(--coral); } .upright .part, .short .part { height: 38px; gap: 6px; padding: 0 8px 0 7px; } .upright .dot, .short .dot { width: 24px; height: 24px; }
 .swatches { display: flex; justify-content: space-between; margin: 0 -3px; touch-action: pan-y; } .swatch { flex: 1; max-width: 50px; height: 48px; display: grid; place-items: center; }
@@ -214,3 +214,5 @@
 .ui .modal.journal { width: min(640px, calc(100vw - 32px)); } .journal h3 { margin: 4px 0 -2px; } .journal li { align-items: stretch; }
 .ui .journal-row { flex: 1; min-width: 0; min-height: 62px; display: flex; gap: 14px; align-items: center; padding: 10px 16px; border-radius: 13px; background: var(--wash); text-align: left; } .journal-row[aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--teal); }
 .journal-row b, .journal-row small { display: block; } .journal-row small { line-height: 1.3; margin-top: 2px; } .journal-row .which { opacity: .75; font-weight: 640; } .journal-row .portrait { width: 54px; height: 54px; flex: none; align-self: start; }
+
+.licences { white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; user-select: text; }

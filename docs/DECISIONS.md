@@ -32,3 +32,7 @@ Newest last. Each says what, why, and what would change our mind.
 28. **A project waits for its berth.** The quest is not offered until `BERTHS` has the place it ties up, so quests and the harbour can be released in either order.
 29. **A thing is locked because a quest gives it.** The lock is worked out from the rewards, so the two can never disagree, and an older save is handed anything its finished quests give now.
 30. **Finished buildings are shown whole before anybody speaks.** The house is cut open to work indoors and shut to paint its outside, then the camera steps back for three seconds.
+31. **Draw at 60 while used, 30 after five quiet seconds.** People still move smoothly and the battery lasts. Shadows and reflections use one plain stand-in per building or person (`src/world/layers.ts`), and take turns below high quality.
+32. **People are made on a second thread.** It takes about half a second here, which would freeze a tablet. If the thread cannot start, they are made on the main one.
+33. **A stronger tone curve than plain AgX.** `src/world/tone.ts` adds colour and contrast for everything in the harbour and the dressing room. Pick colours by looking at the game.
+34. **The first raft has a berth for one more room.** Building is in the concept's first picture of play, so a new player can lift a fifth room in straight away. A sixth is refused, with the reason.

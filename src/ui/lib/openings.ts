@@ -21,10 +21,11 @@ export function openingAt(house: House, roomId: Id, id: Id): (OpeningChoice & { 
   return null;
 }
 
-/** First clear stretch of outside wall wide enough for this window or door. */
-export function openingSpot(house: House, roomId: Id, defId: string): { side: Side; t: number } | null {
+/** Clear stretches of outside wall wide enough for this window or door, best first. */
+export function openingSpots(house: House, roomId: Id, defId: string): { side: Side; t: number }[] {
+  const found: { side: Side; t: number }[] = [];
   const room = house.rooms[roomId], def = openings.get(defId);
-  if (!room) return null;
+  if (!room) return found;
   const walls = deriveLayout(house).walls.filter((w) => w.room === roomId && !w.other && w.kind === 'wall');
   // The front gets doors first and windows last, because the near wall is the one that is cut away.
   const order: Side[] = def.kind === 'door' ? ['s', 'e', 'w', 'n'] : ['n', 'w', 'e', 's'];
@@ -38,8 +39,8 @@ export function openingSpot(house: House, roomId: Id, defId: string): { side: Si
         const at = p.x - w.x0 + (p.z - w.z0);
         return w.side === facing && at - def.w / 2 >= 0.15 && at + def.w / 2 <= w.length - 0.15 && !w.openings.some((o) => Math.abs(o.t - at) < (o.w + def.w) / 2 + 0.1);
       });
-      if (free) return { side, t };
+      if (free) found.push({ side, t });
     }
   }
-  return null;
+  return found;
 }

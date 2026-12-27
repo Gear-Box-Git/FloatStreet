@@ -1,25 +1,30 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import type { Id, House, Room } from '@/core/types';
 import { newId } from '@/core/util';
 import { cloneLook, items, openings, rooms, type Customisable } from '@/data/defs';
 import { Btn, Menu, Segments, Tabs, Thumb } from '../bits';
-import { act, buildTick, game, mergeKey, mode, send, state, toast } from '../ctx';
+import { act, buildTick, game, mergeKey, mode, send, state, tap, toast } from '../ctx';
 import { Customiser, Surprise, type Subject } from '../customiser';
 import { Icon } from '../icons';
-import { openingSpot } from '../lib/openings';
+import { openingSpots } from '../lib/openings';
 import { accessTarget, exteriorTarget, targetOf, type Target } from '../lib/targets';
 import { isLocked, possessive } from '../lib/words';
-import { frameDeck, frameHouse, layout, useCover } from '../stage';
+import { frameDeck, frameHouse, layout, useCover, viewing } from '../stage';
 import { DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, type Tool } from '../tray';
 
 export const subject = (t: Target): Subject => ({ key: t.key, def: t.def, look: t.look, onLook: (l, m) => void send(t.paint(l), m) });
 export const dockEdge = () => (layout.value === 'upright' ? 'bottom' as const : state.value.settings.leftHanded ? 'left' as const : 'right' as const);
 const trayEdge = () => (layout.value === 'short' ? dockEdge() : 'bottom');
-export const leave = () => { game.services.find('build')?.select(null); game.store.clearHistory(); game.setMode('live'); };
+/** Back to living, looking at the whole of the house that was being worked on. */
+export const leave = () => { game.services.find('build')?.select(null); game.store.clearHistory(); game.setMode('live'); frameHouse(viewing.value ?? state.value.player.house); };
 /** Undo should only ever reach back to the moment this screen opened. */
 export function useFreshHistory(): void { useEffect(() => { game.store.clearHistory(); }, []); }
+
+/** The rooms everybody needs come first. */
+const FIRST = ['bathroom', 'bedroom', 'kitchen', 'living', 'study'];
+const roomTiles = () => [...rooms.all()].sort((a, b) => (FIRST.indexOf(a.id) + 1 || 99) - (FIRST.indexOf(b.id) + 1 || 99));
 
 type Tab = 'rooms' | 'roofs' | 'walls' | 'openings' | 'deck' | 'garden';
 const TABS: { id: Tab; name: string }[] = [{ id: 'rooms', name: 'Rooms' }, { id: 'roofs', name: 'Roofs' }, { id: 'walls', name: 'Walls' }, { id: 'openings', name: 'Windows and doors' }, { id: 'deck', name: 'Deck and hull' }, { id: 'garden', name: 'Garden' }];
@@ -33,7 +38,7 @@ const exteriorPart = signal<ExteriorPart>('roof');
 export function Build() {
   const { task, house } = mode.value.args, id = house ?? state.value.player.house;
   useFreshHistory();
-  useEffect(() => { if (task === 'ramp' || task === 'hoist') frameDeck(id); else frameHouse(id); }, [id, task]);
+  useEffect(() => { if (task === 'ramp' || task === 'hoist') frameDeck(id); else if (task === 'move') frameHouse(id); }, [id, task]);
   if (!state.value.houses[id]) return null;
   return <>{task === 'ramp' || task === 'hoist' ? <Access house={id} kind={task} /> : task === 'move' ? <Move house={id} /> : <Tray house={id} />}<DragCard /></>;
 }
@@ -48,10 +53,11 @@ function Tray({ house: hid }: { house: Id }) {
     if (sel?.kind === 'wall') { tab.value = 'walls'; where.value = sel.id; }
     if (sel?.kind === 'exterior') { const p = sel.part.replace('Look', '') as ExteriorPart; exteriorPart.value = p; tab.value = p === 'roof' || p === 'porch' ? 'roofs' : p === 'siding' ? 'walls' : 'deck'; if (p === 'siding') where.value = 'outside'; }
   }, [selKey]);
-  // The house shuts for work on its outside, and opens at the right floor for work on a room.
-  const outside = t === 'roofs' || (t === 'walls' && (where.value === 'outside' || !h.rooms[where.value])), floor = h.rooms[sel && 'room' in sel ? sel.room : sel?.kind === 'room' ? sel.id : where.value]?.level ?? 0, seen = useRef(false);
-  useEffect(() => { if (outside || seen.current) frameHouse(hid, outside ? 'closed' : 'open'); seen.current = outside; }, [outside, hid]);
+  // Roofs and the outside walls are chosen with the lid on, so what you pick is what you see. Work on a room opens its floor.
+  const outside = t === 'roofs' || (t === 'walls' && !h.rooms[where.value]), floor = h.rooms[sel && 'room' in sel ? sel.room : sel?.kind === 'room' ? sel.id : where.value]?.level ?? 0;
+  useEffect(() => { frameHouse(hid, outside ? 'closed' : 'open', layout.value === 'tablet' ? 0.84 : 0.95); }, [hid, outside]);
   useEffect(() => { if (!outside) game.services.find('world')?.focus(hid, 'open', floor); }, [floor, outside, hid]);
+  useEffect(() => () => game.services.find('world')?.focus(hid, 'open'), [hid]);
   const { tiles, target, corner } = page(t, h, sel);
   return <>
     <EditBar icon="hammer" title="Build" onDone={leave} />
@@ -71,7 +77,7 @@ function page(t: Tab, h: House, sel: ReturnType<NonNullable<ReturnType<typeof ga
   const s = state.value, styles = (target: Target) => target.styles.map((d) => <StyleTile key={d.id} target={target} d={d} />);
   switch (t) {
     case 'rooms': return {
-      tiles: rooms.all().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'room', d) ? d.locked : undefined} drag={{ kind: 'room', def: d.id, furnished: furnished.value }} picture={<Thumb kind="room" def={d.id} look={d.wall} />}
+      tiles: roomTiles().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'room', d) ? d.locked : undefined} drag={{ kind: 'room', def: d.id, furnished: furnished.value }} picture={<Thumb kind="room" def={d.id} look={d.wall} />}
         on={sel?.kind === 'room' && h.rooms[sel.id]?.def === d.id} onPick={() => place({ kind: 'room', def: d.id, furnished: furnished.value })} />),
       target: null,
       corner: <Segments label="How rooms arrive" options={[{ id: 'full', name: 'Furnished' }, { id: 'bare', name: 'Empty' }]} value={furnished.value ? 'full' : 'bare'} onPick={(v) => { furnished.value = v === 'full'; }} />,
@@ -89,7 +95,7 @@ function page(t: Tab, h: House, sel: ReturnType<NonNullable<ReturnType<typeof ga
       if (target) return { tiles: styles(target), target };
       const fallback = Object.keys(h.rooms)[0], room = h.rooms[where.value] ? where.value : sel && 'room' in sel && h.rooms[sel.room] ? sel.room : fallback;
       return {
-        tiles: openings.all().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'opening', d) ? d.locked : undefined} picture={<Thumb kind={d.kind} def={d.id} look={d.look} />} onPick={() => addOpening(h, room, d)} />),
+        tiles: openings.all().map((d) => <Tile key={d.id} name={d.name} price={d.price} locked={isLocked(s, 'opening', d) ? d.locked : undefined} drag={{ kind: 'opening', def: d.id }} picture={<Thumb kind={d.kind} def={d.id} look={d.look} />} onPick={() => addOpening(h, room, d)} />),
         target: null, corner: room && <RoomPicker h={h} value={room} onPick={(id) => { where.value = id; }} />,
       };
     }
@@ -119,10 +125,15 @@ function RoomPicker({ h, value, outside, onPick }: { h: House; value: Id; outsid
   </Menu>;
 }
 function addOpening(h: House, room: Id, d: (ReturnType<typeof openings.all>)[number]): void {
-  const spot = openingSpot(h, room, d.id);
-  if (!spot) { toast('No clear outside wall in that room.'); return; }
-  const id = newId('open');
-  if (act('opening.set', { house: h.id, room, id, opening: { ...spot, def: d.id, look: cloneLook(d.look) } })) game.services.find('build')?.select({ kind: 'opening', house: h.id, room, id });
+  const id = newId('open'), look = cloneLook(d.look);
+  let why = 'No clear outside wall for that. Try dragging it to one.';
+  // The room in hand first, then any other. The command knows about furniture in the way, so ask it.
+  for (const r of [room, ...Object.keys(h.rooms).filter((q) => q !== room)]) for (const spot of openingSpots(h, r, d.id)) {
+    const done = game.store.dispatch('opening.set', { house: h.id, room: r, id, opening: { ...spot, def: d.id, look } });
+    if (done.ok) { where.value = r; game.services.find('build')?.select({ kind: 'opening', house: h.id, room: r, id }); return; }
+    why = done.reason;
+  }
+  tap('error'); toast(why);
 }
 
 function buildTools(h: House, sel: ReturnType<typeof selection>, target: Target | null): Tool[] {

@@ -4,7 +4,8 @@ import { Btn, Modal, Segments, Slider, Switch } from '../bits';
 import { act, game, mergeKey, mode, overlay, state } from '../ctx';
 
 export function SettingsCard() {
-  const s = state.value.settings, set = (patch: Partial<Settings>) => void act('settings.set', { patch }, mergeKey('settings')), save = game.services.find('save'), [note, setNote] = useState(''), title = mode.value.id === 'title';
+  const s = state.value.settings, set = (patch: Partial<Settings>) => void act('settings.set', { patch }, mergeKey('settings')), save = game.services.find('save'), [note, setNote] = useState(''), title = mode.value.id === 'title', [credits, setCredits] = useState<string | null>(null);
+  if (credits !== null) return <Modal title="Thanks to" onClose={() => setCredits(null)} class="settings"><p class="note">Float Street is built with the work of these generous people.</p><pre class="licences">{credits}</pre></Modal>;
   return <Modal title="Settings" onClose={() => { overlay.value = null; }} class="settings">
     <div class="cols">
       <section><h3>Sound</h3><div class="sliders">
@@ -21,6 +22,7 @@ export function SettingsCard() {
       {!title && save && <Btn class="chip" icon="save" size={20} onClick={() => void save.save().then(() => setNote('Saved.'), () => setNote('That would not save. Is the device full?'))}>Save now</Btn>}
       <Btn class="chip" icon="book" size={20} onClick={() => { overlay.value = 'saves'; }}>Saved games</Btn>
       {!title && <Btn class="chip" icon="home" size={20} onClick={() => { void save?.save().catch(console.error); overlay.value = null; game.setMode('title'); }}>Title screen</Btn>}
+      <Btn class="chip" icon="book" size={20} onClick={() => void fetch('licences.txt').then((r) => r.text()).then(setCredits, () => setNote('The licences would not open.'))}>Licences</Btn>
       <span class="note" role="status">{note}</span>
     </div>
   </Modal>;

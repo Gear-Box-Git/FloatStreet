@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { DEFAULT_PITCH } from '@/world/rig';
 import { roomFloorY, roomRect } from '@/build/layout';
 import type { Id } from '@/core/types';
 import { game } from './ctx';
@@ -74,12 +75,12 @@ export function lookAtTalk(me: Id, other: Id): () => void {
 export const viewing = signal<Id | null>(null);
 /** Whether that house was last shown whole, or with its walls away. */
 let shown: 'open' | 'closed' = 'open';
-export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open'): void {
+export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open', /** Below 1 comes closer, and lets the edges of the deck slip out of view. */ near = 1): void {
   const w = game.services.find('world'), h = game.store.state.houses[id];
   if (!w || !h) return;
   viewing.value = id; shown = cut;
   w.focus(id, cut);
-  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, cut === 'closed' ? 6 : 2.6, h.raft.d], { seconds: seconds(), ...resting });
+  const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w * near, (cut === 'closed' ? 6 : 2.6) * near, h.raft.d * near], { seconds: seconds(), pitch: cut === 'closed' ? 0.4 : DEFAULT_PITCH, ...resting });
 }
 export function frameRoom(house: Id, room: Id): void {
   const w = game.services.find('world'), r = game.store.state.houses[house]?.rooms[room];
@@ -87,7 +88,9 @@ export function frameRoom(house: Id, room: Id): void {
   viewing.value = house; shown = 'open';
   w.focus(house, 'open', r.level);
   const q = roomRect(r);
-  const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds(), ...resting });
+  // Close enough to work on a cushion. A narrow screen lets the far corners slip past its edges rather than step back.
+  const near = layout.value === 'upright' ? 0.88 : 0.96;
+  const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w * near, 2.2 * near, q.d * near], { seconds: seconds(), ...resting });
 }
 /** The deck in front of the rooms, close enough to draw a ramp on with a finger. */
 export function frameDeck(id: Id): void {
