@@ -32,8 +32,9 @@ export interface Autosave extends SaveService { flush(): Promise<void>; closing(
 
 export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   const { slots, platform } = opts, now = opts.now ?? Date.now;
-  const idle = () => scenery && game.mode.id === 'title';
-  let scenery = !!opts.scenery, active = opts.slot, latest = game.store.state, dirty = false, since = 0, warned = false, stopped = false;
+  // A slow device can be ready to save before the title screen is even up, so loading counts too.
+  const idle = () => scenery && (!loaded || game.mode.id === 'title');
+  let loaded = false, scenery = !!opts.scenery, active = opts.slot, latest = game.store.state, dirty = false, since = 0, warned = false, stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined, writing: Promise<void> = Promise.resolve();
   /** Which slot a state we handed out belongs to, so `store.replace(await load(id))` just works. */
   const origin = new WeakMap<object, string>();
@@ -62,12 +63,14 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   }
   /** Writes the state if it changed. Never throws; it tries again later instead. */
   function flush(): Promise<void> {
-    if (!dirty || stopped || idle()) return writing;
+    if (!dirty || stopped) return writing;
+    if (idle()) { timer = undefined; return writing; }
     settled();
     const slot = active;
     return writing = put(slot, latest).catch(() => { if (slot === active) touch('sim'); });
   }
 
+  const offLoaded = game.bus.on('game.loaded', () => { loaded = true; });
   const off = game.store.subscribe((s, change) => {
     if (s === latest) return;
     if (change.type === 'replace') {
@@ -136,7 +139,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
       slots.jot(active, latest);
       void flush();
     },
-    dispose() { off(); clearTimeout(timer); stopped = true; },
+    dispose() { off(); offLoaded(); clearTimeout(timer); stopped = true; },
   };
   return service;
 }

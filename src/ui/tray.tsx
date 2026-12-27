@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Id, Look } from '@/core/types';
 import { items, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, MenuRow, Thumb } from './bits';
-import { buildTick, game, onFrame, state, tap, toast } from './ctx';
+import { buildTick, game, mode, onFrame, questTick, state, tap, toast } from './ctx';
 import { Icon } from './icons';
 import { layout, useCover } from './stage';
 import { isLocked, shells } from './lib/words';
@@ -17,6 +17,13 @@ export function EditBar({ icon, title, menu, onDone, done = 'Done', later, histo
   const pill = <Menu class="title-pill card" label={`${title}. Change`} align={wide ? 'start' : 'centre'} expandable={!!menu} trigger={<>{wide && <Icon name={icon} size={38} />}<span>{title}</span>{menu && <Icon name="down" size={20} class="caret" />}</>}>{menu ?? (() => null)}</Menu>;
   const tick = <Btn class={`bar-done ${later ? 'later' : ''}`} icon={wide ? undefined : later ? 'close' : 'tick'} label={wide ? undefined : done} size={28} sound={later ? 'back' : 'confirm'} onClick={onDone}>{wide && done}</Btn>;
   return wide ? <header class="bar" ref={ref}>{pill}<span class="grow" />{undo}{redo}{tick}</header> : <header class="bar small" ref={ref}><span class="bar-side">{undo}{redo}</span>{pill}<span class="bar-side end">{tick}</span></header>;
+}
+
+/** What the favour in hand still needs, kept in sight while they work on it. `low` leaves room for a chip under the bar. */
+export function FavourNote({ low }: { low?: boolean }) {
+  void questTick.value;
+  const q = game.services.find('quests')?.pinned(), done = !!q?.met;
+  return q && q.tool === mode.value.id ? <p class={`favour card ${low ? 'low' : ''} ${done ? 'met' : ''}`} role="status"><Icon name={done ? 'tick' : 'flag'} size={22} /><span>{q.hint ?? q.task}</span></p> : null;
 }
 
 /* ---------- Tiles ---------- */

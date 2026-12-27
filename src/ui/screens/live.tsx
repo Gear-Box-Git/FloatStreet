@@ -128,12 +128,14 @@ export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble
 interface Box { x: number; y: number; w: number; h: number }
 /** Where each bubble has settled, oldest first, so two people talking do not talk over each other. */
 const boxes = new Map<number, Box>();
+/** Bubbles stay below the clock and the shells. */
+const ceiling = () => (document.querySelector('.hud-top')?.getBoundingClientRect().bottom ?? 0) + 8;
 const clash = (a: Box, b: Box) => a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && a.y < b.y + b.h + 6 && b.y < a.y + a.h + 6;
 function settle(box: Box, id: number): void {
-  // Out from under the cards at the side, where there is width to do it.
-  const card = layout.value === 'upright' ? null : document.querySelector('.hud-side > .card')?.getBoundingClientRect();
-  if (card && clash(box, { x: card.x, y: card.y, w: card.width, h: card.height })) box.x = Math.min(innerWidth - box.w - 12, card.right + 10);
-  for (const [other, b] of boxes) if (other < id && clash(box, b)) box.y = b.y - box.h - 8 > 8 ? b.y - box.h - 8 : b.y + b.h + 8;
+  // Out from under the cards at the side: beside them if there is room, or else below.
+  const card = document.querySelector('.hud-side > .card')?.getBoundingClientRect();
+  if (card && clash(box, { x: card.x, y: card.y, w: card.width, h: card.height })) { if (card.right + box.w + 22 < innerWidth) box.x = card.right + 10; else box.y = card.bottom + 8; }
+  for (const [other, b] of boxes) if (other < id && clash(box, b)) box.y = b.y - box.h - 8 > ceiling() ? b.y - box.h - 8 : b.y + b.h + 8;
   boxes.set(id, box);
 }
 function Bubble({ id, who, text }: { id: number; who: Id; text: string }) {
@@ -148,7 +150,7 @@ function Bubble({ id, who, text }: { id: number; who: Id; text: string }) {
       // The square corner points at the speaker; it swaps sides near the left edge.
       const flip = at.x - el.offsetWidth + 24 < 12, left = flip ? at.x - 24 : at.x - el.offsetWidth + 24;
       el.classList.toggle('flip', flip);
-      const box = { x: Math.min(innerWidth - el.offsetWidth - 12, Math.max(12, left)), y: Math.max(8, at.y - el.offsetHeight - 6), w: el.offsetWidth, h: el.offsetHeight };
+      const box = { x: Math.min(innerWidth - el.offsetWidth - 12, Math.max(12, left)), y: Math.max(ceiling(), at.y - el.offsetHeight - 6), w: el.offsetWidth, h: el.offsetHeight };
       settle(box, id);
       el.style.transform = `translate(${box.x}px,${box.y}px)`;
     };

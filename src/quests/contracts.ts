@@ -111,7 +111,7 @@ export interface QuestService {
   pin(id: string): void;
   offer(id: string): void; begin(id: string): void;
   /** Quest card for the HUD: the pinned quest. */
-  pinned(): { id: string; title: string; task: string; progress: number; hint?: string; dots: { done: number; total: number }; /** What a tap on the card will do, if anything. */ action?: { text: string; icon: IconName }; /** A scene is being acted out, so the interface can step back. */ acting?: boolean } | null;
+  pinned(): { id: string; title: string; task: string; progress: number; hint?: string; dots: { done: number; total: number }; /** What a tap on the card will do, if anything. */ action?: { text: string; icon: IconName }; /** The mode this step is worked on in, so that screen can say what is wanted. */ tool?: ModeId; /** The step’s goal is met, and only waits for them to finish up. */ met?: boolean; /** A scene is being acted out, so the interface can step back. */ acting?: boolean } | null;
   /** Current conversation, or null. UI draws it. */
   talk(): { quest: string | null; with: Id; line: Line; choices: Choice[]; more: boolean } | null;
   startTalk(withWho: Id): boolean;
