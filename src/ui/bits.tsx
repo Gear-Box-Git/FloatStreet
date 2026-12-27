@@ -1,3 +1,4 @@
+import { signal } from '@preact/signals';
 import type { ComponentChildren, JSX } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -71,6 +72,8 @@ export function Menu({ class: c, label, trigger, children, align = 'start', expa
 export const MenuRow = ({ icon, name, note, on, onClick }: { icon?: ComponentChildren; name: string; note?: string; on?: boolean; onClick: () => void }) =>
   <button type="button" class={`row ${on ? 'on' : ''}`} aria-current={on ? 'true' : undefined} onClick={() => { tap('select'); onClick(); }}>{typeof icon === 'string' ? <Icon name={icon} /> : icon}<span class="grow">{name}{note && <small>{note}</small>}</span>{on && <Icon name="tick" size={20} />}</button>;
 
+/** The cards open now, the one in front last. */
+export const openCards = signal<HTMLDialogElement[]>([]);
 /** A centred card over everything. The dialog element brings the focus trap and Escape. */
 export function Modal({ title, onClose, children, class: c }: { title: string; onClose: () => void; children: ComponentChildren; class?: string }) {
   const ref = useRef<HTMLDialogElement>(null), latest = useRef(onClose);
@@ -78,7 +81,9 @@ export function Modal({ title, onClose, children, class: c }: { title: string; o
   useLayoutEffect(() => {
     const d = ref.current!;
     if (!d.open) { d.showModal(); d.focus(); }
-    return pushBack(() => latest.current());
+    openCards.value = [...openCards.value, d];
+    const off = pushBack(() => latest.current());
+    return () => { off(); openCards.value = openCards.value.filter((c) => c !== d); };
   }, []);
   // Portalled so a dialog opened from inside a panel is not clipped or faded with it.
   return createPortal(<dialog ref={ref} tabIndex={-1} class={`modal card ${c ?? ''}`} aria-label={title} onCancel={(e) => { e.preventDefault(); latest.current(); }} onClick={(e) => { if (e.target === ref.current) latest.current(); }}>

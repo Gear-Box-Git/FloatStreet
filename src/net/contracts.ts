@@ -26,12 +26,33 @@ export interface Friend {
 export type JettyState = 'alone' | 'joining' | 'waiting' | 'moored' | 'lost';
 export interface Offered { id: Id; from: Id; name: string; recipe: Recipe }
 
+/** A jetty on the same Wi-Fi that would like company. */
+export interface Near { id: string; name: string }
+/** Only the installed app can do this. In a browser `supported` is false and nothing is ever found. */
+export interface NearbyService {
+  readonly supported: boolean;
+  /** The player told Android no, so nothing on this Wi-Fi can be reached. */
+  readonly blocked: boolean;
+  /** Ask Android again. Only when the player says so: it stops showing the question after a second no. */
+  ask(): Promise<boolean>;
+  /** Looking stopped by itself. `look(true)` tries again. */
+  readonly stuck: boolean;
+  look(on: boolean): void;
+  list(): Near[];
+  /** Knock at one of them. `moored` settles once the host has let us in, or not. */
+  moor(id: string): { moored: Promise<void>; cancel(): void };
+  /** Host: let devices on this Wi-Fi see our jetty and knock. Off again when the jetty closes. */
+  welcome(on: boolean): void;
+  readonly welcoming: boolean;
+}
+
 /**
  * Friends. Devices talk to each other directly: the host keeps the list of who is moored, and each
  * device alone decides what happens to its own house.
  */
 export interface FriendsService {
   readonly state: JettyState;
+  readonly nearby: NearbyService;
   /** Everyone on the jetty, ourselves first. Empty when alone. */
   friends(): Friend[];
   /** Start a jetty with our house at the first berth. */
@@ -45,6 +66,8 @@ export interface FriendsService {
   join(code: string, opts?: { far?: boolean }): Promise<{ reply: string; moored: Promise<void>; cancel(): void }>;
   /** Someone came from nearby without an invitation. See the `friends.knock` event. */
   letIn(friend: Id, yes: boolean): void;
+  /** Those still waiting for an answer to their knock. */
+  knocks(): { id: Id; name: string }[];
   /** Untie. Everyone keeps their own house; a host who leaves closes the jetty. */
   leave(): void;
   /** The host can untie somebody else. */
@@ -60,10 +83,14 @@ export interface FriendsService {
 
   /** Ask to help with their build. They get a `friends.ask` event. */
   askToHelp(friend: Id): void;
+  /** Say no to a friend who asked, kindly. */
+  declineHelp(friend: Id): void;
   /** Let a friend change our house, or stop. Lasts until one of us unties. */
   allowHelp(friend: Id, yes: boolean): void;
   /** Take back the last thing a friend did to our house. */
   undoHelp(friend: Id): boolean;
+  /** Has this friend changed anything here that can still be taken back? */
+  hasHelped(friend: Id): boolean;
 
   offerRecipe(recipe: Id, to?: Id): boolean;
   offered(): Offered[];
@@ -113,7 +140,7 @@ declare module '@/core/events' {
     'friends.knock': { friend: Id; name: string };
     'friends.ask': { friend: Id; name: string };
     'friends.arrived': { friend: Id; name: string; house: Id };
-    'friends.left': { friend: Id; name: string };
+    'friends.left': { friend: Id; name: string; /** We untied them ourselves. */ untied: boolean };
     'friends.recipe': { offer: Id; from: string; name: string };
     'lantern.opened': { night: Id };
     'lantern.floated': { lantern: Id; by: Id; mine: boolean };

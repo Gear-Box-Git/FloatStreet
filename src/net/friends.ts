@@ -10,7 +10,10 @@ import { fullId, inward, isForeign, outward, ownerOf, Publisher, usedPrints, typ
 import { Jetty, type Member, type Msg } from './jetty';
 import type { Link } from './link';
 import { Poses } from './poses';
+import { atAddress, Nearby, REFUSED } from './nearby';
+import type { Radio } from './radio';
 import { answerInvitation, canConnect, makeInvitation } from './rtc';
+import { unpack } from './code';
 
 const PUBLISH = 0.1;
 /** Give up waiting for the owner's answer, and show their house as they last said it was. */
@@ -54,7 +57,10 @@ export class Friends implements FriendsService {
   /** Lantern Night listens in here. */
   extra: { message(m: Msg & { from: Id }): void; greeting(): Record<string, unknown>; welcomed(x: Record<string, unknown>): void; state(s: JettyState): void; replaced(): void } | null = null;
 
-  constructor(private game: Game, private clock: () => number = () => performance.now()) {
+  readonly nearby: Nearby;
+
+  constructor(private game: Game, private clock: () => number = () => performance.now(), private radio: Radio | null = null) {
+    this.nearby = new Nearby(game, this, radio, () => this.changed());
     this.poses = new Poses(game, () => this.door);
     this.tidy();
     game.store.guard = { before: (type, args) => this.mayNot(type, args), after: (next) => this.holds(next) };
@@ -64,11 +70,11 @@ export class Friends implements FriendsService {
       game.bus.on('resident.says', (e) => { if (this.pals.size && !isForeign(e.resident) && this.mine(e.resident)) this.jetty?.post({ t: 'say', who: fullId(this.jetty.me, e.resident), text: e.text.slice(0, 200), ...(e.mood ? { mood: e.mood } : {}) }); }),
     );
   }
-  dispose(): void { this.leave(); this.game.store.guard = null; this.off.forEach((f) => f()); clearInterval(this.beat); }
+  dispose(): void { this.leave(); this.nearby.dispose(); this.game.store.guard = null; this.off.forEach((f) => f()); clearInterval(this.beat); }
   /** The app may have been closed while moored. Those houses are not here any more. */
   private tidy(): void { if (moored(this.game.store.state)) this.game.store.dispatch('net.unmoor', {}); }
   private mine(resident: Id): boolean { const s = this.game.store.state; return s.residents[resident]?.home === s.player.house; }
-  private changed(): void { for (const f of [...this.listeners]) f(); }
+  private changed(): void { void this.nearby?.sync(); for (const f of [...this.listeners]) f(); }
   onChange(fn: () => void): () => void { this.listeners.add(fn); return () => void this.listeners.delete(fn); }
 
   /* ---------- Mooring ---------- */
@@ -111,7 +117,7 @@ export class Friends implements FriendsService {
       this.allAboard();
     }
     if (state === 'alone') {
-      this.jetty = null;
+      this.jetty = null; this.nearby.welcome(false);
       const helped = [...this.pals.values()].some((p) => p.weMayHelp || p.done.length || p.undone.length);
       this.bringBack(null);
       this.pals.clear(); this.gifts = []; this.leaving.clear(); this.sent = null; this.rev = 0; this.door = true;
@@ -129,34 +135,42 @@ export class Friends implements FriendsService {
   host(): void { if (this.jetty) throw new Error('You are already moored with friends.'); this.begin().host(); }
   async invite(opts: { far?: boolean } = {}) {
     if (!canConnect()) throw new Error('This device cannot moor with friends. Updating Android System WebView often helps.');
+    // Somebody far away can be reached without it, so there is no need to ask.
+    if (!(await this.nearby.allowed(!opts.far)) && !opts.far) throw new Error(REFUSED);
     if (!this.jetty) this.host();
     const j = this.jetty!;
     if (!j.isHost) throw new Error('Only the host can invite people to this jetty.');
-    if (j.free <= 0) throw new Error('This jetty is full. Four houses is the most it holds.');
-    const inv = await makeInvitation(!!opts.far);
+    if (!j.open) throw new Error('This jetty is full. Four houses is the most it holds.');
+    const inv = await makeInvitation(!!opts.far), code = atAddress(inv.code, await this.here());
     // However often they press the button, there is one line and it is taken once.
     let taken: Promise<void> | null = null;
-    return { code: inv.code, cancel: inv.cancel, accept: (reply: string) => (taken ??= inv.accept(reply).then((link) => { if (this.jetty === j) this.receive(link, true); else link.close(); }, (e) => { taken = null; throw e; })) };
+    return { code, cancel: inv.cancel, accept: (reply: string) => (taken ??= inv.accept(reply).then((link) => { if (this.jetty === j) return this.receive(link, true)?.seated; link.close(); throw new Error('You have cast off since.'); }, (e) => { taken = null; throw e; })) };
   }
   async join(code: string, opts: { far?: boolean } = {}) {
     if (!canConnect()) throw new Error('This device cannot moor with friends. Updating Android System WebView often helps.');
     if (this.jetty && this.jetty.state !== 'lost') throw new Error('You are already moored with friends.');
-    const a = await answerInvitation(code, !!opts.far);
+    // An invitation from far away says so, by the internet address in it.
+    const far = opts.far ?? unpack(code).at.some((q) => q.kind === 'srflx');
+    if (!(await this.nearby.allowed(!far)) && !far) throw new Error(REFUSED);
+    const a = await answerInvitation(code, far), reply = atAddress(a.reply, await this.here());
     let cancelled = false, dialled: Jetty | null = null;
     const moored = a.link.then((link) => { if (cancelled) { link.close(); throw new Error('Cancelled.'); } const done = this.dial(link); dialled = this.jetty; return done; });
     moored.catch(() => {});
-    return { reply: a.reply, moored, cancel: () => { cancelled = true; a.cancel(); if (dialled) dialled.abort(); } };
+    return { reply, moored, cancel: () => { cancelled = true; a.cancel(); if (dialled) dialled.abort(); } };
   }
+  private here(): Promise<string | null> { return this.radio?.here().catch(() => null) ?? Promise.resolve(null); }
   /** A line to a host. Also the way back after one was cut. */
   dial(link: Link): Promise<void> {
     if (this.jetty && this.jetty.state !== 'lost') { link.close(); return Promise.reject(new Error('You are already moored with friends.')); }
     return (this.jetty ?? this.begin()).join(link);
   }
   /** A line from a guest. */
-  receive(link: Link, invited: boolean): void { if (this.jetty?.isHost) this.jetty.receive(link, invited); else link.close(); }
-  letIn(friend: Id, yes: boolean): void { this.jetty?.answer(friend, yes); }
+  receive(link: Link, invited: boolean): { key: string; seated: Promise<void> } | null { if (this.jetty?.isHost) return this.jetty.receive(link, invited); link.close(); return null; }
+  letIn(friend: Id, yes: boolean): void { if (!yes) this.nearby.refused(friend); this.jetty?.answer(friend, yes); }
+  knocks(): { id: Id; name: string }[] { return this.jetty?.knocks() ?? []; }
   leave(): void { this.jetty?.leave(); }
-  untie(friend: Id): void { if (this.jetty?.isHost) this.jetty.untie(friend); }
+  untie(friend: Id): void { if (this.jetty?.isHost) { this.untying = friend; this.jetty.untie(friend); this.untying = null; } }
+  private untying: Id | null = null;
 
   /** Say hello properly: the whole house, and how things stand between us. */
   private introduce(to: Id): void {
@@ -175,7 +189,7 @@ export class Friends implements FriendsService {
     this.poses.forget(m.id);
     this.game.store.dispatch('net.guest.gone', { friend: m.id });
     if (p.weMayHelp || p.done.length || p.undone.length) this.game.store.clearHistory();
-    if (p.met) this.game.bus.emit('friends.left', { friend: m.id, name: m.name });
+    if (p.met) this.game.bus.emit('friends.left', { friend: m.id, name: m.name, untied: this.untying === m.id });
   }
 
   /* ---------- People and where they stand ---------- */
@@ -209,6 +223,8 @@ export class Friends implements FriendsService {
     if (!sim) return this.put(id, home);
     if (this.leaving.has(id)) return;
     this.leaving.add(id);
+    const at = this.game.actors.get(id)?.house, whose = at && this.pals.get(ownerOf(at) ?? '');
+    if (whose && !whose.doorOpen) this.game.bus.emit('toast', { text: `${whose.m.name}’s door is closed just now.` });
     void sim.goTo(id, home, ashore(this.game.store.state.houses[home])).then((ok) => { if (!ok) this.put(id, home); }).finally(() => this.leaving.delete(id));
   }
 
@@ -249,8 +265,9 @@ export class Friends implements FriendsService {
       case 'pose': return this.poses.hear(m.from, m.a);
       case 'say': if (check.id(m.who) && ownerOf(m.who) === m.from && store.state.residents[m.who] && check.text(m.text, 200)) bus.emit('resident.says', { resident: m.who, text: m.text, ...(check.id(m.mood) ? { mood: m.mood } : {}) }); return;
       case 'door': p.doorOpen = m.open === true; return this.changed();
-      case 'home': { const who = check.id(m.who) ? inward(j.me, m.who) : '', a = this.game.actors.get(who); if (a && this.mine(who) && a.house && ownerOf(a.house) === m.from) this.walkHome(who); return; }
+      case 'home': { const who = check.id(m.who) ? inward(j.me, m.who) : '', a = this.game.actors.get(who); if (a && this.mine(who) && a.house && ownerOf(a.house) === m.from) { bus.emit('toast', { text: `${p.m.name} has sent ${store.state.residents[who]?.name ?? 'your visitor'} home for now.` }); this.walkHome(who); } return; }
       case 'help.ask': return bus.emit('friends.ask', { friend: m.from, name: p.m.name });
+      case 'help.no': return bus.emit('toast', { text: `${p.m.name} would rather do it alone for now.` });
       case 'help.may': {
         if (p.weMayHelp === (m.yes === true)) return;
         p.weMayHelp = m.yes === true;
@@ -288,6 +305,7 @@ export class Friends implements FriendsService {
 
   /* ---------- Helping ---------- */
   askToHelp(friend: Id): void { if (this.pals.has(friend)) this.jetty!.post({ t: 'help.ask' }, friend); }
+  declineHelp(friend: Id): void { if (this.pals.has(friend)) this.jetty!.post({ t: 'help.no' }, friend); }
   allowHelp(friend: Id, yes: boolean): void {
     const p = this.pals.get(friend);
     if (!p || p.theyMayHelp === yes) return;
@@ -357,6 +375,7 @@ export class Friends implements FriendsService {
     else { p.done.push({ id: step, parts: [{ before: was, after: now }], shells }); if (p.done.length > 100) p.done.shift(); }
     p.undone = [];
     answer(null);
+    if (p.done.length === 1) this.changed();
   }
   private sound(h: House): boolean { return check.house({ ...h, name: h.name.slice(0, 60), owner: 'guest' }); }
   /** A step we never took, or already took back ourselves, needs nothing doing. */
@@ -374,6 +393,7 @@ export class Friends implements FriendsService {
     (way === 'undo' ? p.undone : p.done).push(step);
     return null;
   }
+  hasHelped(friend: Id): boolean { return !!this.pals.get(friend)?.done.length; }
   undoHelp(friend: Id): boolean { const p = this.pals.get(friend); return !!p?.done.length && this.travel(p, 'undo') === null; }
 
   /* ---------- Recipes ---------- */
@@ -412,7 +432,7 @@ export class Friends implements FriendsService {
       for (const a of [...this.game.actors.values()]) if (!isForeign(a.id) && a.house && isForeign(a.house) && this.mine(a.id) && !this.canVisit(a.house)) this.walkHome(a.id);
     }
   }
-  woke(): void { this.jetty?.woke(); }
+  woke(): void { this.jetty?.woke(); this.nearby.woke(); }
   /** For Lantern Night. */
   outward(id: Id): Id { return this.jetty ? outward(this.jetty.me, id) : id; }
 }

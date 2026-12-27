@@ -13,6 +13,8 @@ declare module '@/core/store' {
     'net.unmoor': Record<string, never>;
     'net.guest': { doc: Doc; seat: number };
     'net.guest.gone': { friend: Id };
+    /** What friends and neighbours call the player. */
+    'player.name': { name: string };
     'net.lend': { house: Id; on: boolean };
     'net.note': { key: 'net.uid' | 'net.pass'; value: string };
     /** A friend's hand on our house. */
@@ -95,6 +97,7 @@ const plain = (v: unknown): unknown => (isDraft(v) ? original(v) : v);
 
 defineCommand('net.guest.gone', {}, (s, a) => clear(s, a.friend));
 defineCommand('net.lend', {}, (s, a) => { if (a.on) s.facts[`lend.${a.house}`] = true; else delete s.facts[`lend.${a.house}`]; });
+defineCommand('player.name', {}, (s, a) => { s.player.name = a.name.trim().slice(0, 18) || 'Neighbour'; });
 defineCommand('net.note', {}, (s, a) => { s.facts[a.key] = a.value; });
 /** Lantern Night comes once a week, and Saturday is always in the same week as the days before it. */
 export const weekOf = (day: number): number => Math.floor(day / 7);
