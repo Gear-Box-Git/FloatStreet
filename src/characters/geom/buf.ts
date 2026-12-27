@@ -26,7 +26,7 @@ export function tidy(w: W): W {
 }
 export const blendW = (a: W, b: W, t: number): W => (t <= 0 ? a : t >= 1 ? b : tidy([...a.map(([i, s]) => [i, s * (1 - t)] as [number, number]), ...b.map(([i, s]) => [i, s * t] as [number, number])]));
 
-export interface Vert { p: V3; uv: [number, number]; c: RGB; w: W; ink?: RGB; /** Corners in different groups keep their own shading. */ g?: number; /** Deep inside another layer. Faces with nothing but these are never seen. */ out?: boolean }
+export interface Vert { p: V3; uv: [number, number]; c: RGB; w: W; ink?: RGB; /** Corners in different groups keep their own shading. */ g?: number; /** Deep inside another layer. Faces with nothing but these are never seen. */ out?: boolean; /** Body of a garment, which trimmings lie on. */ base?: boolean }
 
 /** A growing skinned mesh. Corners at the same place in the same group share a normal, so seams do not show. */
 export class Buf {
@@ -112,7 +112,7 @@ export class Buf {
     }
     // Fixed bounds: working them out from bones every frame is slow, and people do not stray far from their root.
     g.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), 1.6);
-    g.userData.tags = Uint8Array.from(this.tags);
+    g.userData.tags = Uint8Array.from(this.tags); g.userData.base = Uint8Array.from(list, (s) => +!!this.verts[s].base);
     return g;
   }
 }

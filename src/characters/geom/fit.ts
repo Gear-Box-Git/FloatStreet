@@ -53,6 +53,8 @@ export class Wrap {
   private bones(s: number): W { const f = this.tri[s], u = this.bary[s * 2], v = this.bary[s * 2 + 1], w: W = []; [u, v, 1 - u - v].forEach((k, i) => { for (const [b, x] of this.faces[f + i].w) w.push([b, x * k]); }); return tidy(w); }
   /** How far a face can cut across a bend: its corners turn with their bones, but it stays flat between them. */
   private sag(s: number): number { const f = this.tri[s], k = [this.bary[s * 2], this.bary[s * 2 + 1], 0]; k[2] = 1 - k[0] - k[1]; let e = 0; for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) { const a = this.faces[f + i], b = this.faces[f + j]; let d = 0; for (const [n, w] of a.w) d += Math.abs(w - (b.w.find((x) => x[0] === n)?.[1] ?? 0)); for (const [n, w] of b.w) if (!a.w.some((x) => x[0] === n)) d += w; e += k[i] * k[j] * d * 0.5 * Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]); } return e; }
+  /** Whether a place is under at least this many steps of cloth. */
+  under(p: V3, more: number): boolean { const { cols, from } = this.x, [h, t, r] = this.polar(p), i = Math.floor((h - from) / STEP), n = i * cols + (Math.floor(t * cols) % cols); return i >= 0 && i < this.rows && this.deep[n] > more && r < this.R[n]; }
   /** Brings one point inside. */
   ease(v: Vert, body: Wrap | null): void {
     const { cols, from, o, d } = this.x, [h, t, r] = this.polar(v.p), fi = (h - from) / STEP - 0.5, fj = t * cols - 0.5, i = Math.round(fi), n = i * cols + ((Math.round(fj) % cols) + cols) % cols; if (i < 0 || i >= this.rows) return;
@@ -85,6 +87,8 @@ export class Shell {
   }
   /** Height of the hem, if it has one below the waist. */
   get hem(): number | null { return this.trunk?.hem() ?? null; }
+  /** Skin of the trunk or an arm that this layer covers whatever the pose. */
+  covers(p: V3, w: W): boolean { const s = armShare(w, 0) > 0.5 ? 0 : armShare(w, 1) > 0.5 ? 1 : -1; return s < 0 ? !!this.trunk?.under(p, 6) : !!this.arms[s]?.under(p, 4); }
   /** Eases these points in. */
   hold(verts: Vert[], from: number): void { for (let i = from; i < verts.length; i++) { const v = verts[i], s = armShare(v.w, 0) > 0.5 ? 0 : armShare(v.w, 1) > 0.5 ? 1 : -1; if (s < 0) this.trunk?.ease(v, this.body); else this.arms[s]?.ease(v, null); } }
 }

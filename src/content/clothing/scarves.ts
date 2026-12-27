@@ -92,7 +92,7 @@ garments.add(
     const P = Array.from({ length: 121 }, (_, i) => line(i / 120)), run = [0]; for (let i = 1; i <= 120; i++) run.push(run[i - 1] + Math.hypot(...sub(P[i], P[i - 1]))); const total = run[120], at = (d: number): V3 => { let i = 0; while (i < 119 && run[i + 1] < d) i++; return mix(P[i], P[i + 1], (d - run[i]) / (run[i + 1] - run[i] || 1)); };
     t.cord(Array.from({ length: 25 }, (_, i) => line(i / 24)), 0.0013, w, { colour: 'bark' }, 3, 30);
     // Big and small beads take turns; the ones behind the neck are all small.
-    const pair = r * 3.3, n = Math.min(22, Math.floor(total / 2 / pair)); for (const s of [1, -1]) for (let i = 0; i < n; i++) { const d = pair * (i + 0.62), p = at(s > 0 ? d : total - d), q = at(s > 0 ? d + pair * 0.5 : total - d - pair * 0.5), grade = num(1.12, 0.72, i / n); bead(t, p, r * grade, w(p), { colour: 0, surface: 'plastic' }, 7, 4); bead(t, q, r * 0.55, w(q), { colour: 1, surface: 'plastic' }, 5, 3); }
+    const pair = r * 3.3, n = Math.min(22, Math.floor(total / 2 / pair)); for (const s of [1, -1]) for (let i = 0; i < n; i++) { const d = pair * (i + 0.62), p = at(s > 0 ? d : total - d), q = at(s > 0 ? d + pair * 0.5 : total - d - pair * 0.5), grade = num(1.12, 0.72, i / n); bead(t, p, r * grade, w(p), { colour: 0, surface: 'plastic' }, 6, 4); bead(t, q, r * 0.55, w(q), { colour: 1, surface: 'plastic' }, 5, 3); }
     const e = at(0), y = e[1] - r * 2.2, c = chest(0, y, 0.004 + r * 0.5); bead(t, [0, e[1] - r * 0.4, Math.max(e[2], c[2])], r * 0.5, w(e), { colour: 1, surface: 'plastic' }, 5, 3); bead(t, c, r * 1.75, w(c), { colour: 2, surface: 'plastic' }, 10, 6, [0.85, 1.15, 0.5]);
   } },
 );

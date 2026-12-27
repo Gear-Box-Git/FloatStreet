@@ -68,11 +68,15 @@ export class Tailor {
   begin(look: Look, defaults: Record<string, number>, printSlot: number, tag: number, level: number): void { this.look = look; this.shapeDefaults = defaults; this.printSlot = printSlot; this.tag = tag; this.level = level; }
   /** Things under this garment may now be left out. Called after each garment, outermost first. */
   end(): void { this.covers.push(...this.pending); this.pending = []; }
+  /** Share of the usual detail. People in many layers get fewer sides to every cord, bead and button. */
+  fine = 1;
+  /** A number of sides or steps at that detail, never under `least`. */
+  n(full: number, least = 3): number { return this.fine < 1 ? Math.max(Math.min(full, least), Math.round(full * this.fine)) : full; }
   hide(cover: Cover): void { this.pending.push(cover); }
   /** Outsides of finished layers, and the cloth of this one that will be measured for the next. */
   private shells: Shell[] = []; private faces: Facing[] = []; private marks = new Map<Buf, number>(); private bareWrap: Wrap | null = null;
   /** Notes that the triangles `make` adds are the outside of this layer, so what is under it has to stay inside them. */
-  face<T>(b: Buf, make: () => T, arm?: 0 | 1): T { const from = b.tris.length, r = make(); if (b.tris.length > from) this.faces.push({ buf: b, from, to: b.tris.length, arm }); return r; }
+  face<T>(b: Buf, make: () => T, arm?: 0 | 1): T { const from = b.tris.length, r = make(); for (let i = from; i < b.tris.length; i++) b.verts[b.tris[i]].base = true; if (b.tris.length > from) this.faces.push({ buf: b, from, to: b.tris.length, arm }); return r; }
   /** Heights of rows on the way down, with one brought level with each hem that hangs over them, so no face has to cross it. `more` adds one if none is near. */
   rowsBy(ys: number[], more = false): number[] { const out = [...ys]; for (const { hem } of this.shells) { if (hem === null || hem > ys[0] - 0.02 || hem < ys[ys.length - 1] + (more ? 0.003 : 0.02)) continue; let k = 1; for (let i = 1; i < ys.length - 1; i++) if (Math.abs(ys[i] - hem) < Math.abs(ys[k] - hem)) k = i; if (more && (k > ys.length - 2 || Math.abs(ys[k] - hem) > 0.02)) { if (out.every((y) => Math.abs(y - hem - 0.006) > 0.008)) { out.push(hem + 0.006); out.sort((a, b) => b - a); } } else if (k < ys.length - 1) out[k] = Math.min(out[k - 1] - 0.008, Math.max(out[k + 1] + 0.008, hem + 0.006)); } return out; }
   /** Begins a layer that lies under everything finished so far. */
@@ -82,6 +86,8 @@ export class Tailor {
     for (const s of this.shells) for (const b of this.bufs.values()) s.hold(b.verts, this.marks.get(b) ?? 0);
     if (this.faces.length && !last) this.shells.push(new Shell(this.m, this.faces, (s) => this.armAxis(s), (this.bareWrap ??= bodyWrap(this.bs)))); this.faces = [];
   }
+  /** Skin well inside a finished layer. */
+  buried(p: V3, w: W): boolean { return this.shells.some((s) => s.covers(p, w)); }
   s(id: string): number { return this.look.shape[id] ?? this.shapeDefaults[id] ?? 0.5; }
   hidden(part: Part, at: number, c: number): boolean { return this.covers.some((f) => f(part, at, c)); }
 
@@ -164,7 +170,7 @@ export class Tailor {
 
   /** Tube of cloth down an arm. `to` is the share of the whole arm, 1 = wrist. */
   sleeve(side: 0 | 1, on: { hole: Map<number, number>; buf: Buf } | null, to: number, o: { ease: number; end?: number; loose?: (t: number) => number; folds?: number; ink: Ink; rows?: number }): number[][] {
-    const { bs, m } = this, L = m.upper + m.fore, last = to * L, ease = o.ease + this.level, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'armR' : 'armL', n = o.rows ?? Math.max(4, Math.round(to * 13));
+    const { bs, m } = this, L = m.upper + m.fore, last = to * L, ease = o.ease + this.level, b = this.buf(o.ink), col = this.rgb(o.ink), ink = this.inkOf(o.ink), part: Part = side ? 'armR' : 'armL', n = this.n(o.rows ?? Math.max(4, Math.round(to * 13)), 4);
     const ds = Array.from({ length: n + 1 }, (_, i) => (i / n) ** 1.3 * last), loop = bs.arms[side].rows[0], out: number[][] = [], us: number[] = [];
     // Crowd rows round the elbow, where cloth has to bend.
     if (last > m.upper * 1.2) for (let i = 1; i < n; i++) ds[i] = num(ds[i], m.upper, 0.45 * Math.max(0, 1 - Math.abs(ds[i] - m.upper) / (m.upper * 0.7)));
@@ -279,13 +285,13 @@ export class Tailor {
   }
   button(on: Panel, x: number, y: number, r: number, lift: number, ink: Ink, back = false): void { const s = on.at(x, y, lift, back); this.disc(s, r, 0.003, ink); }
   disc(s: Spot, r: number, h: number, ink: Ink): void {
-    const b = this.buf(ink), c = this.rgb(ink), u = norm(cross([0, 1, 0], s.n)), v = cross(s.n, u), rows: number[][] = [], N = 8;
+    const b = this.buf(ink), c = this.rgb(ink), u = norm(cross([0, 1, 0], s.n)), v = cross(s.n, u), rows: number[][] = [], N = this.n(8, 6);
     for (const [q, z] of [[1, -0.003], [0.94, h * 0.8], [0, h]]) rows.push(Array.from({ length: N + 1 }, (_, i) => { const a = (i / N) * Math.PI * 2; return b.v(add(mad(s.p, s.n, z), add(mul(u, Math.cos(a) * r * q), mul(v, Math.sin(a) * r * q))), c, s.w, [0, 0]); }));
     b.sheet(rows);
   }
   /** Round cord through points, each with its own bones. */
   cord(pts: V3[], r: number | ((t: number) => number), w: (p: V3) => W, ink: Ink, sides = 7, seg = pts.length * 3, flat = 1): void {
-    const b = this.buf(ink), c = this.rgb(ink), ik = this.inkOf(ink), rows: number[][] = []; let side: V3 | null = null;
+    const b = this.buf(ink), c = this.rgb(ink), ik = this.inkOf(ink), rows: number[][] = []; let side: V3 | null = null; sides = this.n(sides); seg = this.n(seg, pts.length - 1);
     for (let i = 0; i <= seg; i++) {
       const t = i / seg, { p, d } = path(pts, t), rr = typeof r === 'number' ? r : r(t); side = norm(side ? sub(side, mul(d, side[0] * d[0] + side[1] * d[1] + side[2] * d[2])) : Math.abs(d[1]) > 0.8 ? cross(d, [1, 0, 0]) : cross(d, [0, 1, 0]));
       const up = cross(d, side), wt = w(p); rows.push(Array.from({ length: sides + 1 }, (_, k) => { const a = (k / sides) * Math.PI * 2; return b.v(add(p, add(mul(side!, Math.cos(a) * rr), mul(up, Math.sin(a) * rr * flat))), c, wt, [a * rr, t * 0.5], ik); }));
@@ -306,7 +312,7 @@ export interface GarmentCut {
   id: string; cut(t: Tailor): void;
   /** Worn over the top, like dungarees. */ over?: boolean;
   /** Hats: what happens to hair above the line (head centimetres, front and back). */
-  hair?: 'hide' | /** Every hair is wrapped up inside, but ears and neck still show. */ 'tuck' | { front: number; back: number; out: number };
+  hair?: 'hide' | /** Every hair is wrapped up inside, but ears and neck still show. */ 'tuck' | { front: number; back: number; out: number; /** A ring with no crown: hair above it is left as it is. */ open?: boolean };
   /** Boots that trousers go into: they are cut first and hide the cloth inside. */ tuck?: boolean;
 }
 export const garments = new Registry<GarmentCut>('garments');
@@ -359,7 +365,7 @@ export function sheet(t: Tailor, pts: V3[][], w: (p: V3) => W, ink: Ink, mid: V3
 }
 /** A raised patch on any surface `at(x, y, lift)`, x and y from 0 to 1, with its edges turned down. */
 export function applique(t: Tailor, at: (x: number, y: number, h: number) => V3, nx: number, ny: number, lift: number, w: (p: V3) => W, ink: Ink, sink = 0.002): void {
-  const xs = [0, ...Array.from({ length: nx + 1 }, (_, i) => i / nx), 1], ys = [0, ...Array.from({ length: ny + 1 }, (_, i) => i / ny), 1], pts = ys.map((y, r) => xs.map((x, c) => at(x, y, r === 0 || c === 0 || r === ny + 2 || c === nx + 2 ? -sink : lift)));
+  nx = t.n(nx); ny = t.n(ny, 2); const xs = [0, ...Array.from({ length: nx + 1 }, (_, i) => i / nx), 1], ys = [0, ...Array.from({ length: ny + 1 }, (_, i) => i / ny), 1], pts = ys.map((y, r) => xs.map((x, c) => at(x, y, r === 0 || c === 0 || r === ny + 2 || c === nx + 2 ? -sink : lift)));
   const up = sub(at(0.5, 0.5, 0.01), at(0.5, 0.5, 0)); sheet(t, pts, w, ink, () => up);
 }
 /** Reads finished cloth as a surface: r along its rows, c round its columns, lifted off along its own normal. */
@@ -370,6 +376,7 @@ export function cloth(b: Buf, rows: number[][], mid: (p: V3) => V3): (r: number,
 }
 /** A small ball: beads, bobbles, berries. */
 export function bead(t: Tailor, o: V3, r: number, w: W, ink: Ink, sides = 7, rows = 5, squash: V3 = [1, 1, 1]): void {
+  const tiny = t.fine < 0.75 && r < 0.008; sides = t.n(sides, tiny ? 4 : 5); rows = t.n(rows, tiny ? 2 : 3);
   t.grid(Array.from({ length: rows + 1 }, (_, i) => { const e = (i / rows) * Math.PI; return Array.from({ length: sides + 1 }, (_, j) => { const a = ((j % sides) / sides) * Math.PI * 2; return [o[0] + Math.sin(e) * Math.sin(a) * r * squash[0], o[1] - Math.cos(e) * r * squash[1], o[2] + Math.sin(e) * Math.cos(a) * r * squash[2]] as V3; }); }), () => w, ink);
 }
 /** Outline that clears hips and legs from `y0` down to `y1`: metres out from the middle for a row share and an angle from the front. */

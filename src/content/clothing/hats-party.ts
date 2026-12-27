@@ -10,7 +10,7 @@ clothing.add(
   { id: 'hat-crown', name: 'Paper crown', layer: 'hat', parts: ['Paper', 'Trim', 'Spots'], look: look('sun', 'red', 'white'), price: 6, tags: ['party'], sliders: [slider('points', 'Points', 0.45, 'Few', 'Many'), slider('height', 'Height', 0.45, 'Low', 'Tall')] },
 );
 garments.add(
-  { id: 'hat-flowers', hair: { front: 18, back: 15, out: 1.1 }, cut(t) {
+  { id: 'hat-flowers', hair: { front: 18, back: 15, out: 1.1, open: true }, cut(t) {
     const y = line(17.4, 13.8), k = t.head.scale, sz = num(1.15, 2.3, t.s('size')), n = Math.round(num(5, 11, t.s('full'))), O = 1.75, bud: Ink = { colour: 1 }, green: Ink = { colour: 2 };
     // Two twisted stems make the ring; flowers are pushed in between.
     for (const d of [0, Math.PI]) t.cord(around(40).map((a) => rim(t, a, y(a), O + 0.22 * Math.sin(a * 13 + d), 0.22 * Math.cos(a * 13 + d))), 0.2 * k, onHead, { ...green, shade: -0.2 }, 3, 36);
@@ -20,16 +20,16 @@ garments.add(
     for (let i = 0; i < n; i++) {
       const a = spot(i), big = i % 3 === 0 ? 1.12 : i % 3 === 1 ? 0.86 : 0.98, f = frame(a, 0.35, 0.1 + 0.25 * Math.sin(i * 2.3)), petals = 6, r = sz * big, turn = i * 0.7;
       // Each petal is a cupped tongue; together they are one frilled disc with deep notches.
-      const N = petals * 3, disc = [[0.12, 0.35], [0.55, 0.42], [0.86, 0.62], [1, 0.5]].map(([q, z]) => around(N).map((b, j) => { const edge = 1 - 0.42 * (j % 3 ? 0.1 : 1) * q ** 2 * 1.2, h = (z - 0.35) * (r * 0.75) + 0.3 - (j % 3 === 0 ? 0.16 * q : 0); return at(f, Math.sin(b + turn) * r * q * edge, Math.cos(b + turn) * r * q * edge, h); }));
+      const N = petals * 3, disc = [[0.12, 0.35], [0.55, 0.42], [0.86, 0.62], [1, 0.5]].filter((_, j) => j !== 1 || t.fine > 0.75).map(([q, z]) => around(N).map((b, j) => { const edge = 1 - 0.42 * (j % 3 ? 0.1 : 1) * q ** 2 * 1.2, h = (z - 0.35) * (r * 0.75) + 0.3 - (j % 3 === 0 ? 0.16 * q : 0); return at(f, Math.sin(b + turn) * r * q * edge, Math.cos(b + turn) * r * q * edge, h); }));
       sheet(t, disc, onHead, i % 3 === 1 ? { colour: 0, shade: -0.07 } : { colour: 0 }, () => f.face, false, (row) => (row === 0 ? -0.16 : 0));
       bead(t, at(f, 0, 0, 0.36), r * 0.3 * k, onHead(), { ...bud, shade: -0.02 }, 7, 3, [1, 1, 1]);
     }
     for (let i = 0; i < 11; i++) { // leaves and small buds fill the gaps
-      const a = spot(i) + each * 0.5 * (i % 2 ? 1 : -1), f = frame(a, 0.1, 0), s = i % 2 ? 1 : -1; for (const d of [1, -1]) { const l = 2.0 + 0.3 * Math.sin(i), pts = [0, 0.4, 0.75, 1].map((q) => [-1, 0, 1].map((v) => { const w = 0.62 * Math.sin(Math.PI * (0.08 + q * 0.92)), x = s * (0.2 + l * q * 0.75), yy = d * l * q * 0.8; return at(f, x + v * w * 0.7, yy - v * w * 0.7 * s * d, 0.25 + 0.4 * Math.sin(q * 2.6) - (v ? 0 : 0.14)); })); leaf(t, pts, f.face, green, 0.001); }
+      const a = spot(i) + each * 0.5 * (i % 2 ? 1 : -1), f = frame(a, 0.1, 0), s = i % 2 ? 1 : -1; for (const d of [1, -1]) { const l = 2.0 + 0.3 * Math.sin(i), pts = (t.fine > 0.75 ? [0, 0.4, 0.75, 1] : [0, 0.5, 1]).map((q) => [-1, 0, 1].map((v) => { const w = 0.62 * Math.sin(Math.PI * (0.08 + q * 0.92)), x = s * (0.2 + l * q * 0.75), yy = d * l * q * 0.8; return at(f, x + v * w * 0.7, yy - v * w * 0.7 * s * d, 0.25 + 0.4 * Math.sin(q * 2.6) - (v ? 0 : 0.14)); })); leaf(t, pts, f.face, green, 0.001); }
       if (i % 2 === 0 || i >= n) bead(t, at(f, 0, 0.5, 0.45), 0.52 * k, onHead(), bud, 7, 4);
     }
   } },
-  { id: 'hat-crown', hair: { front: 18.6, back: 16.6, out: 0.9 }, cut(t) {
+  { id: 'hat-crown', hair: { front: 18.6, back: 16.6, out: 0.9, open: true }, cut(t) {
     const y = line(18.0, 16.2), k = t.head.scale, n = Math.round(num(6, 14, t.s('points'))), h = num(3.6, 7.5, t.s('height')), paper: Ink = { colour: 0 }, S = 4, N = n * S;
     const zig = (i: number) => 1 - Math.abs((i % S) / (S / 2) - 1), P = (i: number, q: number, o = 0): V3 => { const a = (i / N) * Math.PI * 2 + Math.PI / n, tall = 1.7 + (h - 1.7) * (0.35 + 0.65 * zig(i)); return rim(t, a, y(a), 1.75 + 0.25 * q + o + 0.03 * Math.sin(i * 2), tall * q); };
     const I = Array.from({ length: N + 1 }, (_, i) => i), Q = [0, 0.35, 0.7, 1], mid = t.head.place([0, 14, -0.8]); sheet(t, Q.map((q) => I.map((i) => P(i, q))), onHead, paper, mid); sheet(t, Q.map((q) => I.map((i) => P(i, q, -0.1))), onHead, { ...paper, shade: -0.22 }, mid, true);

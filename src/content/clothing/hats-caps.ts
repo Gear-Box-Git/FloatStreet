@@ -43,7 +43,7 @@ garments.add(
     const lid = (s: number, up: number) => A.map((a) => { const p = wall(1, a); return [mid[0] + (p[0] - mid[0]) * s, p[1] + up * k, mid[2] + (p[2] - mid[2]) * s] as V3; });
     dome(t, [...[0, 0.35, 0.7, 0.96].map((u) => A.map((a) => wall(u, a))), lid(0.985, 0.18), lid(0.93, 0.32), lid(0.55, 0.5), lid(0, 0.55)], ink); t.cord(A.map((a) => { const p = wall(1, a, 0.12); return p; }), 0.13 * k, onHead, { colour: 1 }, 4, 36);
     const edge = brim(t, y, { cols: 36, rows: 4, inset: 0, out: (a) => 1.35 + w * (1 - sl * 0.32) + 0.12 * Math.sin(a * 5), drop: (a, q) => 0.1 - w * sl * 0.92 * q ** 1.15 + 0.12 * Math.sin(a * 5) * q, thick: 0.26 }, ink, { colour: 0, shade: -0.12 });
-    for (const q of [0.3, 0.55, 0.8]) t.cord(A.map((a) => edge(a, q, 0.17)), 0.055 * k, onHead, { colour: 1 }, 3, 36); wrap(t, y, [[0.05, 1.3], [0.1, 1.56], [0.55, 1.54], [0.6, 1.3]], { colour: 0, shade: -0.1 });
+    for (const q of t.fine < 0.75 ? [0.4, 0.75] : [0.3, 0.55, 0.8]) t.cord(A.map((a) => edge(a, q, 0.17)), 0.055 * k, onHead, { colour: 1 }, 3, 36); wrap(t, y, [[0.05, 1.3], [0.1, 1.56], [0.55, 1.54], [0.6, 1.3]], { colour: 0, shade: -0.1 });
     for (const s of [1, -1]) for (const d of [-0.13, 0.13]) { const a = s * (Math.PI / 2) + d, p = wall(0.42, a, 0.05), n: V3 = [p[0] - mid[0], 0, p[2] - mid[2]], l = Math.hypot(...n); t.disc({ p, n: [n[0] / l, 0, n[2] / l], w: onHead() }, 0.42 * k, 0.1 * k, { colour: 2, surface: 'plastic' }); t.disc({ p: [p[0] + (n[0] / l) * 0.06 * k, p[1], p[2] + (n[2] / l) * 0.06 * k], n: [n[0] / l, 0, n[2] / l], w: onHead() }, 0.2 * k, 0.08 * k, { colour: 'soot', surface: 'plastic' }); }
   } },
   { id: 'hat-captain', hair: { front: 17.2, back: 14.4, out: 0.4 }, cut(t) {

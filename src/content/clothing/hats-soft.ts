@@ -28,7 +28,8 @@ garments.add(
     const few = around(C / 2), lite = Q.map((q) => few.map((a) => at(q, a)));
     sheet(t, lite.slice(0, 3), onHead, { colour: 0 }, t.head.place([0, 14, -0.8])); sheet(t, lite.slice(2, 4), onHead, { colour: 1 }, t.head.place([0, 14, -0.8])); sheet(t, lite.slice(3), onHead, { colour: 0 }, t.head.place([0, 14, -0.8]));
     t.cord(around(56).map((a, i) => at(0.52 + (i % 2 ? 0.035 : -0.035), a)), 0.14 * k, onHead, { colour: 0 }, 3, 56);
-    wrap(t, y, (a) => { const r = 0.12 * Math.cos(a * 32); return [[-0.6, 0.7], [-0.7, 1.5 + r], [0.6, 2.0 + r], [2.3, 2.0 + r], [2.8, 1.75 + r], [2.7, 1.2]]; }, { colour: 0, shade: -0.1 }, 64); wrap(t, y, (a) => { const r = 0.12 * Math.cos(a * 32); return [[1.0, 1.9], [1.05, 2.13 + r], [1.75, 2.13 + r], [1.8, 1.9]]; }, { colour: 1 }, 64);
+    // In a pile of clothes the ribs are left out: they take a column each side.
+    const plain = t.fine < 0.75, knit = plain ? 32 : 64, bump = plain ? 0 : 0.12; wrap(t, y, (a) => { const r = bump * Math.cos(a * 32); return [[-0.6, 0.7], [-0.7, 1.5 + r], [0.6, 2.0 + r], [2.3, 2.0 + r], [2.8, 1.75 + r], [2.7, 1.2]]; }, { colour: 0, shade: -0.1 }, knit); wrap(t, y, (a) => { const r = bump * Math.cos(a * 32); return [[1.0, 1.9], [1.05, 2.13 + r], [1.75, 2.13 + r], [1.8, 1.9]]; }, { colour: 1 }, knit);
     const R = num(1.5, 3.9, t.s('bobble')) * k, o = at(1, 0), c: V3 = [o[0], o[1] + R * 0.72, o[2]];
     sheet(t, Array.from({ length: 11 }, (_, i) => { const e = (i / 10) * Math.PI; return Array.from({ length: 17 }, (_, j) => { const a = ((j % 16) / 16) * Math.PI * 2, r = R * (1 + (i && i < 10 ? 0.16 * Math.sin(i * 2.4 + (j % 16) * 2.7) : 0)); return [c[0] + Math.sin(e) * Math.sin(a) * r, c[1] - Math.cos(e) * r * 0.95, c[2] + Math.sin(e) * Math.cos(a) * r] as V3; }); }), onHead, { colour: 2 }, c);
   } },

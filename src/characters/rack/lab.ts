@@ -4,7 +4,7 @@
  *     &on=mara,theo,oda,pip   other people instead   &size=big|small   body extremes
  *     &s=length:1   sliders   &with=legs-jeans,shoes-boots   what else they wear   &print=stripe   &anim=walk&t=1.3
  *   /lab.html?heads=hair-bob,hair-buzz            each style from the front, the side and behind
- *     &on=... &c=hairblond  hair colour   &hat=hat-beanie   &s=length:1
+ *     &on=... &c=hairblond  hair colour   &hat=hat-beanie,hat-crown   &s=length:1
  *   /lab.html?wear=mara:coat-wrap+dress-party,pip:top-kurta+legs-shalwar   whole outfits, one after another
  *     &anim=walk|sit&t=1.3   &size=big   &chair   everyone in a wheelchair   &turns=20,200   &hair=hair-bob
  * A row holds &cols= people (default 8). &turn=30 turns everyone.
@@ -49,11 +49,11 @@ addLabView('rack', (into, q, env) => {
 
 addLabView('heads', (into, q, env) => {
   light(env); const cols = Number(q.get('cols') ?? 9), on = list(q, 'on', 'mara'), all: Person[] = [], drop = 0.56;
-  const spots = list(q, 'heads').flatMap((id, i) => [20, 90, 180].map((a) => ({ id, a, who: on[i % on.length] })));
-  spots.forEach(({ id, a, who }, i) => {
+  const spots = list(q, 'heads').flatMap((id, i) => (q.has('hat') ? list(q, 'hat') : ['']).flatMap((hat) => [20, 90, 180].map((a) => ({ id, a, hat, who: on[i % on.length] }))));
+  spots.forEach(({ id, a, hat, who }, i) => {
     const r = subject(who, q), d = hairs.get(id), c = q.get('c') ?? r.hair.look.c[0], look = cloneLook(d.look); look.c = [c, c, look.c[2]]; Object.assign(look.shape, shapes(q)); delete r.outfits.everyday!.hat; r.aids = [];
     if (d.kind === 'beard') r.beard = { def: id, look }; else { r.hair = { def: id, look }; delete r.beard; }
-    if (q.has('hat')) r.outfits.everyday!.hat = { def: q.get('hat')!, look: cloneLook(clothing.get(q.get('hat')!).look) };
+    if (hat) r.outfits.everyday!.hat = { def: hat, look: cloneLook(clothing.get(hat).look) };
     // Everyone is hung by the crown so the heads line up, and each row stands in front of the one above.
     const p = new Person(env.art, r); p.root.position.set((i % cols) * 0.44, -Math.floor(i / cols) * drop - p.headHeight, Math.floor(i / cols) * 0.45); p.root.rotation.y = rad(a); into.add(p.root); all.push(p);
     p.root.traverse((o) => { o.frustumCulled = false; });
