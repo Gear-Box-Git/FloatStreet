@@ -36,3 +36,12 @@ Newest last. Each says what, why, and what would change our mind.
 32. **People are made on a second thread.** It takes about half a second here, which would freeze a tablet. If the thread cannot start, they are made on the main one.
 33. **A stronger tone curve than plain AgX.** `src/world/tone.ts` adds colour and contrast for everything in the harbour and the dressing room. Pick colours by looking at the game.
 34. **The first raft has a berth for one more room.** Building is in the concept's first picture of play, so a new player can lift a fifth room in straight away. A sixth is refused, with the reason.
+35. **Neighbours live here from the first morning.** Finn, Noor, Theo, Pip and Wren have whole houses with people at home in them, not scenery. A save from before that is filled in as it opens, and nobody already met forgets anything. Juno still arrives by quest.
+36. **Life is added from outside the brain.** Work, cats, visits and Lantern Night each offer things to do through `sim/habits.ts`, and screens join through `ui/extend.ts`. Nothing has to edit the brain or the HUD to add to the street.
+37. **Moving house is a tow you can watch, and it is free.** So is swapping berths. A berth changes who drops in and how well people rest, so it should be easy to try another.
+38. **Neighbours make 40 less one for every player on Lantern Night.** The last lanterns are always the players', and one each is enough. A first version could stop at 39 with nothing to say why.
+39. **Lantern Night happens on Saturday, and the first day of a new game is a Saturday.** The best evening in the game should not be a week away. Missing it costs nothing.
+40. **Growing older is off until somebody turns it on.** Nobody dies. An elder may ask to go on a long voyage. The player can say no for good, and the house is never left empty or to a child. Somebody who sails sends postcards and does not come back.
+41. **Work is something to watch, not a timer.** People row off, bake at the stall or pilot the tug where you can see them, and come home with shells and a story. Favours, visits and gatherings come before a shift.
+42. **On a birthday the household comes home.** They are fetched home after lunch, wait for the cake, and a caller wishes many happy returns instead of taking the host aside.
+43. **Everything that never moves is one mesh.** The quay, the workshop, closed houses and jetties are each merged, cut into lengths, and drop parts too small to see. That is what lets eight houses and a mirror fit in 200 draw calls.
