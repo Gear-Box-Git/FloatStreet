@@ -15,6 +15,7 @@ import { face, PACE, shift as slide, travel, turnTowards } from '@/sim/moves';
 import { BERTHS, JETTY_Y } from '@/world/berths';
 import { isForeign } from '@/net/doc';
 import type { Working } from './contracts';
+import { expected } from '../ages/rules';
 import { LaunchBoat, STEP } from './launch';
 import { backText, employable, isChild, jobOf, JOB_STEPS, JOB_XP, JOB_XP_SUITED, ofHome, payOf, rankAt, suitedBy, xpOf } from './rules';
 import type { Crafts } from './crafts';
@@ -105,8 +106,10 @@ export class Shifts {
     // The shift was undone from under them: stop where they are, on something solid.
     for (const id of this.mine.keys()) if (!s.facts[key(id)]) { const m = c.minds.get(id); if (m && this.doingMine(m)) c.interrupt(m); this.mine.delete(id); this.boat.forget(id); }
     for (const m of c.minds.values()) if (m.kind === 'order' || m.actor.held) this.ordered.set(m.id, now);
+    const waiting = expected(s);
     for (const r of Object.values(s.residents)) {
       const job = jobOf(r);
+      if (waiting && r.home === s.player.house) continue;
       if (!job || job.where === 'home' || String(s.facts[`voyage.${r.id}`] ?? '').startsWith('gone') || s.facts[key(r.id)] || !this.due(c, r, job)) continue;
       const home = houseOf(c, r.home), m = c.minds.get(r.id);
       if (this.needed(c, r.id, job.from, job.to) || (home?.owner === 'guest')) continue;

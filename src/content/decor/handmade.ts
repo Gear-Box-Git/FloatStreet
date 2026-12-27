@@ -229,6 +229,29 @@ piece({
   k.tube([[0, top - r * 1.7, 0], [0.004, top - r * 1.7 - h * 0.18 * l, 0.004], [0, top - r * 1.7 - h * 0.42 * l, 0]], 0.006, { surface: 'fabric', colour: 2, sides: 6 }).sphere(0.012, [0, top - r * 1.7 - h * 0.42 * l, 0], { surface: 'fabric', colour: 2 });
 });
 
+const parrot = (s: Record<string, number>) => { const h = 0.26 + 0.2 * val(s, 'size'); return { w: h * 0.52, d: h * 0.62, h }; };
+piece({
+  id: 'made-parrot', name: 'Card-sharp parrot', category: 'clutter', mount: 'surface', price: 26, locked: 'Carved a long way off, and brought home by somebody who sailed there and back.',
+  parts: ['Feathers', 'Wings', 'Perch'], look: look('red', 'blue', 'walnut'), ...sized(parrot),
+  sliders: [{ id: 'size', name: 'Size', def: 0.5, low: 'Pocket', high: 'Shoulder' }, { id: 'tilt', name: 'Look', def: 0.45, low: 'Innocent', high: 'Raising you' }],
+  uses: [{ id: 'cards', label: 'Lose to it at cards', anim: 'laugh', spot: { x: 0, z: 0.55 }, face: Math.PI, gives: { company: 8, purpose: 3 }, minutes: 8 }],
+}, (k) => {
+  const { w, h } = parrot(k.look.shape), y = h * 0.3, r = h * 0.15, tilt = 0.5 * k.s('tilt'), hx = Math.sin(tilt) * h * 0.06, hy = h - r * 1.05;
+  k.cylinder(w * 0.4, w * 0.46, h * 0.05, [0, h * 0.025, 0], { ...wood, colour: 2, sides: 22, round: 0.004 }).cylinder(h * 0.02, h * 0.025, y - h * 0.05, [0, (y + h * 0.05) / 2, 0], { ...wood, colour: 2, sides: 8 });
+  k.cylinder(h * 0.022, h * 0.022, w * 0.94, [0, y, 0], { ...wood, colour: 2, sides: 10, rot: [0, 0, Math.PI / 2] });
+  // Leaning back a little, with the tail hanging behind the perch.
+  k.sphere(1, [0, y + h * 0.22, -h * 0.01], { ...wood, colour: 0, squash: [h * 0.145, h * 0.24, h * 0.155], rot: [-0.16, 0, 0] });
+  k.box([h * 0.1, h * 0.3, h * 0.03], [0, y - h * 0.08, -h * 0.13], { ...wood, colour: 1, shade: -0.08, round: 0.004, rot: [0.3, 0, 0] }).box([h * 0.05, h * 0.27, h * 0.03], [0, y - h * 0.05, -h * 0.112], { ...wood, colour: 0, shade: -0.12, round: 0.004, rot: [0.3, 0, 0] });
+  for (const s of [-1, 1]) {
+    k.sphere(1, [s * h * 0.125, y + h * 0.2, -h * 0.03], { ...wood, colour: 1, squash: [h * 0.04, h * 0.19, h * 0.11], rot: [0.12, 0, s * 0.08] }).cylinder(h * 0.05, h * 0.066, h * 0.012, [s * h * 0.164, y + h * 0.25, -h * 0.015], { ...wood, colour: 'sun', rot: [0.12, 0, s * -Math.PI / 2 + s * 0.1], sides: 14, round: 0 });
+    k.box([h * 0.055, h * 0.036, h * 0.07], [s * h * 0.055, y + h * 0.015, h * 0.045], { ...wood, colour: 'slate', round: 0.004 });
+  }
+  k.sphere(r, [hx, hy, h * 0.015], { ...wood, colour: 0, squash: [0.95, 1, 1.02], rot: [0, 0, -tilt] });
+  // Flat eyes on the sides of the head, looking at your cards.
+  for (const s of [-1, 1]) k.cylinder(r * 0.36, r * 0.42, r * 0.14, [hx + s * r * 0.86, hy + r * 0.14, h * 0.015 + r * 0.42], { ...wood, colour: 'white', rot: [0, s * -0.42, s * -Math.PI / 2], sides: 14, round: 0 }).cylinder(r * 0.16, r * 0.16, r * 0.06, [hx + s * r * 0.95, hy + r * 0.16, h * 0.015 + r * 0.47], { surface: 'plastic', colour: 'soot', rot: [0, s * -0.42, s * -Math.PI / 2], sides: 10, round: 0 });
+  k.sphere(0.05, [hx, hy - r * 0.08, h * 0.015 + r * 1.05], { surface: 'plastic', colour: 'soot', squash: [r * 6, r * 10, r * 9] }).sphere(0.05, [hx, hy - r * 0.48, h * 0.015 + r * 1.2], { surface: 'plastic', colour: 'soot', squash: [r * 3.2, r * 6.8, r * 4] });
+});
+
 /** `growth`: leaves and a feeling, then blossom, a green bead, a green lemon, and a lemon. */
 const lemon = (s: Record<string, number>) => { const w = 0.6 + 0.16 * val(s, 'crown'); return { w, d: w, h: 1.36 }; };
 piece({

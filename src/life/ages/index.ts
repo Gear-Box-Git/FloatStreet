@@ -13,9 +13,9 @@ import type { Ctx, Mind } from '@/sim/mind';
 import { shiftsOf } from '../work';
 import type { LifePart } from '..';
 import './contracts';
-import { farewell, tea } from './scenes';
-import { grow, mayAsk, stageAt, startDays, stretch, turn, voyageOf, voyageProblem, YEAR, yearsAt } from './rules';
-import { POSTCARDS } from './words';
+import { comeAshore, farewell, meet, tea } from './scenes';
+import { AWAY, awayFor, bedFree, grow, mayAsk, NOTICE, stageAt, startDays, stretch, turn, voyageOf, voyageProblem, YEAR, yearsAt } from './rules';
+import { HOMEWARD, NO_BED, POSTCARDS } from './words';
 
 defineCommand('voyage.answer', {}, (s, a) => {
   if (voyageOf(s, a.resident) !== 'asks') return reject('That’s been settled.');
@@ -37,6 +37,19 @@ defineCommand('voyage.gone', {}, (s, a) => {
   if (s.player.active === r.id) s.player.active = (left.find((o) => o.body.age !== 'child') ?? left[0]).id;
   const bell = items.get('made-bell'); s.storage[newId('bell')] = { def: bell.id, look: { ...cloneLook(bell.look), c: ['sun', 'walnut', r.tint] } };
 });
+defineCommand('voyage.home', {}, (s, a) => {
+  const r = s.residents[a.resident], h = s.houses[s.player.house];
+  if (!r || voyageOf(s, a.resident) !== 'gone') return reject('They’re not away.');
+  if (!bedFree(s)) return reject(`${h.name} is full.`);
+  s.facts[`voyage.${r.id}`] = `home:${s.clock.day}`;
+  delete s.facts[`postcards.${r.id}`]; delete s.facts[`homeward.${r.id}`];
+  // No spot of their own yet, so a save made while the launch is still coming in finds them at the front door.
+  r.home = h.id; r.spot = { house: '', x: 1, z: 15, y: 0, heading: 0 };
+  // The rest of the day is a day off.
+  s.facts['jobs.from'] = Math.max(Number(s.facts['jobs.from'] ?? -1), s.clock.day);
+  for (const n of ['rest', 'company', 'purpose'] as const) r.needs[n] = Math.max(r.needs[n], 78);
+  const bird = items.get('made-parrot'); s.storage[newId('parrot')] = { def: bird.id, look: cloneLook(bird.look) };
+});
 
 /** A cake on the biggest table with room for one, since there will be a crowd round it, until it has been eaten. */
 const CAKE = 'birthday-cake';
@@ -54,7 +67,8 @@ function setCake(s: GameState, years: number): void {
 /** Only ever ours. A friend moored here may have a cake out too, and it goes by the same id. */
 const clearCake = (g: Game): void => { const s = g.store.state, h = s.player.house; if (s.houses[h]?.items[CAKE]) g.store.dispatch('sim.write', { apply: (d) => { delete d.houses[h].items[CAKE]; } }); };
 
-let live: { game: Game; day: number } | null = null;
+/** `due`: somebody whose family is on the way to the jetty, since when, and the minute their launch sets out. Not saved: it just starts again. */
+let live: { game: Game; day: number; due?: { id: Id; from: number; at: number } } | null = null;
 let off: (() => void)[] = [];
 
 /** One night goes by for everybody. */
@@ -92,7 +106,7 @@ function birthdays(c: Ctx): void {
     // The rest of the house is fetched home in good time, kept from wandering off again, and waited for a little.
     const house = over || minute < 800 ? [] : [...c.minds.values()].filter((o) => s.residents[o.id]?.home === r.home && o.kind === 'auto' && !o.actor.held && !s.facts[`visit.${o.id}`] && !shiftsOf(c)?.needed(c, o.id, minute, 960));
     const out = house.filter((o) => o.id !== id && o.actor.house !== r.home), stay = { house: r.home, until: day * 1440 + 990, act: 'birthday' };
-    for (const o of house) if (!o.visit) o.visit = stay; else if (o.actor.house !== r.home && !o.chat && !['birthday', 'work', 'gathering'].includes(o.visit.act ?? '')) { o.visit = stay; c.start(o, goHome(c, o)); }
+    for (const o of house) if (!o.visit) o.visit = stay; else if (o.actor.house !== r.home && !o.chat && !['birthday', 'work', 'gathering', 'farewell', 'voyage'].includes(o.visit.act ?? '')) { o.visit = stay; c.start(o, goHome(c, o)); }
     if (out.length && minute < 930) continue;
     const ready = minute >= 900 && m && m.actor.house === r.home && m.kind === 'auto' && !m.actor.held && !m.chat && !m.asleep && g.mode.id === 'live' && !g.services.find('quests')?.talk();
     if (!ready && !over) continue;
@@ -112,6 +126,42 @@ function guests(c: Ctx, id: Id): { m: Mind; far: boolean }[] {
   return [...family, ...keen.flatMap((r) => { const m = c.minds.get(r.id) ?? c.appear(r.id, { x: 1.5, y: 0.62, z: -30 }); return m ? [{ m, far: true }] : []; })];
 }
 
+/** The last part of a voyage: a card to say so, everybody down to the jetty, and in on the launch. True once it has begun. */
+function homeward(c: Ctx, id: Id): boolean {
+  const g = c.game, s = g.store.state, { day, minute } = s.clock, now = day * 1440 + minute, key = `homeward.${id}`, on = s.facts[key], room = bedFree(s);
+  if (awayFor(s, id) < AWAY - NOTICE) return false;
+  const quiet = g.mode.id === 'live' && !g.services.find('quests')?.talk(), note = (v: number | string) => g.store.dispatch('sim.write', { apply: (d) => { d.facts[key] = v; } });
+  // One card, two days ahead. If the house is full they say so once, and then it is up to the player.
+  if (typeof on !== 'number') {
+    if (minute !== 600 || !quiet || (!room && on === 'full')) return true;
+    note(room ? day + NOTICE : 'full');
+    g.bus.emit('postcard', { resident: id, ...(room ? HOMEWARD : NO_BED) });
+    return true;
+  }
+  const boat = shiftsOf(c)?.boat;
+  if (live!.due?.id === id) {
+    // Nobody waits on a jetty all day for a launch that is busy, or for somebody whose bed has gone.
+    if (!room || now > live!.due.from + 160) { live!.due = undefined; return true; }
+    if (now < live!.due.at || !quiet || !boat?.free) return true;
+    live!.due = undefined;
+    if (!g.store.dispatch('voyage.home', { resident: id }).ok) return true;
+    c.release(id); comeAshore(c, id, boat);
+    g.bus.emit('voyage.back', { resident: id });
+    return true;
+  }
+  // The last bed went after they wrote. They say so, and write again when there is one.
+  if (day >= on && !room && quiet && !live!.due) { note('full'); g.bus.emit('postcard', { resident: id, ...NO_BED }); return true; }
+  if (day < on || live!.due || !room || !quiet || !boat?.free || minute < 570 || minute > 1020) return true;
+  // Whoever is in, or already out on the jetty. If they are all busy it can wait a while, but not past noon.
+  const family = [...c.minds.values()].filter((o) => s.residents[o.id]?.home === s.player.house && (o.actor.house === s.player.house || !o.actor.house) && !o.asleep && !o.actor.held && o.kind === 'auto' && !o.visit && !o.chat && !shiftsOf(c)?.needed(c, o.id, minute, minute + 60));
+  if (!family.length && minute < 720) return true;
+  // It sets out once the first of them is at the end of the jetty, however far that is, and the rest are close behind.
+  const due: { id: Id; from: number; at: number } = { id, from: now, at: now + (family.length ? 90 : 0) }, l = live!;
+  l.due = due;
+  meet(c, id, boat, family.slice(0, 5), () => l.due === due, () => { const t = g.store.state.clock; due.at = Math.min(due.at, t.day * 1440 + t.minute + 5); });
+  return true;
+}
+
 function voyages(c: Ctx): void {
   const g = c.game, s = g.store.state, { day, minute } = s.clock;
   for (const k of Object.keys(s.facts)) {
@@ -120,7 +170,8 @@ function voyages(c: Ctx): void {
     if (how === 'gone') {
       if (!s.residents[id]) continue;
       if (!c.absent(id)) c.sendAway(id, (day + 3650) * 1440, 'On a long voyage, and enjoying it');
-      const since = day - Number(String(s.facts[k]).split(':')[1]), sent = Number(s.facts[`postcards.${id}`] ?? 0);
+      if (homeward(c, id)) continue;
+      const since = awayFor(s, id), sent = Number(s.facts[`postcards.${id}`] ?? 0);
       // Every five days at first, and then whenever they remember.
       const due = sent < 4 ? 4 + sent * 5 : 19 + (sent - 3) * 12;
       if (minute === 600 && since >= due && g.mode.id === 'live') { const p = POSTCARDS[sent % POSTCARDS.length]; g.store.dispatch('sim.write', { apply: (d) => { d.facts[`postcards.${id}`] = sent + 1; if (sent === 1) d.recipes[`postcard.${id}`] ??= { id: `postcard.${id}`, name: 'Somewhere warm', look: look('#e8a27c', '#f3e3c3', '#2f8f9d'), maker: d.residents[id].name, createdDay: d.clock.day }; } }); g.bus.emit('postcard', { resident: id, ...p }); }
@@ -152,7 +203,7 @@ export const part: LifePart = {
   init(game) {
     live = { game, day: game.store.state.clock.day };
     const c = game.services.get('sim') as unknown as Ctx;
-    const again = () => { if (live?.game === game) { live.day = game.store.state.clock.day; for (const k of Object.keys(game.store.state.facts)) if (k.startsWith('voyage.') && voyageOf(game.store.state, k.slice(7)) === 'gone') c.sendAway(k.slice(7), (live.day + 3650) * 1440, 'On a long voyage, and enjoying it'); } };
+    const again = () => { if (live?.game === game) { live.day = game.store.state.clock.day; live.due = undefined; for (const k of Object.keys(game.store.state.facts)) if (k.startsWith('voyage.') && voyageOf(game.store.state, k.slice(7)) === 'gone') c.sendAway(k.slice(7), (live.day + 3650) * 1440, 'On a long voyage, and enjoying it'); } };
     again();
     off = [game.store.subscribe((_, ch) => { if (ch.type === 'replace') again(); }), game.bus.on('game.loaded', again)];
   },

@@ -1,4 +1,5 @@
 import type { House } from '@/core/types';
+import { emblemValue } from '@/data/emblems';
 import { look } from '@/data/palette';
 import { BACK, Builder, dye, hang, LEFT, RIGHT } from './builder';
 
@@ -13,7 +14,7 @@ export const LEMON = 'theo-house.deck.lemon';
 export function theoHouse(): House {
   return new Builder('theo-house', 'The Garden Raft', 'b5', { w: 15, d: 13, maxRooms: 9 }, {
     roof: 'roof-gable', roofLook: look('navy', 'white', 'brick', null, { pitch: 0.6 }), porch: 'porch-lean', porchLook: look('navy', 'white', 'white'), siding: 'siding-board', sidingLook: look('sage', 'white', 'white'),
-    deck: 'deck-plank', deckLook: look('sand', 'white', 'sand'), hullLook: look('bottle', 'white', 'soot'), railing: 'rail-picket', railingLook: look('white', 'white', 'white'), flagLook: look('lemon', 'fern', 'white'),
+    deck: 'deck-plank', deckLook: look('sand', 'white', 'sand'), hullLook: look('bottle', 'white', 'soot'), railing: 'rail-picket', railingLook: look('white', 'white', 'white'), flagLook: look('bottle', 'lemon', 'white', null, { emblem: emblemValue('lemon') }),
   })
     .room('living', 'living', 1, 5, {
       wall: look('mint', 'white', 'white'), wallStyle: 'panel', holes: [['s', 'win-shutter', 1.1, shut], ['s', 'win-shutter', 2.9, shut], ['w', 'win-small', 3.45]],
