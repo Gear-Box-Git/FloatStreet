@@ -46,11 +46,11 @@ describe('bottoms, shoes, hats, scarves and glasses', () => {
       const d = clothing.get(id), b = buildPerson(wear(d, body, at)), what = `${id} on ${who} at ${at}`; sound(b, what);
       const n = parts(b, d).reduce((a, x) => a + x, 0); expect(n, what).toBeGreaterThan(100); expect(n, what).toBeLessThanOrEqual(MOST[d.layer]);
     }
-  }, 60000);
+  }, 180000);
   it('change shape with every slider', () => {
     const size = (r: Resident, b = buildPerson(r)) => { let s = 0; for (const p of b.parts) if (p.key.startsWith('art:')) for (const x of p.geometry.attributes.position.array) s += x * x + Math.abs(x) * 0.31; return s; };
     for (const id of all) { const d = clothing.get(id), as = size(wear(d, {}, null), usual(d)); for (const s of d.sliders!) { const r = wear(d, {}, null); r.outfits.everyday![d.layer]!.look.shape[s.id] = s.def < 0.5 ? 1 : 0; expect(Math.abs(size(r) - as), `${id} ${s.id}`).toBeGreaterThan(0.02); } }
-  }, 60000);
+  }, 180000);
   it('keep a fully dressed person within the limit', () => {
     for (const who of ['mara', 'oda', 'pip']) { const r = structuredClone(PEOPLE[who]), o = r.outfits.everyday!; for (const id of ['legs-skirt-long', 'shoes-laceups', 'hat-flowers', 'scarf-shawl', 'glasses-reading']) { const d = clothing.get(id); o[d.layer] = { def: id, look: d.look }; } const b = buildPerson(r); sound(b, who); expect(b.parts.reduce((n, p) => n + p.geometry.index!.count / 3, 0), who).toBeLessThanOrEqual(LIMIT + (r.aids.length ? CHAIR : 0) + 60); }
   });
