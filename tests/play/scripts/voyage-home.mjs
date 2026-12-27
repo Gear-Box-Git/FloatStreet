@@ -10,7 +10,9 @@ export default async (t) => {
   await t.page.evaluate(() => window.game.services.get('sim').sendAway('ellis', 9e9, 'On a long voyage, and enjoying it'));
   await t.skip(4); await t.see('A postcard from the way home'); await t.shot('card');
   await at(62, 480); await t.skip(75); await at(62, 569); await t.skip(14); t.ok(await t.page.evaluate(() => [...window.game.actors.values()].some((a) => /Ellis/.test(a.doing))), 'Mara on her way to the jetty');
-  await t.skip(6); await t.see('Ellis is coming home'); await t.shot('news');
+  // The launch sets out once Mara is at the end of the jetty.
+  for (let i = 0; i < 25 && !(await t.state((s) => s.residents.ellis.home)); i++) await t.skip(4);
+  await t.skip(0.5); await t.see('Ellis is coming home'); await t.shot('news');
   t.same(await t.state((s) => s.residents.ellis.home), 'home', 'where Ellis lives again');
   const doing = () => t.page.evaluate(() => window.game.actors.get('ellis')?.doing);
   for (let i = 0; i < 40 && (await doing()) !== 'Home from a long voyage'; i++) await t.skip(1);
