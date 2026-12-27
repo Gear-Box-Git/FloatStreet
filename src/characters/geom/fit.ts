@@ -37,9 +37,10 @@ export class Wrap {
   /** Works out the nearest cloth for every empty place, and which places are so far inside that nothing there can be seen. */
   close(o: { high: number; side: number }): boolean {
     if (!this.any) return false; const { cols, from, hip } = this.x, { rows, src, tri } = this, wrap = (j: number) => ((j % cols) + cols) % cols;
-    for (let n = 0; n < src.length; n++) if (tri[n] >= 0) src[n] = n;
-    const near = (n: number, i: number, i2: number, j2: number) => { if (i2 < 0 || i2 >= rows) return; const s = src[i2 * cols + wrap(j2)]; if (s >= 0 && (src[n] < 0 || this.gap(n, s, i) < this.gap(n, src[n], i))) src[n] = s; };
-    for (let k = 0; k < 2; k++) for (const dir of [1, -1]) for (let e = 0; e < rows; e++) { const i = dir > 0 ? e : rows - 1 - e; for (let f = 0; f < cols * 2; f++) { const j = wrap(dir > 0 ? f : -f), n = i * cols + j; if (tri[n] >= 0) continue; near(n, i, i - dir, j); near(n, i, i - dir, j - 1); near(n, i, i - dir, j + 1); near(n, i, i, j - dir); } }
+    const far = new Float32Array(src.length).fill(FAR + STEP), reach = Math.ceil(FAR / STEP); let r0 = rows, r1 = 0; for (let n = 0; n < src.length; n++) if (tri[n] >= 0) { src[n] = n; const i = Math.floor(n / cols); if (i < r0) r0 = i; if (i > r1) r1 = i; }
+    r0 = Math.max(0, r0 - reach); r1 = Math.min(rows - 1, r1 + reach);
+    const near = (n: number, i: number, i2: number, j2: number) => { if (i2 < 0 || i2 >= rows) return; const s = src[i2 * cols + wrap(j2)]; if (s < 0 || s === src[n]) return; const g = this.gap(n, s, i); if (g < far[n]) { far[n] = g; src[n] = s; } };
+    for (let k = 0; k < 2; k++) for (const dir of [1, -1]) for (let e = r0; e <= r1; e++) { const i = dir > 0 ? e : r0 + r1 - e; for (let f = 0; f < cols * 2; f++) { const j = wrap(dir > 0 ? f : -f), n = i * cols + j; if (tri[n] >= 0) continue; near(n, i, i - dir, j); near(n, i, i - dir, j - 1); near(n, i, i - dir, j + 1); near(n, i, i, j - dir); } }
     const top = Math.round(o.high / STEP);
     for (let j = 0; j < cols; j++) for (let i = 0, up = 0; i < rows - top; i++) {
       const n = i * cols + j; if (tri[n] < 0) { up = 0; continue; } up++; const w = Math.min(cols >> 2, Math.ceil((from + i * STEP < hip - 0.1 ? 0.012 : o.side) / (this.R[n] * TURN / cols))); let ok = true;

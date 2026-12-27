@@ -85,12 +85,16 @@ class Heap {
 /** Brings all of these down to `target` triangles between them, or as near as `cap` metres allows. Gives back the largest slip. */
 export function thin(list: Lean[], target: number, cap: number): number {
   const ms = list.map((o) => new Mesh(o)); let left = ms.reduce((n, m) => n + m.alive.length, 0), most = 0; if (left <= target) return 0;
-  const heap = new Heap(), jobs: { m: number; u: number; v: number; s: number; sure: boolean }[] = [], add = (m: number, u: number, v: number, cost: number, sure: boolean) => { if (cost < cap) heap.push(cost, jobs.push({ m, u, v, s: ms[m].stamp[u], sure }) - 1); };
-  const offer = (m: number, u: number) => { if (ms[m].free(u)) for (const v of ms[m].ring(u).keys()) add(m, u, v, ms[m].guess(u, v), false); };
+  // Each point waits with its best move. If that turns out to be impossible, the next one takes its place.
+  const heap = new Heap(), jobs: { m: number; u: number; s: number; moves: [number, number][]; at: number; sure: boolean }[] = [];
+  const next = (id: number) => { const j = jobs[id], mv = j.moves[++j.at]; j.sure = false; if (mv && mv[1] < cap) heap.push(mv[1], id); };
+  const offer = (m: number, u: number) => { const M = ms[m]; if (!M.free(u)) return; const moves: [number, number][] = []; for (const v of M.ring(u).keys()) moves.push([v, M.guess(u, v)]); moves.sort((a, b) => a[1] - b[1]); next(jobs.push({ m, u, s: M.stamp[u], moves, at: -1, sure: false }) - 1); };
   ms.forEach((m, i) => { for (let u = 0; u < m.knot.length; u++) offer(i, u); });
   while (left > target && heap.size) {
-    const [cost, id] = heap.pop(), { m, u, v, s, sure } = jobs[id], M = ms[m]; if (M.stamp[u] !== s || !M.free(u)) continue;
-    const e = M.plan(u, v, cap); if (e > cap) continue; if (!sure && e > cost * 1.3 + 5e-5) { add(m, u, v, e, true); continue; }
+    const [cost, id] = heap.pop(), j = jobs[id], { m, u } = j, M = ms[m]; if (M.stamp[u] !== j.s || !M.free(u)) continue; const v = j.moves[j.at][0];
+    const e = M.plan(u, v, cap); if (e > cap) { next(id); continue; }
+    // Dearer than it looked: it goes back in the queue, unless another move now looks better.
+    if (!j.sure && e > cost * 1.3 + 5e-5) { const o = j.moves[j.at + 1]; if (o && o[1] < e) { j.moves.push([v, e]); j.moves.sort((a, b) => a[1] - b[1]); j.moves.splice(j.moves.findIndex((x) => x[0] === v && x[1] === cost), 1); j.at--; next(id); } else { j.moves[j.at][1] = e; j.sure = true; heap.push(e, id); } continue; }
     const near = [...M.ring(u).keys()]; left -= M.go(u, v); most = Math.max(most, e); for (const w of near) offer(m, w);
   }
   ms.forEach((m, i) => m.write(list[i].g)); return most;
