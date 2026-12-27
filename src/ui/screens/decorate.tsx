@@ -11,8 +11,9 @@ import { Icon } from '../icons';
 import { variants } from '../lib/customise';
 import { targetOf, type Target } from '../lib/targets';
 import { frameHouse, frameRoom, layout, useCover } from '../stage';
-import { CATEGORIES, DragCard, EditBar, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, workRoom, type Tool } from '../tray';
-import { dockEdge, leave, StyleTile, subject, useFreshHistory } from './build';
+import { CATEGORIES, DragCard, EditBar, FavourNote, ItemTiles, MenuRow, place, Scroll, SelectionFrame, Tile, workRoom, type Tool } from '../tray';
+import { isSite } from '@/build/rules';
+import { dockEdge, leave, roomName, StyleTile, subject, useFreshHistory } from './build';
 
 type Shelf = ItemCategory | 'chest';
 const shelf = signal<Shelf>('seating');
@@ -53,7 +54,8 @@ export function Decorate() {
     { icon: 'copy', label: 'Make another', run: () => b.duplicate() }, { icon: 'box', label: 'Pack away', run: () => b.store() },
   ] : [];
   return <>
-    <EditBar icon="armchair" title={title} onDone={leave} menu={(close) => <><MenuRow name="Whole house" on={!here} onClick={() => { go(null); close(); }} />{Object.values(h.rooms).map((r) => <MenuRow key={r.id} name={rooms.get(r.def).name} on={here === r.id} onClick={() => { go(r.id); close(); }} />)}</>} />
+    <EditBar icon="armchair" title={title} onDone={leave} menu={(close) => <><MenuRow name="Whole house" on={!here} onClick={() => { go(null); close(); }} />{Object.values(h.rooms).map((r) => <MenuRow key={r.id} name={roomName(h, r)} on={here === r.id} onClick={() => { go(r.id); close(); }} />)}</>} />
+    <FavourNote />
     <SelectionFrame tools={tools} />
     {target && painting.value ? <Paint t={target} /> : <Shelves house={h} here={here} />}
     <DragCard />
@@ -77,8 +79,8 @@ function Paint({ t }: { t: Target }) {
 }
 
 function Shelves({ house, here }: { house: House; here: Id | null }) {
-  const s = state.value, ref = useCover<HTMLElement>(dockEdge()), b = game.services.find('build'), chest = Object.entries(s.storage), on = shelf.value;
-  const stocked = CATEGORIES.filter((c) => items.all().some((d) => d.category === c.id)), tabs: { id: Shelf; name: string }[] = [...stocked, { id: 'chest', name: chest.length ? `Chest (${chest.length})` : 'Chest' }];
+  const s = state.value, ref = useCover<HTMLElement>(dockEdge()), b = game.services.find('build'), chest = Object.entries(s.storage), on = shelf.value === 'chest' && isSite(s, house.id) ? 'seating' : shelf.value;
+  const stocked = CATEGORIES.filter((c) => items.all().some((d) => d.category === c.id)), tabs: { id: Shelf; name: string }[] = [...stocked, ...(isSite(s, house.id) ? [] : [{ id: 'chest' as const, name: chest.length ? `Chest (${chest.length})` : 'Chest' }])];
   const surface = (kind: 'wall' | 'floor', id: Id) => { b?.select({ kind, house: house.id, id }); if (!b) toast('The paint is still drying. Try again in a moment.'); };
   const target = here && house.rooms[here] ? here : null;
   return <section class="dock panel shelves card" ref={ref} aria-label="Furniture">

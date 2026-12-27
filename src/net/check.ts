@@ -66,7 +66,7 @@ const resident = (v: unknown, key: string): boolean => {
     && num(v.ageDays, 0, 1e6) && text(v.tint, 32) && rec(v.spot) && num(v.spot.x) && num(v.spot.y) && num(v.spot.z) && num(v.spot.heading) && id(v.spot.house)
     && extras(v, 'id name pronouns body hair beard aids voice voicePitch walk quirks outfits wearing needs bonds home job hobby ageDays tint spot') && extras(b, 'height weight muscle shoulders hips chest age skin eyes face freckles');
 };
-export const prints = (v: unknown): v is GameState['prints'] => each(v, PRINTS, (p) => rec(p) && num(p.size, 1, 256) && text(p.data, PRINT_MAX) && extras(p, 'size data'));
+export const prints = (v: unknown): v is GameState['prints'] => each(v, PRINTS, (p, k) => !k.startsWith('~') && rec(p) && num(p.size, 1, 256) && text(p.data, PRINT_MAX) && (p.name === undefined || text(p.name, 40)) && (p.by === undefined || text(p.by, 60)) && (p.repeat === undefined || num(p.repeat, 0.02, 4)) && (p.drop === undefined || num(p.drop, 0, 1)) && extras(p, 'size data name by repeat drop'));
 
 /** A friend's whole doc, with every id in it belonging to them. */
 export function doc(v: unknown, from: string): v is Doc {

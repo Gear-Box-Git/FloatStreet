@@ -33,7 +33,8 @@ export class World {
       this.now += dt;
       for (let due; (due = this.post.findIndex((q) => q.at <= this.now)) >= 0;) this.post.splice(due, 1)[0].run();
       for (const p of this.players) if (p.awake) p.game.tick(dt);
-      await Promise.resolve();
+      // Whatever was waiting on a promise gets its turn before the next frame, as in a browser.
+      await new Promise((r) => setImmediate(r));
     }
   }
   async party(...names: string[]): Promise<Player[]> {

@@ -29,7 +29,7 @@ quests.add({
   steps: [
     { id: 'ask', phase: 0, task: 'Find out what Wren is up to', talk: { with: 'wren', start: 'hello' }, marker: () => ({ resident: 'wren' }) },
     {
-      id: 'colour', phase: 1, task: 'Dress two people at home in the same colour', talk: { with: 'wren', start: 'again' }, tool: (s) => ({ mode: 'dress', args: { resident: s.player.active } }),
+      id: 'colour', phase: 1, task: 'Dress two people at home in one colour', talk: { with: 'wren', start: 'again' }, tool: (s) => ({ mode: 'dress', args: { resident: s.player.active } }),
       goal: (game) => { const s = game.store.state, t = theme(s); return checklist([[t.count >= 2, 'Pick one colour, then put it on two people. Tops, coats, dresses and hats all count.']]); },
       then: [{ do: 'run', fn: (g) => setVars(g, ID, { colour: colourWord(theme(g.store.state).colour) }) }, { do: 'step', step: 'end' }],
     },
@@ -60,7 +60,7 @@ quests.add({
       { who: 'player', text: 'It’s a relaxed shrug.' },
       { who: 'wren', text: '…I could do a relaxed shrug. I’d have to practise.', mood: 'surprised' },
     ] },
-    { id: 'again', lines: [{ who: 'wren', text: 'I’ve told eleven people. Fourteen. How’s our idea?' }], choices: [
+    { id: 'again', lines: [{ who: 'wren', text: 'I’ve told six people. Fourteen. How’s our idea?' }], choices: [
       { id: 'on', text: 'Coming together', icon: 'star', tone: 'primary', effects: [openTool] },
       { id: 'colour', text: 'Let’s do one colour instead', icon: 'tee', tone: 'warm', when: (s) => answerOf(s, ID) !== 'colour', answer: 'colour', to: 'colour' },
       { id: 'deck', text: 'Let’s dress the deck instead', icon: 'lamp', tone: 'warm', when: (s) => answerOf(s, ID) !== 'deck', answer: 'deck', to: 'deck' },

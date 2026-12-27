@@ -207,8 +207,8 @@ describe('ways up', () => {
   });
   it('starts with steps, which are no good for wheels', () => expect(houseReport(oda())).toMatchObject({ ok: false, text: expect.stringMatching(/Three steps/) }));
   it('says what is wrong', () => {
-    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10 or gentler.', slope: 0.2 });
-    expect(report(ramp([{ length: 5.4, turn: 0 }])).text).toBe('It runs off the raft.');
+    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10, so make it 2.7 m longer.', slope: 0.2 });
+    expect(report(ramp([{ length: 5.4, turn: 0 }])).text).toMatch(/^It runs off the raft/);
     expect(report(ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }], { width: 0.8 })).text).toMatch(/Too narrow: 0.8 m/);
     value(st.dispatch('access.remove', { house: 'oda-house', id: 'r' }));
     const planter = Object.values(oda().items).find((i) => i.def === 'planter-box')!;

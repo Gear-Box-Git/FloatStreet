@@ -22,6 +22,9 @@ export function odaCanGetHome(game: Game): GoalStatus {
   const h = oda(game.store.state), sim = game.services.find('sim'), rooms = Object.values(h.rooms).filter((r) => r.level === 0).map((r) => r.id);
   if (!rooms.length) return { done: false, progress: 0, hint: 'Oda will need at least one room.' };
   const reach = rooms.map((r) => (sim ? sim.canReach(h, r, WHEELS) : navOf(h).canReach(r, true))), ok = reach.filter((r) => r.ok).length;
+  // Half a hoist left over from the last idea is beside the point once the plan is to do without.
+  const up = Object.values(h.rooms).filter((r) => r.raised && r.level === 0).length;
+  if (ok < rooms.length && up && answerOf(game.store.state, ID) === 'move') return { done: false, progress: (1 - up / rooms.length) * 0.8, hint: `${up === 1 ? 'One room is' : `${up === 2 ? 'Two' : up} rooms are`} still up on the steps.` };
   return ok === rooms.length ? { done: true, progress: 1 } : { done: false, progress: ok / rooms.length * 0.8, hint: reach.find((r) => !r.ok)?.why };
 }
 const WOOD = new Set(['oak', 'brown', 'walnut', 'sandy', 'amber', 'grey', 'white', '']);
@@ -157,7 +160,7 @@ quests.add({
     },
   ],
   rewards: [
-    { do: 'shells', amount: 180 }, { do: 'unlock', key: 'roof:roof-barrel' }, { do: 'unlock', key: 'print:waves' }, { do: 'unlock', key: 'paint:lagoon' },
+    { do: 'shells', amount: 180 }, { do: 'unlock', key: 'roof:roof-curve' }, { do: 'unlock', key: 'print:waves' },
     { do: 'recipe', id: 'gift.oda', name: 'Oda’s front door', maker: 'Oda', look: look('lagoon', 'white', 'sun', 'waves') },
   ],
   rewardText: 'Oda’s round roof, her Low tide print and a tin of front-door blue. 180 shells.',
@@ -197,11 +200,13 @@ scenes.add({
     const a = game.actors.get('oda');
     // A new ramp can also fence her in.
     if (a?.house !== HOUSE || navOf(now()).roomAt(a.x, a.z) || !sim.path(now(), a, goal, WHEELS)) sim.place('oda', HOUSE, land, Math.PI);
-    const by = navOf(now()).nearest({ x: land.x - 1.2, z: land.z + 0.2, y: 0 }, false, 3, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1);
-    void (game.actors.get(me)?.house === HOUSE || !by ? null : sim.place(me, HOUSE, by, -Math.PI / 2));
+    const by = navOf(now()).nearest({ x: land.x - 0.6, z: land.z - 1.8, y: 0 }, false, 1.6, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1.4) ?? navOf(now()).nearest({ x: land.x - 1.2, z: land.z + 0.2, y: 0 }, false, 3, 0, (x, z) => Math.hypot(x - land.x, z - land.z) > 1);
     const act = game.actors.get(me);
+    // The same ramp may stand between whoever drew it and the door.
+    if (by && (act?.house !== HOUSE || !sim.path(now(), act, goal, { wheels: false }))) sim.place(me, HOUSE, by, -Math.PI / 2);
     says('oda', SAID[way]?.[0] ?? SAID.ramp[0]);
     await wait(2.2);
+    follow(game, 'oda');
     const there = await sim.goTo('oda', HOUSE, goal);
     if (!there) return;
     says('oda', SAID[way]?.[1] ?? SAID.ramp[1], 'happy');
@@ -218,6 +223,12 @@ scenes.add({
     for (const [id, q] of game.actors) if (q.held === 'scene') sim.hold(id, null);
   },
 });
+/** Then go in with her, close enough to see her face. */
+function follow(game: Game, who: string): void {
+  const world = game.services.find('world');
+  if (!world || game.store.state.settings.reduceMotion) return;
+  world.rig.follow(() => { const a = game.actors.get(who); if (!a?.house) return null; const p = world.toWorld(a.house, a.x, a.y + 0.7, a.z); return [p.x, p.y, p.z]; }, [4.6, 2.2, 3.6], { pitch: 0.5, yaw: 0.3 });
+}
 /** Show the whole raft, opened up, so the way in and the room beyond are both in view. */
 function showHouse(game: Game): void {
   const world = game.services.find('world'), { raft } = oda(game.store.state);

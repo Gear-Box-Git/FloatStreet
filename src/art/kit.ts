@@ -4,6 +4,7 @@ import type { Anchor, Drawn, Kit, PartOptions, Surface } from './contracts';
 import type { Look } from '@/core/types';
 import { hexOf } from '@/data/palette';
 import { occlude, type Block, type Ground, type Shade } from './occlusion';
+import { FIT } from './prints';
 import { pillow, roundBox, spin } from './shapes';
 
 type Vec = [number, number, number];
@@ -74,7 +75,8 @@ export class DrawKit implements Kit {
     if (m.determinant() < 0) flip(g);
     const slot = o.colour;
     paint(g, 'color', typeof slot === 'number' ? this.look.c[slot] : slot, o.shade ?? 0);
-    const print = o.print ? this.look.print : null;
+    // UVs marked `fit` already say where one whole drawing goes, however large the print usually is.
+    const print = o.print && this.look.print ? this.look.print + (raw.userData.fit ? FIT : '') : null;
     if (print) paint(g, 'ink', this.look.c[(this.defaults.printSlot ?? 1) as 0 | 1 | 2], 0);
     this.pieces.push({ key: `${o.surface}|${print ?? ''}`, surface: o.surface, print, geometry: g, block: { box, inverse: m.clone().invert() } });
     return this;
