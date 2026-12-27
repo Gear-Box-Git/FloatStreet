@@ -54,7 +54,7 @@ export function Studio({ job }: { job: Job }) {
   useEffect(() => { if (!redraw && was) toast('Here is the print you had not finished.', 'pencil'); }, []);
   // Keys and screen readers stay on this page while it is open.
   useEffect(() => {
-    const el = page.current!, from = document.activeElement as HTMLElement | null, rest = [...el.parentElement!.children].filter((c) => c !== el && !c.classList.contains('toasts') && !c.hasAttribute('inert'));
+    const el = page.current!, from = document.activeElement as HTMLElement | null, rest = [...el.parentElement!.children].filter((c) => c !== el && !c.matches('.toasts, .callers') && !c.hasAttribute('inert'));
     for (const c of rest) c.setAttribute('inert', ''); el.focus();
     return () => { for (const c of rest) c.removeAttribute('inert'); from?.focus?.(); };
   }, []);
