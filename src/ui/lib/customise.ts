@@ -1,10 +1,15 @@
 import type { Look, Recipe } from '@/core/types';
-import type { Customisable } from '@/data/defs';
-import { PALETTE } from '@/data/palette';
-import { cloneLook } from '@/data/defs';
+import { cloneLook, printColours, type Customisable } from '@/data/defs';
+import { hexOf, PALETTE } from '@/data/palette';
 
 /** Pure edits to a Look. Each returns a fresh one, so the store sees a clean change. */
 export function withColour(look: Look, slot: 0 | 1 | 2, colour: string): Look { const l = cloneLook(look); l.c[slot] = colour; return l; }
+const light = (c: string) => { const h = hexOf(c); return [1, 3, 5].reduce((s, i, k) => s + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0); };
+/** A print in the colour of the cloth would not show, so give it one that stands out. */
+export function readable(def: Customisable, l: Look): Look {
+  const { ground, ink } = printColours(def, l), slot = def.printSlot ?? 1;
+  return Math.abs(light(ground) - light(ink)) > 34 ? l : withColour(l, slot, light(ground) > 120 ? 'navy' : 'cream');
+}
 export const withPrint = (look: Look, print: string | null): Look => ({ ...cloneLook(look), print });
 export const withShape = (look: Look, id: string, value: number): Look => { const l = cloneLook(look); l.shape[id] = Math.round(value * 1000) / 1000; return l; };
 

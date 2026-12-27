@@ -3,6 +3,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { House, Look, Resident } from '@/core/types';
+import { stamped } from '@/art/prints';
 import { hexOf } from '@/data/palette';
 import { game, pushBack, tap } from './ctx';
 import { Icon } from './icons';
@@ -104,7 +105,7 @@ function usePicture(key: string, make: () => Promise<string> | undefined): strin
 }
 const STAND_IN: Record<string, string> = { item: 'armchair', room: 'home', roof: 'roof', porch: 'roof', siding: 'wall', wall: 'wall', floor: 'floor', deck: 'floor', hull: 'ball', railing: 'fence', flag: 'flag', window: 'window', door: 'door', access: 'ramp', hair: 'hair', beard: 'hair', hat: 'hat', top: 'tee', legs: 'hanger', dress: 'hanger', coat: 'tee', shoes: 'shoe', glasses: 'glasses', scarf: 'scarf', wheelchair: 'wheelchair', cane: 'walk', hearing: 'person' };
 export function Thumb({ kind, def, look }: { kind: string; def: string; look: Look }) {
-  const url = usePicture(`${kind}:${def}:${JSON.stringify(look)}`, () => {
+  const url = usePicture(stamped(`${kind}:${def}:${JSON.stringify(look)}`), () => {
     const t = game.services.find('thumbs');
     return kind === 'item' ? t?.item(def, look) : kind === 'room' ? t?.room(def) : t?.style(kind, def, look);
   });
@@ -113,7 +114,7 @@ export function Thumb({ kind, def, look }: { kind: string; def: string; look: Lo
 
 export function Portrait({ r }: { r: Resident }) {
   const { spot: _s, needs: _n, bonds: _b, ...looks } = r;
-  const url = usePicture(JSON.stringify(looks), () => game.services.find('thumbs')?.portrait(r));
+  const url = usePicture(stamped(JSON.stringify(looks)), () => game.services.find('thumbs')?.portrait(r));
   return <span class="portrait" style={{ background: hexOf(r.tint) }}>{url ? <img src={url} alt="" draggable={false} /> : <Face r={r} />}</span>;
 }
 /** A simple drawn head for the moment before the real picture arrives. */

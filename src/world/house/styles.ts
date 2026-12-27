@@ -10,10 +10,12 @@ export interface WallShape {
   id: string;
   /** Finish for the wall. Colour slot 0 is the ground and slot 1 the ink. */
   finish: string;
+  /** Wears whatever print is in the look, in slot 1 or the definition's `printSlot`. Plain until one is picked. */
+  print?: boolean;
   /** Different lower part, topped by a rail. It swaps the two colours. */
   wainscot?: { finish: string; height: number };
 }
-export interface FloorShape { id: string; finish: string; /** Boards vary towards a darker shade of their own colour. */ boards?: boolean }
+export interface FloorShape { id: string; finish: string; /** As for walls. */ print?: boolean; /** Boards vary towards a darker shade of their own colour. */ boards?: boolean }
 export interface SidingShape { id: string; finish: string }
 export interface RoofShape {
   id: string; finish: string;
@@ -41,6 +43,9 @@ export interface PorchJob {
 export interface PorchShape { id: string; draw(job: PorchJob): void }
 /** Draws one straight stretch of railing between two points at deck height. */
 export interface RailShape { id: string; draw(m: Mesher, look: Look, a: [number, number, number], b: [number, number, number]): void }
+
+/** Mesh key for a wall or floor: its own finish, or the art area's material once it wears a print. */
+export const skin = (shape: { finish: string; print?: boolean }, look: Look): string => (shape.print && look.print ? `a:paint|${look.print}` : `h:${shape.finish}`);
 
 class Table<T extends { id: string }> {
   private map = new Map<string, T>();
