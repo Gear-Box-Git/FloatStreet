@@ -56,6 +56,9 @@ export function lookAtTalk(me: Id, other: Id): () => void {
   const rig = game.services.find('world')?.rig, was = rig && { ...rig.shot };
   if (!rig || !was) return () => {};
   resting ??= { yaw: was.yaw, pitch: Math.max(was.pitch, 0.42) };
+  const from = viewing.value, where = game.actors.get(other)?.house;
+  // Hurried along, a talk can start before the camera has got there. A house nobody is looking at is taken out of the way, with everyone on it.
+  if (where && where !== from) { viewing.value = where; shown = 'open'; game.services.find('world')?.focus(where, 'open'); }
   const a = whereIs(me), b = whereIs(other), turn = Math.PI * 2;
   // Side on, so both faces show, but never round behind the tall walls at the back and left.
   let yaw = 0.3;
@@ -64,7 +67,6 @@ export function lookAtTalk(me: Id, other: Id): () => void {
   // Indoors, the walls have to come away again.
   const h = a && viewing.value ? game.store.state.houses[viewing.value] : null, spot = game.actors.get(other), inside = h && spot?.house === h.id && Object.values(h.rooms).find((r) => { const q = roomRect(r); return spot.x > q.x && spot.x < q.x + q.w && spot.z > q.z && spot.z < q.z + q.d && Math.abs(spot.y - roomFloorY(r)) < 1; });
   if (inside && shown === 'closed') { shown = 'open'; game.services.find('world')?.focus(h!.id, 'open', inside.level); }
-  const from = viewing.value;
   return () => {
     // The talk ended somewhere else, or with a present: show the whole place rather than wherever the camera was.
     if (viewing.value && (viewing.value !== from || gift.value)) { frameHouse(viewing.value, shown); resting = null; return; }

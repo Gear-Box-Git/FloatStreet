@@ -46,6 +46,8 @@ export const cutTo = (site: Id, who: Id[]): Effect => ({
       const spot = land && nav.nearest({ x: h.raft.w - 2.6, z: h.raft.d - 1.3, y: 0 }, wheels, 6, nav.areaOf(land, wheels), (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && Math.hypot(x - land.x, z - land.z) > 1 && stood.every((o) => Math.hypot(o.x - x, o.z - z) > 1));
       if (spot) { sim.place(id, site, spot, Math.PI); stood.push(spot); }
     }
+    // Written down now, so closing the game here does not send everybody home before the last word.
+    sim.saveSpots();
     if (who.length) game.bus.emit('quest.show', { house: site });
   },
 });

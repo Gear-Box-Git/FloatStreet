@@ -18,6 +18,8 @@ export interface SimService {
   hold(resident: Id, reason: string | null): void;
   /** Put someone somewhere at once. */
   place(resident: Id, house: Id | null, p: NavPoint, heading?: number): void;
+  /** Write everybody’s whereabouts into the save now, rather than at the next ten seconds. */
+  saveSpots(): void;
   flagOf(house: Id): FlagId;
   /** Why the flag shows what it shows, for example "Mara wants company". */
   flagReason(house: Id): string;
