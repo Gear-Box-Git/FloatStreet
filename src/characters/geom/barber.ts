@@ -265,7 +265,7 @@ export function gather(b: Barber, line: (u: number) => V3, knot: V3, o: { n: num
 /** Close, faded cover from the hairline to the crown. `dark` is how much hair shows over skin, by height and angle. */
 export function cap(b: Barber, o: { thick?: (a: number, y: number) => number; dark?: (a: number, y: number) => number; line?: (a: number) => number; cols?: number; rows?: number; mat?: 'hair' | 'curl'; soft?: number }): void {
   const line = o.line ?? hairline;
-  b.shell(around(o.cols ?? 40), o.rows ?? 8, (q, a) => { const y = num(line(a), 23.75, Math.sin(q * Math.PI * 0.5) ** 1.1); return b.skull(a, y, 0.05 + (o.thick?.(a, y) ?? 0.05) * step(-0.05, 0.2, q)); }, { curly: o.mat === 'curl', colour: (q, a, p) => tint(b.skin, tint(b.root, b.main, 0.5), (o.dark?.(a, p[1]) ?? 0.95) * num(o.soft ?? 0.35, 1, step(0, 0.16, q))) });
+  b.shell(around(o.cols ?? 40), o.rows ?? 8, (q, a) => { const y = num(line(a), 23.75, Math.sin(q * Math.PI * 0.5) ** 1.1); /* The nape curves under, so a sheet needs to stand off further there to clear it. */ return b.skull(a, y, 0.05 + 0.14 * step(10, 7, y) * step(1.7, 2.2, fromFront(a)) + (o.thick?.(a, y) ?? 0.05) * step(-0.05, 0.2, q)); }, { curly: o.mat === 'curl', colour: (q, a, p) => tint(b.skin, tint(b.root, b.main, 0.5), (o.dark?.(a, p[1]) ?? 0.95) * num(o.soft ?? 0.35, 1, step(0, 0.16, q))) });
 }
 /** A fringe: strands from the crown down over the forehead, between two angles. `lean` combs them sideways. */
 export function fringe(b: Barber, o: { from: V3; arc: [number, number]; end: (a: number) => number; out: (t: number, a: number) => number; n: number; seed: number; lean?: number; jag?: number; per?: number; nt?: number; tuck?: number; edge?: number }): void {

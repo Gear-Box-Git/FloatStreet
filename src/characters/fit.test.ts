@@ -46,7 +46,7 @@ describe('what is under a coat', () => {
 
 describe('hats', () => {
   it('have no holes in the crown, however many clothes are worn with them', () => {
-    for (const hat of ['hat-souwester', 'hat-bucket', 'hat-bobble', 'hat-cap']) for (const hair of ['hair-afro', 'hair-bob']) {
+    for (const hat of ['hat-souwester', 'hat-bucket', 'hat-bobble', 'hat-cap', 'hat-hijab']) for (const hair of ['hair-afro', 'hair-bob']) {
       const r = dressed('middling', `coat-cardigan dress-pinafore scarf-beads shoes-sandals ${hat}`, hair), b = buildPerson(r), line = b.m.chin[1] + b.m.headH * 0.82, k = peek(posed(b, r, 'stand'), 'hat', ['skin', 'hair'], { low: line }); expect(k.poke, `${hat} on ${hair}`).toBeLessThan(6); expect(k.shown).toBeGreaterThan(300);
     }
   }, 60000);

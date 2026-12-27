@@ -10,9 +10,10 @@ import { clothing, hairs } from '@/data/defs';
 import { ANIMS } from './contracts';
 import { pose, strideLength, type Ctx } from './anim/clips';
 import { Poser } from './anim/poser';
-import { FACE_HANDLES } from './geom/head';
+import { buildBody } from './geom/body';
+import { buildHead, FACE_HANDLES } from './geom/head';
 import { buildPerson, CHAIR, LIMIT, type Built } from './geom/person';
-import { makeRig, measure } from './geom/rig';
+import { EYE, makeRig, measure } from './geom/rig';
 import { charactersSystem } from './index';
 
 const sound = (b: Built) => { for (const p of b.parts) for (const n of ['position', 'normal', 'skinWeight'] as const) expect(Array.from(p.geometry.attributes[n].array).every(Number.isFinite), `${p.key} ${n}`).toBe(true); };
@@ -64,4 +65,24 @@ describe('in the game', () => {
     v.root.updateMatrixWorld(true); const ray = new Raycaster(); ray.set(v.root.position.clone().set(1, 1, 5), v.root.position.clone().set(0, 0, -1)); expect(ray.intersectObject(world, true).length).toBeGreaterThan(0);
     g.actors.delete('mara'); charactersSystem.update!(0.016, g); expect(world.children.length).toBe(0);
   });
+});
+
+describe('eyes', () => {
+  /** How far the skin stands in front of the eyeball at points across the eye, in head centimetres. Below nought the eye shows. */
+  const cover = (body: Resident['body']): number => {
+    const m = measure(body), h = buildHead(body, m, buildBody(m, makeRig(m)), { blinkL: 1, blinkR: 1 }, { base: [0.5, 0.4, 0.3], hair: [0, 0, 0], brow: [0, 0, 0] }), k = m.headH / 24, gap = (body.face.eyeGap * 2 - 1) * 0.28, r = EYE.r * 24;
+    const at = h.p.map((p) => p.map((v, i) => (v - m.chin[i]) / k)), tri = h.faces.flatMap((f) => (f.length === 3 ? [f] : [[f[0], f[1], f[2]], [f[0], f[2], f[3]]])); let least = Infinity;
+    for (const s of [1, -1]) for (let x = -0.7; x <= 0.71; x += 0.1) for (let y = -0.8; y <= 0.81; y += 0.05) {
+      const px = s * (EYE.x * 24 + gap) + x * r, py = EYE.y * 24 + y * r, ball = r * r * (1 - x * x - y * y); if (ball <= 0) continue; let front = -Infinity;
+      for (const [a, b, c] of tri) {
+        const [ax, ay, az] = at[a], [bx, by, bz] = at[b], [cx, cy, cz] = at[c]; if (Math.min(az, bz, cz) < 0) continue; const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-9) continue;
+        const u = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d, v = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d; if (u >= 0 && v >= 0 && u + v <= 1) front = Math.max(front, u * az + v * bz + (1 - u - v) * cz);
+      }
+      least = Math.min(least, front - (EYE.z * 24 + Math.sqrt(ball)));
+    }
+    return least;
+  };
+  it('close completely, whatever their size, slant and spacing', () => {
+    for (const id of ['mara', 'pip', 'oda']) for (const v of [0, 0.5, 1]) { const b = structuredClone(PEOPLE[id].body); Object.assign(b.face, { eyeSize: v, eyeTilt: v, eyeGap: 1 - v }); expect(cover(b), `${id} ${v}`).toBeGreaterThan(-0.02); }
+  }, 60000);
 });

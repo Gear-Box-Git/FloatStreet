@@ -15,7 +15,7 @@ export interface FaceHandle { id: string; name: string; /** Where to pull, in sh
 const at = (x: number, y: number, z: number): V3 => [x / 24, y / 24, z / 24];
 export const FACE_HANDLES: FaceHandle[] = [
   { id: 'jaw', name: 'Jaw width', at: at(5.8, 3.6, 4), pull: [1, 0, 0] },
-  { id: 'chin', name: 'Chin length', at: at(0, 0.6, 8.6), pull: [0, -1, 0] },
+  { id: 'chin', name: 'Chin length', at: at(0, 1.1, 8.8), pull: [0, -1, 0] },
   { id: 'chinDepth', name: 'Chin forward', at: at(0, 1.8, 9.4), pull: [0, 0, 1] },
   { id: 'cheeks', name: 'Cheeks', at: at(4.6, 8.4, 7.4), pull: [1, 0, 0] },
   { id: 'noseLength', name: 'Nose length', at: at(0, 7.6, 11), pull: [0, -1, 0] },
@@ -23,11 +23,11 @@ export const FACE_HANDLES: FaceHandle[] = [
   { id: 'noseBridge', name: 'Nose bridge', at: at(0, 10.6, 10), pull: [0, 0, 1] },
   { id: 'brow', name: 'Brow height', at: at(3.2, 13.7, 8.6), pull: [0, 1, 0] },
   { id: 'browWeight', name: 'Brow thickness', at: at(1.6, 13.4, 9), pull: [0, 1, 0] },
-  { id: 'eyeSize', name: 'Eye size', at: at(3.2, 11.9, 8.2), pull: [0, 1, 0] },
-  { id: 'eyeGap', name: 'Eye spacing', at: at(1.7, 11, 8.2), pull: [1, 0, 0] },
-  { id: 'eyeTilt', name: 'Eye slant', at: at(4.8, 11.1, 7.2), pull: [0, 1, 0] },
+  { id: 'eyeSize', name: 'Eye size', at: at(3.36, 12.3, 8.5), pull: [0, 1, 0] },
+  { id: 'eyeGap', name: 'Eye spacing', at: at(1.35, 10.5, 8.5), pull: [1, 0, 0] },
+  { id: 'eyeTilt', name: 'Eye slant', at: at(5.6, 10.8, 6.8), pull: [0, 1, 0] },
   { id: 'lips', name: 'Lip fullness', at: at(0, 3.9, 9.8), pull: [0, -1, 0] },
-  { id: 'mouth', name: 'Mouth width', at: at(2.4, 4.7, 8.8), pull: [1, 0, 0] },
+  { id: 'mouth', name: 'Mouth width', at: at(2.5, 5.1, 8.9), pull: [1, 0, 0] },
   { id: 'ears', name: 'Ears', at: at(8, 11.4, 0), pull: [1, 0, 0] },
 ];
 
@@ -233,7 +233,8 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
       const c = Math.cos(a), sn = Math.sin(a), w = 1.52 * size * (1 + (grow - 1) * 0.42), upH = (0.73 + wide * 0.22) * size, dnH = (0.6 + wide * 0.1 - squint * 0.3) * size;
       const lean = 1 - c * (sn > 0 ? 0.12 : -0.16), body0 = Math.abs(sn) ** 0.9;
       let y = sn > 0 ? upH * body0 * lean : -dnH * body0 * lean;
-      if (sn > 0) y = num(y, -dnH * 0.62 * body0, blink);
+      // Closed lids meet a little below the middle, the upper just over the lower, with nothing of the eye between.
+      y = num(y, -dnH * (sn > 0 ? 0.72 : 0.66) * body0, blink);
       // The corners stay on the ball and short of the gap's border, or the skin between them would fold over itself.
       const lim = Math.min(room[c > 0 ? 1 : 0] * (grow > 1 ? 0.94 : 0.86), er * (1.05 + (grow - 1) * 0.6)), x = c * Math.min(w * (c < 0 ? 0.93 : 1), lim);
       return [x, y + (sn > 0 ? 1 : -1) * (grow - 1) * (sn > 0 ? 0.85 + blink * 0.35 : 0.62) * body0 + x * tilt * 0.35];

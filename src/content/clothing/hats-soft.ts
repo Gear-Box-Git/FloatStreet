@@ -1,4 +1,4 @@
-import { around, crown, dome, leaf, line, onHead, rim, wrap } from '@/characters/geom/milliner';
+import { around, crown, dome, leaf, line, lining, onHead, rim, wrap } from '@/characters/geom/milliner';
 import { bead, garments, sheet, type Ink } from '@/characters/geom/tailor';
 import { bell, lumps, num, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -54,6 +54,8 @@ garments.add(
         return [[-1.05, -0.75], [-0.65, 0.0], [0.05, 0.24], [0.75, -0.04], [1.15, -0.8]].map(([v, l]) => { const yy = h + v * wide; return t.head.skull(a, Math.min(23.6, yy), (o + l * 0.9) * k); }); });
       sheet(t, rows, onHead, { ...ink, shade: j % 2 ? -0.04 : 0.04 }, t.head.place([0, 14, -0.8]));
     }
+    // Under the lowest turn on each side, back to the head.
+    lining(t, (a) => num(num(13.8, 19, Math.max(0, Math.cos(a)) ** 1.5), 8.6, Math.max(0, -Math.cos(a)) ** 1.3) - 2.2 + 1.35 * Math.abs(Math.sin(a)), () => big * 0.9 - 0.4, ink);
     // Crown: the last turn is spread flat and tucked in.
     const top = (q: number, a: number): V3 => { const p = t.head.skull(a, num(19.7, 23.7, Math.sin(q * Math.PI * 0.5)), (big * num(1.05, 0.95, q) + 0.16 * Math.sin(Math.cos(a + 0.4) * 9 * (1 - q * 0.4))) * k); return q > 0.99 ? P([0, 23.9 + big * 0.98, -1.3]) : p; }; dome(t, around(5, 0, 1).map((q) => around(26).map((a) => top(q, a))), ink);
     const c = t.head.skull(0, 19.2, (big * 1.02 + 0.75) * k), n: V3 = [0, 0.25, 0.97]; t.disc({ p: c, n, w: onHead() }, 0.85 * k, 0.35 * k, { colour: 2, surface: 'plastic' }); bead(t, [c[0], c[1], c[2] + 0.35 * k], 0.42 * k, onHead(), { colour: 2, shade: 0.4, surface: 'plastic' }, 7, 4);
@@ -61,7 +63,7 @@ garments.add(
   { id: 'hat-headwrap', hair: 'tuck', cut(t) {
     const s = t.s('knot'), k = t.head.scale, P = t.head.place, ink: Ink = { colour: 0, print: true }, y = (a: number) => { const x = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return num(num(17.3, 12.3, step(0.3, 1.45, x)), 6.6, step(1.55, 2.8, x)); };
     const pull = (q: number, a: number) => 1.45 + (0.2 + 0.3 * bell(Math.cos(a) + 0.2, 1.4)) * Math.sin(a * 9 + q * 5 * Math.sin(a)) * Math.sin(Math.PI * q) + 1.9 * bell(q - 0.5, 0.65) * (1 - 0.45 * Math.cos(a)) + 0.6 * bell(q - 0.95, 0.4);
-    crown(t, y, pull, ink, 44, 9); wrap(t, y, (a) => { const e = 0.5 * (1 - Math.cos(a)) * 0.55; return [[-0.15, 0.4], [-0.15, 1.45 + e], [0.7, 1.95 + e], [1.5, 2.05 + e], [1.65, 1.5]]; }, { colour: 2 }, 40);
+    crown(t, y, pull, ink, 44, 9); wrap(t, y, (a) => { const e = 0.5 * (1 - Math.cos(a)) * 0.55; return [[-0.15, 0.4], [-0.15, 1.45 + e], [0.7, 1.95 + e], [1.5, 2.05 + e], [1.65, 1.5]]; }, { colour: 2 }, 40); lining(t, y, () => 1.0, { colour: 2 });
     // Bow of gathered cloth above the brow: two folded wings, a knot, and an upright fan.
     const c: V3 = [0, 20.0, 9.9], L = num(4.2, 8.6, s), face = P([0, 0, 1]), o0 = P([0, 0, 0]), out: V3 = [0, 0.25, face[2] - o0[2]];
     const wing = (dir: number, lift: number, l: number, w: number, z: number) => { const pts = around(6, 0, 1).map((q) => around(6, -1, 1).map((v) => { const wide = w * Math.sin(Math.PI * Math.min(0.62, 0.1 + q * 0.62)) ** 0.9; const px = Math.cos(dir) * l * q, py = Math.sin(dir) * l * q, nx = -Math.sin(dir), ny = Math.cos(dir); return P([c[0] + px + nx * v * wide, c[1] + py + ny * v * wide + lift * q * q, c[2] + z + 0.7 * Math.sin(q * 2.6) + 0.42 * Math.cos(v * 7) * q - 2.6 * q * q * Math.abs(Math.cos(dir)) - 1.6 * q * q * Math.sin(dir)]); })); leaf(t, pts, out, ink, 0.0022); };

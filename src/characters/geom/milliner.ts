@@ -38,6 +38,10 @@ export function brim(t: Tailor, y: (a: number) => number, o: { from?: number; to
 export function wrap(t: Tailor, y: (a: number) => number, prof: [number, number][] | ((a: number) => [number, number][]), ink: Ink, cols = 36, a0 = 0, a1 = TAU): void {
   const A = around(cols > 48 ? cols : t.n(cols, 16), a0, a1), p = typeof prof === 'function' ? prof : () => prof; sheet(t, p(0).map((_, i) => A.map((a) => { const [u, o] = p(a)[i]; return rim(t, a, y(a) + u, o); })), onHead, ink, (q) => away(q, t));
 }
+/** Closes the hollow between a hat's edge and the head, which shows as daylight from low down or from the far side. `out` is how far the edge stands off. */
+export function lining(t: Tailor, y: (a: number) => number, out: (a: number) => number, ink: Ink): void {
+  const A = around(t.n(36, 16)), row = (f: number, up: number) => A.map((a) => rim(t, a, y(a), num(-0.75, out(a), f), up)); sheet(t, [row(0, 0.25), row(0.5, 0.05), row(1, 0)], onHead, { ...ink, shade: (ink.shade ?? 0) - 0.18 }, () => [0, -1, 0.6]);
+}
 /** Cord or seam through points given as (q, a) on a crown. */
 export function seam(t: Tailor, at: (q: number, a: number, lift?: number) => V3, pts: [number, number][], r: number, ink: Ink, lift = 0.02): void { t.cord(pts.map(([q, a]) => at(q, a, lift)), r * t.head.scale, onHead, ink, 4, pts.length * 2 - 2); }
 /** Head centimetres to a body-space tube. */
