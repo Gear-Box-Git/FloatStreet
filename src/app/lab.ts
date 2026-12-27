@@ -6,6 +6,7 @@
  *   &yaw=30 &pitch=25 &zoom=1.2, or &at=x,y,z &dist=metres for a close look
  * Other areas add their own views with `addLabView` from src/<area>/lab.ts.
  */
+import '@/world/tone';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import '@/content';

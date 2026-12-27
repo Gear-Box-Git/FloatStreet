@@ -34,7 +34,7 @@ function scatter(seed: number, n: number, gap: number): { x: number; y: number; 
 const petals = (c: C, n: number, r: number, w: number) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU; disc(c, Math.sin(a) * r * 0.58, -Math.cos(a) * r * 0.58, w, r * 0.44, a); } };
 
 add('stripe', 'Deckchair stripe', 0.2, (c) => { c.fillRect(0, 0.0, 1, 0.25); c.fillRect(0, 0.5, 1, 0.25); });
-add('stripe-pin', 'Pinstripe', 0.12, (c) => { for (let i = 0; i < 4; i++) c.fillRect(i / 4 + 0.09, 0, 0.06, 1); });
+add('stripe-pin', 'Pinstripe', 0.14, (c) => { for (let i = 0; i < 3; i++) c.fillRect(i / 3 + 0.1, 0, 0.1, 1); });
 add('stripe-breton', 'Breton', 0.16, (c) => { for (let i = 0; i < 2; i++) c.fillRect(0, i / 2 + 0.16, 1, 0.17); });
 add('dots', 'Dots', 0.18, (c) => { for (const [x, y] of [[0.25, 0.25], [0.75, 0.75]]) disc(c, x, y, 0.13); });
 add('dots-scatter', 'Rain on the deck', 0.24, (c) => { for (const p of scatter(3, 34, 0.13)) at(c, p.x, p.y, 0.05, 0, () => disc(c, 0, 0, 0.018 + p.r * 0.026)); });

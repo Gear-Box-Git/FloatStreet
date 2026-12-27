@@ -186,6 +186,8 @@ describe('items', () => {
 describe('windows and doors', () => {
   const set = (room: string, side: 'n' | 'e' | 's' | 'w', def: string, t: number, id = 'new') => st.dispatch('opening.set', { house: 'home', room, id, opening: { side, def, t, look: look('white') } });
   it('fit the wall or say why not', () => {
+    // Start from a bare front wall.
+    for (const id of Object.keys(st.state.houses.home.rooms['home.living'].openings)) st.dispatch('opening.set', { house: 'home', room: 'home.living', id, opening: null });
     expect(why(set('home.living', 's', 'win-sash', 3.8))).toBe('ok');
     expect(why(set('home.living', 's', 'win-sash', 3.2, 'b'))).toMatch(/something there/);
     expect(why(set('home.living', 's', 'win-sash', 4.7, 'b'))).toMatch(/does not fit/);

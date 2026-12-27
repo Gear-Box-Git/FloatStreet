@@ -53,7 +53,7 @@ describe('house view', () => {
     v.sync(h); expect(meshes(v.group)).toEqual(before);
     v.sync({ ...h, items: { ...h.items, a: { ...h.items.a, x: 3 } } });
     const after = [...meshes(v.group)].filter((id) => !before.has(id)), parts = services.get('art').drawItem('sofa-three', h.items.a.look).parts.length;
-    expect(after.length).toBe(parts + 1); // the living room's furniture and its shade
+    expect(after.length).toBe(parts + 2); // the living room's furniture, its shade and its stand-in
     v.setCut('closed'); v.setCut('open');
     expect([...meshes(v.group)].filter((id) => !before.has(id)).sort()).toEqual(after.sort());
     v.dispose(); expect(meshes(v.group).size).toBe(1); // only the empty picker

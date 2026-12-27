@@ -14,7 +14,7 @@ import { createHouseView } from './house';
 import { EYE_ONLY, SHADOW_ONLY } from './layers';
 import { pickAlong } from './picking';
 import { Occlusion } from './post';
-import { FrameWatch, LADDER, guessStep, stepFor } from './quality';
+import { FrameWatch, LADDER, Pace, guessStep, stepFor } from './quality';
 import { DEFAULT_PITCH, DEFAULT_YAW, Rig } from './rig';
 import { Sky } from './sky';
 import { Water, type Hull } from './water';
@@ -60,6 +60,8 @@ export class WorldView implements WorldService {
     this.gestures = new Gestures(this.rig, (x, y) => this.pick(x, y), () => this.handlers);
     this.unlisten = listen(el, this.gestures, this.rig);
     this.addGestures({ priority: 0, tap: (_p, hit) => this.visit(hit) });
+    const stir = () => this.pace.stir();
+    for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) { window.addEventListener(e, stir, { passive: true, capture: true }); this.offs.push(() => window.removeEventListener(e, stir, { capture: true })); }
     this.sizer = new ResizeObserver(() => this.resize()); this.sizer.observe(el);
     this.applySettings(true);
     this.resize();
@@ -90,6 +92,7 @@ export class WorldView implements WorldService {
     this.shadowReach = 0;
     this.watch.reset();
   }
+  private readonly pace = new Pace(); private readonly seenFrom = new Vector3();
   private measure(): void {
     const now = performance.now(), ms = now - this.last;
     this.last = now;
@@ -291,14 +294,20 @@ export class WorldView implements WorldService {
   /* ---------- Frames ---------- */
   update(dt: number): void {
     if (this.lost || document.hidden) { this.last = performance.now(); return; }
-    this.measure();
     this.gestures.tick(performance.now());
     this.rig.update(dt);
+    const cam = this.rig.camera;
+    if (this.stage || cam.position.distanceToSquared(this.seenFrom) > 1e-6) { this.seenFrom.copy(cam.position); this.pace.stir(); }
+    const span = this.frozen ? dt : this.pace.due(dt);
+    if (!span) return;
+    // Slow frames we asked for say nothing about the tablet.
+    if (this.pace.resting) this.watch.reset(); else this.measure();
+    this.last = performance.now();
     this.syncHouses();
-    this.water.advance(dt);
-    this.bob(dt);
-    this.stage?.update?.(dt);
-    this.draw(dt);
+    this.water.advance(span);
+    this.bob(span);
+    this.stage?.update?.(span);
+    this.draw(span);
   }
   renderOnce(): void { if (!this.lost) { this.syncHouses(); this.draw(0); } }
 
