@@ -1,3 +1,4 @@
+import { HEAD } from './style';
 import type { Body } from '@/core/types';
 import { B, EYE, type Measures } from './rig';
 import { blendW, Buf, rgb, tint, type RGB, type W } from './buf';
@@ -49,6 +50,8 @@ export interface HeadSurf {
   lookOf: (id: string) => number;
 }
 
+/** Half widths of a head nobody has changed. */
+const PLAIN = [4.5, 5, 5.5, 5.95, 6.35, 6.75, 6.85, 7.05, 7.22, 7.3, 7.35, 7.45, 7.5];
 interface Shape { f: (u: number) => number[]; F: (id: string) => number; body: Body; /** Found skull points by (x, y). */ near: Map<number, V3> }
 const shapes = new WeakMap<Body, Shape>();
 /** The skull is the same for every expression, so what has been worked out once is kept. */
@@ -58,7 +61,7 @@ function skullRows(body: Body): Shape {
 const memo = <T>(f: (k: number) => T): ((k: number) => T) => { const m = new Map<number, T>(); return (k) => { let v = m.get(k); if (v === undefined) { v = f(k); if (m.size < 30000) m.set(k, v); } return v; }; };
 function shapeOf(body: Body): Shape {
   const F = (id: string) => pm(body.face[id]), child = body.age === 'child', elder = body.age === 'elder', masc = sat((0.55 - body.chest) * 2) * (child ? 0 : 1), fat = Math.max(-0.5, pm(body.weight));
-  const J = F('jaw') * 0.75 + masc * 0.5 + fat * 0.45 + (child ? 0.15 : 0), C = -F('chin') * 0.9 + (child ? 0.5 : 0) - masc * 0.25, D = F('chinDepth') * 0.6, K = F('cheeks') * 0.35 + (child ? 0.35 : 0) + fat * 0.2, sag = elder ? 0.25 : 0;
+  const J = F('jaw') * 0.75 + masc * 0.5 + fat * 0.45 + (child ? 0.15 : 0), C = -F('chin') * 0.9 + (child ? 0.5 : 0) - masc * 0.25 + HEAD.chin, D = F('chinDepth') * 0.6, K = F('cheeks') * 0.35 + (child ? 0.35 : 0) + fat * 0.2, sag = elder ? 0.25 : 0;
   //  u   yF     zF       xS          yS    zS    yB    zB    nF   nB
   const rows: [number, ...number[]][] = [
     [0, -1.5 + C * 0.4, 3.3, 4.5 + masc * 0.75 + fat * 0.3, -0.6, -1.6, 0.2, -6.9, 2, 2],
@@ -80,6 +83,14 @@ function shapeOf(body: Body): Shape {
     [16, 23.1, 3.0, 3.6, 23.05, -1.3, 22.95, -5, 2, 2],
     [17, 23.75, 0.6, 1.6, 23.75, -1.3, 23.7, -3, 2, 2],
   ];
+  // The jaw climbs to the ear and the skull ends at the nape, so there is a jawline with a neck under it.
+  const lift = [[2.6, -0.6, 3.4, 0.9, -1.2], [1.6, -0.5, 2.6, 0.6, -0.6], [1.1, -0.3, 1.8, 0.4, -0.1], [0.8, -0.15, 1.1, 0.2, 0], [0.45, -0.05, 0.6, 0, 0]], U = HEAD.under;
+  rows.forEach((r, i) => {
+    const l = lift[i]; if (l) { r[4] += l[0] * U; r[3] += l[1] * U; r[6] += l[2] * U; r[7] += l[3] * U; }
+    // Their own jaw, cheeks and weight stay as offsets from whichever outline it is.
+    const ball = 7.45 * Math.max(0, 1 - Math.abs((r[4] - 11) / 13) ** 2.6) ** 0.5; if (i > 1 && i < 12) r[3] += (ball - PLAIN[i]) * HEAD.round;
+    r[3] *= HEAD.wide;
+  });
   return { f: memo(curve(rows)), F, body, near: new Map() };
 }
 function onSkull(s: Shape, u: number, a: number): V3 {
@@ -103,18 +114,19 @@ function skullAt(s: Shape, x: number, y: number): V3 {
 type Push = [number, number, number, number, V3];
 function pushes(s: Shape, m: Muscles): Push[] {
   const { F, body } = s, child = body.age === 'child', elder = body.age === 'elder', masc = sat((0.55 - body.chest) * 2) * (child ? 0 : 1);
-  const nl = -F('noseLength') * 0.7 + (child ? 0.6 : 0.22), nw = 1 + F('noseWidth') * 0.28 + (child ? -0.05 : 0) + masc * 0.08, nb = F('noseBridge') * 0.5 - (child ? 0.45 : 0) + masc * 0.15, small = child ? 0.8 : 1;
+  const nl = -F('noseLength') * 0.7 + (child ? 0.6 : 0.22), nw = 1 + F('noseWidth') * 0.28 + (child ? -0.05 : 0) + masc * 0.08, nb = F('noseBridge') * 0.5 - (child ? 0.45 : 0) + masc * 0.15, small = (child ? 0.8 : 1) * HEAD.nose;
   const smile = (m.smile ?? 0) + (m.grin ?? 0) * 0.9, up = m.browUp ?? 0, sad = m.browSad ?? 0, cross = m.browCross ?? 0, frown = m.frown ?? 0;
+  const easy = HEAD.soft, wide = 1 + easy * 0.4;
   const both = (x: number, y: number, rx: number, ry: number, d: V3): Push[] => [[x, y, rx, ry, d], [-x, y, rx, ry, [-d[0], d[1], d[2]]]];
   return [
-    ...both(2.7, 13.3, 3.2, 1.7, [0, 0, 0.3 + masc * 0.28]), ...both(EYE.x * 24, 11.0, 2.9, 2.5, [0, 0, -0.68]), ...both(1.6, 11.4, 1.0, 1.5, [0, 0, -0.15]),
-    [0, 11.6 + nl * 0.4, 1.7, 3.2, [0, 0, 0.85 + nb]], [0, 9.2 + nl * 0.7, 1.75 * nw, 2.7, [0, 0, 1.0 * small + nb * 0.4]], [0, 8.0 + nl, 1.5 * nw, 1.5, [0, 0.2, 1.3 * small]],
+    ...both(2.7, 13.3, 3.2, 1.7, [0, 0, 0.3 + masc * 0.28]), ...both(EYE.x * 24, EYE.y * 24 - 0.1, 2.9, 2.5, [0, 0, -0.68 * HEAD.eye.socket]), ...both(EYE.x * 12, EYE.y * 24 + 0.3, 1.0, 1.5, [0, 0, -0.15]),
+    [0, 11.6 + nl * 0.4, 1.7, 3.2, [0, 0, (0.85 + nb) * HEAD.nose]], [0, 9.2 + nl * 0.7, 1.75 * nw, 2.7, [0, 0, 1.0 * small + nb * 0.4]], [0, 8.0 + nl, 1.5 * nw, 1.5, [0, 0.2, 1.3 * small]],
     ...both(1.25 * nw, 7.65 + nl, 1.0 * nw, 1.0, [0.12, 0, 0.8 * small]), ...both(0.55 * nw, 7.0 + nl, 0.42, 0.34, [0, 0.1, -0.5]),
-    ...both(4.3, 8.3 - (elder ? 0.6 : 0), 2.8, 2.6, [0.12, 0, 0.5 + (child ? 0.25 : 0)]), ...both(5.6, 5.3, 2.2, 2.4, [-0.12, 0, -0.18 - (elder ? 0.25 : 0)]),
+    ...both(4.3, (easy ? 8.0 : 8.3) - (elder ? 0.6 : 0) - easy * 0.5, 2.8 * wide, 2.6 * wide, [0.12, 0, (0.5 + (child ? 0.25 : 0)) / wide]), ...both(5.6, 5.3, 2.2, 2.4, [-0.12, 0, -0.18 * (1 - sat(easy)) - (elder ? 0.25 : 0)]),
     [0, 1.7, 2.3, 1.8, [0, 0, 0.42 + masc * 0.2]], [0, 3.05, 2.4, 0.8, [0, 0, -0.3]], [0, 5.0, 3.4, 2.6, [0, 0, 0.5]], [0, 6.35, 0.42, 0.8, [0, 0, -0.14]],
     ...(elder ? both(3.0, 6.7, 0.65, 1.7, [0, 0, -0.16]) : []), ...(elder ? both(3.2, 9.3, 1.6, 0.6, [0, 0, 0.14]) : []),
     // Muscles
-    ...both(3.4, 7.0, 2.6, 2.2, [0.25 * smile, 0.32 * smile, 0.34 * smile]), ...both(3.1, 5.6, 0.55, 1.1, [0, 0, -0.18 * smile]),
+    ...both(3.4, 7.0, 2.6 * wide, 2.2 * wide, [0.25 * smile, 0.32 * smile / wide, 0.34 * smile / wide ** 2]), ...both(3.1, 5.6, 0.55, 1.1, [0, 0, -0.18 * smile]),
     ...both(2.4, 14.4, 3.4, 2.6, [0, 0.45 * up, 0]), ...both(1.3, 14.0, 1.7, 1.9, [0, 0.55 * sad - 0.45 * cross, 0.12 * cross]), ...both(0.8, 13.5, 1.0, 1.4, [-0.12 * (cross + sad), 0, 0]),
     ...both(3.0, 2.6, 1.8, 1.6, [0, -0.15 * frown, 0]),
   ];
@@ -126,9 +138,11 @@ const mould = (p: V3, list: Push[]): V3 => {
   return o;
 };
 
-const EB = { c0: 3, c1: 10, r0: 0, r1: 0 }, MB = { c: 6 };
+const EB = { c0: 3, c1: EYE.r > 0.095 ? 12 : EYE.r > 0.084 ? 11 : 10, r0: 0, r1: 0 }, MB = { c: 6 };
 /** Row heights as skull row numbers. The eye and mouth gaps sit between the marked rows. */
-const ROWS = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.9, /* nose */ 7.17, 7.42, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17];
+const EVEN = [0, 0.8, 1.6, 2.4, 3, 3.7, 4.4, 5.1, /* mouth */ 5.45, 5.8, 6.15, 6.5, 6.9, /* nose */ 7.17, 7.42, 7.65, 7.95, 8.35, 8.8, /* eye */ 9.25, 9.65, 10.05, 10.45, 10.85, 11.25, 11.8, 12.6, 13.6, 14.6, 15.5, 16.3, 17], MOVE = (EYE.y - 0.462) * 14, GROW = (EYE.r / 0.074) * Math.max(1, HEAD.eye.open) ** 0.6, LO = 10.05 + MOVE - 1.25 * GROW, HI = 10.05 + MOVE + 1.2 * GROW;
+/** The gap for the eye goes where the eye is and grows with it; the rows above and below share out what is left. */
+const ROWS = EVEN.map((u) => (u <= 6.9 || u >= 13.6 ? u : u < 8.8 ? num(6.9, LO, (u - 6.9) / 1.9) : u <= 11.25 ? num(LO, HI, (u - 8.8) / 2.45) : num(HI, 13.6, (u - 11.25) / 2.35)));
 const MR0 = 7, MR1 = 11, ER0 = 18, ER1 = 24;
 
 export interface HeadPart { /** Body-space points, same order for every expression. */ p: V3[]; w: W[]; c: RGB[]; faces: number[][]; /** Set for faces a full head of hair hides. */ scalp: boolean[] }
@@ -157,7 +171,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     if (p[2] < 0) return base;
     const x = Math.abs(p[0]);
     let c = tint(base, rosy, 0.5 * bell(x - 4.4, 2.9) * bell(p[1] - 8.0, 2.6) + 0.42 * bell(x, 1.7) * bell(p[1] - 7.9, 1.7) + 0.2 * bell(x, 2.6) * bell(p[1] - 1.6, 1.8));
-    c = tint(c, [base[0] * 0.62, base[1] * 0.5, base[2] * 0.5], 0.26 * bell(x - EYE.x * 24, 2.5) * bell(p[1] - 11.6, 1.9) + 0.5 * step(1.2, -1.5, p[1]) * step(8, 4, p[2]));
+    c = tint(c, [base[0] * 0.62, base[1] * 0.5, base[2] * 0.5], 0.26 * HEAD.eye.shade * bell(x - EYE.x * 24, 2.5) * bell(p[1] - EYE.y * 24 - 0.5, 1.9) + 0.5 * step(1.2, -1.5, p[1]) * step(8, 4, p[2]));
     if (elder) c = tint(c, [base[0] * 0.6, base[1] * 0.5, base[2] * 0.48], 0.4 * bell(x - 3.05 - (6.7 - p[1]) * 0.25, 0.5) * bell(p[1] - 6.4, 1.6) + 0.3 * bell(p[1] - 9.4, 0.35) * bell(x - 3.2, 1.5) + 0.22 * bell(p[1] - 15.4, 0.3) * bell(x, 4) + 0.2 * bell(p[1] - 16.6, 0.3) * bell(x, 3.6));
     return c;
   };
@@ -203,7 +217,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
   for (let c = 0; c < HC; c += 2) face([G(ROWS.length - 1, c), G(ROWS.length - 1, c + 1), G(ROWS.length - 1, c + 2), crown], true);
 
   /* ----- Eyes ----- */
-  const size = 1.06 + F('eyeSize') * 0.16 + (child ? 0.1 : 0), gap = F('eyeGap') * 0.28, tilt = 0.12 + F('eyeTilt') * 0.35 - (elder ? 0.1 : 0), ex = EYE.x * 24 + gap, ey = EYE.y * 24, ez = EYE.z * 24, er = EYE.r * 24;
+  const size = (1.06 + F('eyeSize') * 0.16 + (child ? 0.1 : 0)) * HEAD.eye.open * (EYE.r / 0.074), gap = F('eyeGap') * 0.28, tilt = 0.12 + F('eyeTilt') * 0.35 - (elder ? 0.1 : 0), ex = EYE.x * 24 + gap, ey = EYE.y * 24, ez = EYE.z * 24, er = EYE.r * 24;
   const wide = mus.wide ?? 0, squint = (mus.squint ?? 0) + (mus.grin ?? 0) * 0.3;
   for (const sd of [1, -1]) {
     const blink = (sd > 0 ? mus.blinkL : mus.blinkR) ?? 0, loop: number[] = [], col = (c: number) => sd * c;
@@ -224,14 +238,15 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     };
     const xy = loop.map((i) => [((out.p[i][0] - m.chin[0]) / k) * sd - ex, (out.p[i][1] - m.chin[1]) / k - ey]);
     // Halfway rings run between the gap's border and the lid crease, so they never cross whatever the sliders say.
-    const steps = [[1.28, 0.35, 0.42], [1.28, 0.72, 0.76], [1.28, 0.95, 1], [1.08, 1, 1], [1, 1, 1]] as const;
+    // Full lids: the skin keeps to the brow and cheek until it is nearly at the eye.
+    const hug = 0.25 + 0.75 * HEAD.eye.socket, steps = [[1.28, 0.35, 0.42], [1.28, 0.72, 0.76], [1.28, 0.95, 1], [1.08, 1, 1], [1, 1, 1]] as const;
     steps.forEach(([grow, own, near], j) => {
       const row: number[] = [];
       for (let i = 0; i < n; i++) {
         const a = ang[i], ed = edge(a, grow), dx = num(xy[i][0], ed[0], near), dy = num(xy[i][1], ed[1], near), over = Math.sin(a) > 0, f = H.face(sd * (ex + dx), ey + dy);
         const R = er * (over ? 1.075 : 1.05), d2 = R * R - dx * dx - dy * dy, ball = d2 > 0 ? ez + Math.sqrt(d2) : -9;
         // Skin follows the face away from the eye and wraps the ball near it.
-        const soft = Math.max(ball, num(f[2], ball > 0 ? ball : f[2], own)) + (j === 1 && over ? -0.1 : 0), z = j >= 2 ? Math.max(ball, ez + er * 0.45) : soft;
+        const soft = Math.max(ball, num(f[2], ball > 0 ? ball : f[2], own * hug)) + (j === 1 && over ? -0.1 * hug : 0), z = j >= 2 ? Math.max(ball, ez + er * 0.45) : soft;
         const q: V3 = [sd * (ex + dx), ey + dy, z], line = j >= 3 ? (over ? 0.85 : 0.35) : j === 1 && over ? 0.22 : 0;
         row.push(v(q, HB, tint(colour(q), j === 4 && !over ? [base[0] * 0.8, base[1] * 0.45, base[2] * 0.45] : [0.02, 0.01, 0.008], line)));
       }
@@ -251,10 +266,10 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     for (let i = 0; i < 12; i++) { const q = [lash[0][i], lash[0][i + 1], lash[1][i + 1], lash[1][i]]; face(q); face([...q].reverse()); }
 
     // Brow
-    const bh = F('brow') * 0.55 + masc * -0.25, thick = (0.27 + F('browWeight') * 0.13 + masc * 0.12) * (child ? 0.85 : 1), rows: number[][] = [];
+    const bh = F('brow') * 0.55 + masc * -0.25, thick = HEAD.brow * (0.27 + F('browWeight') * 0.13 + masc * 0.12) * (child ? 0.85 : 1), rows: number[][] = [];
     for (let i = 0; i <= 9; i++) {
       const t = i / 9, x = num(1.25, 5.35, t) + gap * 0.6, arch = Math.sin(Math.min(1, t * 1.12) * Math.PI * 0.72) * (0.62 - masc * 0.2), up = mus.browUp ?? 0, sad = mus.browSad ?? 0, cr = mus.browCross ?? 0;
-      const y = 13.3 + bh + arch * 0.85 - t * t * 0.45 + up * (0.75 + 0.25 * Math.sin(t * Math.PI)) + sad * (0.75 - t * 1.25) - cr * (0.75 - t * 0.85) + wide * 0.3, th = thick * (t < 0.12 ? 0.7 + t * 2.5 : 1.02 - (t - 0.12) ** 1.6 * 0.95), row: number[] = [];
+      const y = 13.3 + (EYE.y - 0.462) * 24 + (EYE.r - 0.074) * 45 + bh + arch * 0.85 - t * t * 0.45 + up * (0.75 + 0.25 * Math.sin(t * Math.PI)) + sad * (0.75 - t * 1.25) - cr * (0.75 - t * 0.85) + wide * 0.3, th = thick * (t < 0.12 ? 0.7 + t * 2.5 : 1.02 - (t - 0.12) ** 1.6 * 0.95), row: number[] = [];
       for (const [o, z] of [[-1, 0.0], [-0.55, 0.13], [0.35, 0.15], [1, 0.0]]) { const xx = x - o * th * 0.35 - (cr + sad * 0.5) * 0.15 * (1 - t), f = H.face(sd * xx, y + o * th); row.push(v([f[0], f[1], f[2] + z + 0.015], HB, tint(skin.brow, base, Math.abs(o) > 0.9 ? 0.35 : 0))); }
       rows.push(row);
     }
@@ -268,7 +283,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
     for (let r = MR1; r > MR0; r--) loop.push(G(r, -c));
     for (let i = -c; i < c; i++) loop.push(G(MR0, i));
     for (let r = MR0; r < MR1; r++) loop.push(G(r, c));
-    const n = loop.length, k = H.scale, my = 4.9, full = 1 + F('lips') * 0.38 - (elder ? 0.22 : 0) - masc * 0.16, half = (2.12 + F('mouth') * 0.35 - (child ? 0.25 : 0)) * (1 + smile * 0.14 + grin * 0.22 - oo * 0.36);
+    const n = loop.length, k = H.scale, my = 4.9, full = HEAD.lips + F('lips') * 0.38 - (elder ? 0.22 : 0) - masc * 0.16, half = HEAD.mouth * (2.12 + F('mouth') * 0.35 - (child ? 0.25 : 0)) * (1 + smile * 0.14 + grin * 0.22 - oo * 0.36);
     const ang = loop.map((i) => { const q = out.p[i], x = (q[0] - m.chin[0]) / k, y = (q[1] - m.chin[1]) / k - my; return Math.atan2(y / 1.35, x / 2.6); });
     const line = (x: number) => { const t = Math.abs(x) / half; return my + 0.05 * (1 - t) - (0.06 - (smile * 0.6 + grin * 0.62) + frown * 0.5) * (t * t) + 0.09 * (smile + 0.6) * t ** 4; };
     // Rings from the skin into the mouth: skin, lip border, lip crest, where the lips meet, and back inside.
@@ -300,7 +315,7 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
   }
 
   /* ----- Ears ----- */
-  const big = 1 + F('ears') * 0.22 + (elder ? 0.1 : 0), flare = 0.32 + F('ears') * 0.14;
+  const big = HEAD.ear + F('ears') * 0.22 + (elder ? 0.1 : 0), flare = 0.32 + F('ears') * 0.14;
   for (const sd of [1, -1]) {
     // Rim, fold and bowl as rings of a lopsided oval that stands off the side of the head.
     const N = 12, prof: [number, number, number][] = [[1.0, 0, 0], [1.05, 0.34, 0], [0.96, 0.52, 0], [0.8, 0.4, 0.28], [0.54, 0.32, 0.24], [0.28, -0.04, 0.6]], rows: number[][] = [];
@@ -340,7 +355,7 @@ function skullSide(s: Shape, y: number, z: number): number {
 
 /** Eyeballs with a coloured iris drawn in rings, so they stay crisp at any size. Goes in the glossy mesh. */
 export function buildEyes(buf: Buf, body: Body, m: Measures): void {
-  const k = m.headH / 24, r = EYE.r * 24, iris = rgb(body.eyes), child = body.age === 'child', big = child ? 1.08 : 1, gap = pm(body.face.eyeGap) * 0.28;
+  const k = m.headH / 24, r = EYE.r * 24, iris = rgb(body.eyes), child = body.age === 'child', big = (child ? 1.08 : 1) * HEAD.eye.iris, gap = pm(body.face.eyeGap) * 0.28;
   const white: RGB = body.age === 'elder' ? [0.78, 0.74, 0.67] : [0.84, 0.82, 0.78], ink: RGB = [0.008, 0.007, 0.008];
   const rings: [number, RGB][] = [[0, ink], [11.5, ink], [12.5, tint(iris, [1, 1, 1], 0.06)], [26.5, tint(iris, ink, 0.35)], [29.5, tint(iris, ink, 0.8)], [31, white], [62, tint(white, [0.7, 0.4, 0.36], 0.35)], [82, tint(white, [0.6, 0.3, 0.28], 0.6)]];
   for (const [sd, bone] of [[1, 'eyeL'], [-1, 'eyeR']] as const) {

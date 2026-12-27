@@ -1,5 +1,6 @@
 import { Bone, Euler, Matrix4, Quaternion, Skeleton, Vector3 } from 'three';
 import type { Body } from '@/core/types';
+import { HEAD } from './style';
 import { num, pm, type V3 } from './vec';
 
 /**
@@ -27,8 +28,8 @@ export interface Measures {
 const TALL = { child: [1.14, 1.42], teen: [1.44, 1.74], adult: [1.52, 1.9], elder: [1.47, 1.83] } as const;
 export function measure(b: Body): Measures {
   const [lo, hi] = TALL[b.age], S = num(lo, hi, b.height), child = b.age === 'child', teen = b.age === 'teen';
-  const k = S / 1.7, headH = child ? 0.212 + 0.02 * b.height : teen ? 0.232 : 0.24 + 0.012 * pm(b.height);
-  const crotch = S * (child ? 0.452 : 0.476), chin = S - headH, pit = chin - S * (child ? 0.034 : b.age === 'elder' ? 0.041 : 0.047);
+  const k = S / 1.7, own = child ? 0.212 + 0.02 * b.height : teen ? 0.232 : 0.24 + 0.012 * pm(b.height), headH = own * HEAD.size;
+  const crotch = S * (child ? 0.452 : 0.476), chin = S - own - (headH - own) * (1 - HEAD.rise), pit = chin - S * (child ? 0.034 : b.age === 'elder' ? 0.041 : 0.047);
   const g = child ? k * 1.0 : k ** 0.7, shP = pm(b.shoulders), fat = pm(b.weight), mus = pm(b.muscle);
   return {
     S, k, g, crotch, hip: [0.079 * g + pm(b.hips) * 0.006, crotch + 0.07 * k, -0.005], knee: S * 0.272, ankle: S * 0.046,
@@ -93,7 +94,7 @@ export function makeRig(m: Measures): Rig {
 }
 export const WHEEL = { x: 0.29, r: 0.3, z: -0.1 }, CASTER = { x: 0.235, r: 0.085, z: 0.36 };
 /** Eye centres in head space (metres, before the head is placed on the body). */
-export const EYE = { x: 0.134, y: 0.462, z: 0.252, r: 0.074 };
+export const EYE = { x: HEAD.eye.x, y: HEAD.eye.y, z: HEAD.eye.front - HEAD.eye.r, r: HEAD.eye.r };
 export const eyeCentre = (H: number): V3 => [EYE.x * H, EYE.y * H, EYE.z * H];
 
 export function makeSkeleton(rig: Rig): { bones: Bone[]; roots: Bone[]; skeleton: Skeleton } {

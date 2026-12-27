@@ -18,9 +18,9 @@ clothing.add(
 type P2 = [number, number];
 /** Where things rest on this face, in head centimetres. */
 function fit(t: Tailor) {
-  const ex = EYE.x * 24 + pm(t.body.face.eyeGap) * 0.28, ey = EYE.y * 24, z0 = (EYE.z + EYE.r) * 24 + 0.95, k = t.head.scale, o = t.head.place([0, 0, 0]);
+  const ex = EYE.x * 24 + pm(t.body.face.eyeGap) * 0.28, ey = EYE.y * 24, z0 = (EYE.z + EYE.r) * 24 + 0.95 + (EYE.r - 0.074) * 16, k = t.head.scale, o = t.head.place([0, 0, 0]);
   /** Never closer to the skin than `gap`; wraps back towards the temples. */
-  const clear = (x: number, y: number, z: number, gap = 0.18): number => (Math.abs(x) < 7 && y < 21 ? Math.max(z, t.head.face(x, y)[2] + gap) : z);
+  const clear = (x: number, y: number, z: number, gap = 0.18 + (EYE.r - 0.074) * 12): number => (Math.abs(x) < 7 && y < 21 ? Math.max(z, t.head.face(x, y)[2] + gap) : z);
   const temple = (y: number): number => { const p = t.head.skull(Math.PI / 2, y); return Math.abs(p[0] - o[0]) / k + 0.36; };
   return { ex, ey, z0, k, clear, temple, plane: (x: number, y: number) => clear(x, y, z0 - 0.04 * Math.abs(x) ** 1.35) };
 }

@@ -31,6 +31,8 @@ addLabView('person', (into, q, env) => {
     const v = new Person(env.art, labPerson(ids[i % ids.length], q)), a = anims[i % anims.length], row = Math.floor(i / cols); v.root.position.set(((i % cols) - (Math.min(n, cols) - 1) / 2) * gap, a.startsWith('sit') ? 0.45 : a === 'sleep' ? 0.5 : 0, -row * 1.7);
     if (q.has('seated')) { v.setSeated(true); v.root.position.y = 0.45; } v.play(a, 0); v.setMood((q.get('mood') ?? 'neutral') as Mood); v.setTalking(a.startsWith('talk') || q.has('talk')); v.setSpeed(a === 'walk' ? Number(q.get('speed') ?? 1.2) : Number(q.get('speed') ?? 0)); if (q.has('look')) v.lookAt(new Vector3(...q.get('look')!.split(',').map(Number))); if (q.has('simple')) v.setDetail(1); into.add(v.root); return v;
   });
+  // &look: straight at whoever is looking.
+  if (q.has('look')) { const a = ((Number(q.get('yaw') ?? 12)) * Math.PI) / 180; all.forEach((v) => v.lookAt(new Vector3(Math.sin(a) * 3, v.headHeight - 0.1, Math.cos(a) * 3))); }
   // &face moves in for a portrait, wherever the head is.
   if (q.has('face')) { all[0].update(0); const h = all[0].root.position.y; q.set('at', `0,${(h + all[0].headHeight - 0.13).toFixed(3)},0.02`); if (!q.has('dist')) q.set('dist', '0.8'); if (!q.has('yaw')) q.set('yaw', '12'); if (!q.has('pitch')) q.set('pitch', '4'); }
   return (dt) => all.forEach((v) => v.update(dt));

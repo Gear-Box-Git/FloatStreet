@@ -1,3 +1,4 @@
+import { HEAD } from './style';
 import { B, FINGERS, fromBone, THUMB, type Measures, type Rig } from './rig';
 import { blendW, tidy, type W } from './buf';
 import { add, bell, cross, curve, dot, mad, mix, mul, norm, num, step, sub, type V3 } from './vec';
@@ -27,7 +28,7 @@ function onRing(r: Ring, a: number): V3 {
 }
 
 function torsoRings(m: Measures): (q: number) => Ring {
-  const { k, g, fat, mus, hipP, shP } = m, up = Math.max(0, fat), dn = Math.min(0, fat), sx = m.shoulder[0], top = m.pit;
+  const { k, g, fat, mus, hipP, shP } = m, up = Math.max(0, fat), dn = Math.min(0, fat), sx = m.shoulder[0], top = m.pit, nk = HEAD.neck;
   const y = (q: number) => num(m.crotch, top, q), slim = m.child ? 0.012 : 0, belly = up * 0.075 + (m.elder ? 0.012 : 0) + slim * 0.7;
   const fx = up * 0.045 + dn * 0.014, muscle = mus * 0.006;
   //        q      yF             zF                       xS                                       yS        zS     yB        zB              nf   nb
@@ -41,8 +42,8 @@ function torsoRings(m: Measures): (q: number) => Ring {
     [0.83, y(0.83), 0.106 + fx * 0.3 + muscle, 0.138 + fx * 0.65 + shP * 0.014 + muscle, y(0.83), -0.012, y(0.845), -0.113 - fx * 0.4 - muscle * 0.6, 2.5, 2.7],
     [0.92, y(0.905), 0.091 + fx * 0.25 + muscle * 0.7, sx / g * 1.0 + fx * 0.3, y(0.925), -0.013, y(0.945), -0.112 - fx * 0.4, 2.5, 2.7],
     [1.0, y(0.955), 0.073 + fx * 0.2, sx / g * 0.95 + fx * 0.15, top + 0.019 * k + fx * 0.1, -0.015, top + 0.008 * k, -0.103 - fx * 0.3, 2.4, 2.6],
-    [1.06, y(0.98), 0.058 + fx * 0.2, 0.088 + shP * 0.006 + fx * 0.2, top + (0.032 + Math.max(0, mus) * 0.012) * k, -0.020, top + 0.035 * k, -0.091 - fx * 0.2, 2.2, 2.3],
-    [1.12, y(1.0), 0.044 + fx * 0.15, 0.055 + mus * 0.004 + m.pec * 0.006 + fx * 0.15, top + 0.058 * k, -0.022, top + 0.062 * k, -0.078 - fx * 0.15, 2, 2],
+    [1.06, y(0.98), 0.058 + fx * 0.2 - (1 - nk) * 0.02, 0.088 - (1 - nk) * 0.05 + shP * 0.006 + fx * 0.2, top + (0.032 + Math.max(0, mus) * 0.012) * k, -0.020, top + 0.035 * k, -0.091 - fx * 0.2, 2.2, 2.3],
+    [1.12, y(1.0), -0.017 + (0.061 + fx * 0.15) * nk, (0.055 + mus * 0.004 + m.pec * 0.006 + fx * 0.15) * nk, top + 0.058 * k, -0.022, top + 0.062 * k, -0.017 - (0.061 + fx * 0.15) * nk, 2, 2],
   ];
   const f = curve(rows);
   return (q) => { const r = f(q); return { f: [r[0], r[1] * g], s: [r[2] * g, r[3], r[4] * g], b: [r[5], r[6] * g], nf: r[7], nb: r[8] }; };
