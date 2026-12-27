@@ -16,6 +16,7 @@ import { angleTo, houseOf, navFor, resident, type Ctx, type Mind, type Script } 
 import { face, freeSpot, PACE, shift, travel, turnTowards, wait, walkTo } from './moves';
 import { BENCH_TOP, onFoot, PLACES, Places, pointOf, type Place } from './places';
 import { factor } from './quirks';
+import { isWet } from './weather';
 
 declare module '@/core/events' {
   interface EventMap {
@@ -489,8 +490,10 @@ export class Street {
     // Once they have had their answer they stay for a chat, then make a move.
     for (const m of c.minds.values()) if (m.visit?.act === 'visit' && !s.facts[`visit.${m.id}`]) m.visit = { ...m.visit, act: 'leaving', until: day * 1440 + minute + 25 };
     if (c.game.mode.id !== 'live') return;
-    const busy = this.busy();
+    const busy = this.busy(), wet = isWet(s);
     for (const r of ROUTINES) {
+      // A stroll waits for it to stop. Visits do not: that is what umbrellas are for.
+      if (wet && FAIR.has(r.act)) continue;
       if (minute < r.from || minute >= r.to || (r.days && !r.days(day)) || (r.when && !r.when(s))) continue;
       const lasting = !!r.when && r.act !== 'stroll', house = r.house(s);
       for (const [i, id] of r.who.entries()) {
@@ -516,7 +519,7 @@ export class Street {
       this.calls.splice(this.calls.indexOf(k), 1);
       this.send(k.who, { id: 'call', who: [k.who], act: 'call', from: 0, to: 1440, house: () => k.house, minutes: k.minutes }, k.house, 'call');
     }
-    if (minute % 4 === 0) this.amble(busy.people);
+    if (minute % 4 === 0 && !wet) this.amble(busy.people);
     this.passing();
   }
   private closeness(a: Id | undefined, b: Id): number { const s = this.c.game.store.state; return a && s.houses[a] ? this.c.game.services.find('moorings')?.closeness(a, b) ?? 0.5 : 0.5; }
@@ -631,6 +634,8 @@ export class Street {
     c.start(m, (function* (): Script { const ok = yield* act(c, m, r, house); if (r.minutes === 0 || !ok || JETTY.has(r.act)) yield* goHome(c, m); return true; })());
   }
 }
+/** Only worth doing in the dry. */
+const FAIR = new Set<Act>(['stroll', 'fish', 'water', 'rehearse', 'scamper', 'tale', 'story']);
 /** Things that bring somebody aboard. */
 const calling = (a: Act): boolean => ['tea', 'cakes', 'hoist', 'story', 'lemon', 'museum', 'party'].includes(a);
 const JETTY = new Set<Act>(['bench', 'fish', 'rail', 'round', 'water', 'rehearse', 'scamper']);

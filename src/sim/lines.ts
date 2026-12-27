@@ -1,4 +1,5 @@
 import type { GameState, Id, Resident } from '@/core/types';
+import { isWet, weatherAt } from './weather';
 
 /** Small talk. Lines alternate: whoever started, then the other one. */
 export interface Topic {
@@ -29,14 +30,27 @@ const working = (what: RegExp): When => (_, a) => what.test(a.job ?? ''), keen =
 const onQuay: When = (s, a) => /^b[678]$/.test(s.houses[a.home]?.berth ?? ''), atSea: When = (s, a) => s.houses[a.home]?.berth === 'b1';
 const cats: When = (s) => Object.keys(s.cats ?? {}).length > 0, chosen: When = (s, a) => Object.values(s.cats ?? {}).some((c) => c.chose === a.id);
 
+const raining: When = (s) => isWet(s), fair: When = (s) => !isWet(s), stormy: When = (s) => weatherAt(s).storm > 0.3;
+
 /** Two people's names in one key, whichever way round they are given. */
 export const pairKey = (a: Id, b: Id): string => (a < b ? `${a}+${b}` : `${b}+${a}`);
 /** A row is kept as `row.a+b` = "cause|when it began|when it was mended|who started it". */
 export const justMended = (s: Readonly<GameState>, a: Id, b: Id): boolean => { const v = s.facts[`row.${pairKey(a, b)}`], at = typeof v === 'string' ? Number(v.split('|')[2] || NaN) : NaN; return s.clock.day * 1440 + s.clock.minute - at < 2 * 1440; };
 
 export const TOPICS: Topic[] = [
+  { id: 'rain-roof', lines: ['Listen to that on the roof.', 'I could listen to it all day.', 'You may have to.'], when: raining },
+  { id: 'rain-later', lines: ['I said rain later.', 'You said it every day for a month.', 'And look.'], when: raining },
+  { id: 'rain-bucket', lines: ['Is that a drip?', 'It’s a very regular drip.', 'I’ll get the good saucepan.'], when: both(raining, sameRoof) },
+  { id: 'rain-washing', lines: ['Did anyone bring the washing in?', 'Define in.', 'So it’s having another wash.'], when: both(raining, sameRoof) },
+  { id: 'rain-wet', lines: ['You’re dripping.', 'I came by jetty.', 'You could have come by umbrella.'], when: both(raining, apart) },
+  { id: 'rain-ducks', lines: ['Nice weather for ducks.', 'I asked one. It’s had enough.', 'Then it’s nobody’s.'], when: raining },
+  { id: 'storm-ropes', lines: ['Did you check the ropes?', 'Twice.', 'Shall we say three times?', 'Three times.'], when: stormy },
+  { id: 'storm-count', lines: ['You count from the flash.', 'And then what?', 'Then you’ve something to do besides worry.'], when: stormy },
+  { id: 'storm-soup', lines: ['The soup’s leaning.', 'The soup’s level. We’re leaning.', 'It’s still soup, then.'], when: stormy },
+  { id: 'storm-salt', quirk: 'old-salt', lines: ['Call this a storm?', 'What would you call it?', 'Tuesday.'], when: stormy },
+  { id: 'storm-worry', quirk: 'worrier', lines: ['What if we float off?', 'We float already.', 'Off, though.', 'Then we’ll have a nice view of it.'], when: stormy },
   { id: 'kettle', lines: ['Is the kettle on?', 'It’s always on.', 'That’s why I asked.'] },
-  { id: 'weather', lines: ['Rain later, I think.', 'You said that yesterday.', 'And I’ll be right eventually.'] },
+  { id: 'weather', lines: ['Rain later, I think.', 'You said that yesterday.', 'And I’ll be right eventually.'], when: fair },
   { id: 'gull', lines: ['That gull’s back.', 'The one with the look?', 'The very one. It knows about the toast.'] },
   { id: 'ferry', lines: ['Ferry was early.', 'Was it? Or were we late?', 'I hadn’t thought of that.'], from: 420, until: 1140 },
   { id: 'wobble', lines: ['Did the house just move?', 'It’s a boat, more or less.', 'I keep forgetting.'] },
@@ -44,8 +58,8 @@ export const TOPICS: Topic[] = [
   { id: 'socks', lines: ['Have you seen my other sock?', 'The blue one?', 'They’re all the blue one.'] },
   { id: 'biscuit', lines: ['Who had the last biscuit?', 'Define last.', 'That’s what I thought.'] },
   { id: 'paint', lines: ['Should we repaint?', 'What colour?', 'A braver one.'] },
-  { id: 'sunset', lines: ['Look at that sky.', 'Showing off again.', 'Let it.'], from: 1080, until: 1290 },
-  { id: 'stars', lines: ['How many can you see?', 'Nine. Ten with my glasses.', 'Get the glasses.'], from: 1290 },
+  { id: 'sunset', lines: ['Look at that sky.', 'Showing off again.', 'Let it.'], from: 1080, until: 1290, when: fair },
+  { id: 'stars', lines: ['How many can you see?', 'Nine. Ten with my glasses.', 'Get the glasses.'], from: 1290, when: fair },
   { id: 'supper', lines: ['What’s for supper?', 'What would you like?', 'Something with a lid of cheese.'], from: 960, until: 1170 },
   { id: 'lantern', lines: ['Lantern Night tonight.', 'Have you made yours?', 'I’ve made most of one.'], when: (s) => s.clock.day % 7 === 5 },
   { id: 'knots', lines: ['I learned a new knot.', 'What does it hold?', 'So far, my thumb.'] },
@@ -88,7 +102,7 @@ export const TOPICS: Topic[] = [
   { id: 'soup', lines: ['It’s soup again.', 'Same soup?', 'Same pot. The soup has moved on.'], from: 1000, until: 1230 },
   { id: 'toast', lines: ['I burnt the toast.', 'I like it burnt.', 'Then I made you toast.'], from: 360, until: 640 },
   { id: 'nap', lines: ['I sat down for a minute.', 'When was that?', 'What day is it?'], from: 840, until: 1080 },
-  { id: 'umbrella', lines: ['Why have you got an umbrella?', 'So it won’t rain.', 'It isn’t raining.', 'You’re welcome.'] },
+  { id: 'umbrella', lines: ['Why have you got an umbrella?', 'So it won’t rain.', 'It isn’t raining.', 'You’re welcome.'], when: fair },
   { id: 'fog', lines: ['Foggy first thing.', 'I didn’t see any fog.', 'No. That’s how thick it was.'], from: 360, until: 660 },
   { id: 'bath-duck', lines: ['There was a duck in the bath.', 'A rubber one?', 'It is now a matter of opinion.', 'Whose opinion?', 'The duck’s.'] },
   { id: 'rope-end', lines: ['What’s this rope for?', 'Don’t pull it.', 'I’ve pulled it.', 'Then we’ll both find out.'] },
@@ -128,7 +142,7 @@ export const TOPICS: Topic[] = [
   { id: 'new-name', lines: ['It’s {you}, isn’t it?', 'It is. And you’re {me}.', 'Good. That’s the difficult bit done.'], when: strangers },
   { id: 'new-borrow', lines: ['Could I borrow some sugar?', 'How much?', 'I don’t need any. I was told this is how it’s done.'], when: strangers },
   { id: 'new-which', lines: ['Which house is yours?', 'The floating one.', 'Oh, very good.'], when: strangers },
-  { id: 'new-weather', lines: ['Nice weather.', 'Very.', 'Well. That’s all I’d prepared.', 'We could do tides?', 'I’d like that.'], when: strangers },
+  { id: 'new-weather', lines: ['Nice weather.', 'Very.', 'Well. That’s all I’d prepared.', 'We could do tides?', 'I’d like that.'], when: both(strangers, fair) },
 
   // Friends.
   { id: 'old-joke', lines: ['Did I tell you the one about…', 'Yes.', '…the bucket?', 'Yes. Go on, though.'], when: friends },

@@ -1,7 +1,7 @@
 import { Biquad, hiss, level, ring, seamless, secs, glide, type Rand, type Sample } from './dsp';
 
 /** Long stereo beds that repeat without a seam. */
-export const BEDS = ['water', 'wind', 'crickets', 'night-water'] as const;
+export const BEDS = ['water', 'wind', 'crickets', 'night-water', 'rain', 'rain-roof'] as const;
 export type BedId = (typeof BEDS)[number];
 const SR = 24000;
 
@@ -30,6 +30,15 @@ export function makeBed(id: BedId, rand: Rand): Sample {
   } else if (id === 'wind') {
     const shared = drift(dur, 3.2, rand);
     ch.forEach((c) => { const own = drift(dur, 2.2, rand), a = new Biquad('bp', SR, 300, 0.7), b = new Biquad('lp', SR, 500, 0.7); for (let i = 0; i < c.length; i++) { const s = shared(i / SR) * 0.7 + own(i / SR) * 0.3; if (i % 64 === 0) a.set(240 + 420 * s, 1.1); c[i] = b.run(a.run(rand() * 2 - 1)) * (0.25 + 0.75 * s); } });
+  } else if (id === 'rain') {
+    // Thousands of drops too small to tell apart, and a few close by that are not.
+    const shared = drift(dur, 2.4, rand);
+    ch.forEach((c) => { const own = drift(dur, 1.7, rand), body = new Biquad('bp', SR, 1500, 0.35), air = new Biquad('hp', SR, 3800, 0.5), top = new Biquad('lp', SR, 8200, 0.6); for (let i = 0; i < c.length; i++) { const s = 0.72 + 0.28 * (shared(i / SR) * 0.6 + own(i / SR) * 0.4), x = rand() * 2 - 1; c[i] = (body.run(x) * 0.3 + top.run(air.run(x)) * 0.2) * s; } });
+    for (let t = 0.05; t < dur - 0.2; t += 0.004 + rand() * 0.03) { const p = rand(), a = 0.05 + 0.22 * rand() ** 4, f = 1300 + 3600 * rand(); ring(ch[0], SR, t, f, a * Math.cos(p * Math.PI / 2), 0.012 + rand() * 0.02); ring(ch[1], SR, t, f, a * Math.sin(p * Math.PI / 2), 0.012 + rand() * 0.02); }
+  } else if (id === 'rain-roof') {
+    // The sound of being indoors: soft knocks on boards overhead.
+    ch.forEach((c) => { const a = new Biquad('lp', SR, 620, 0.6); for (let i = 0; i < c.length; i++) c[i] = a.run(rand() * 2 - 1) * 0.3; });
+    for (let t = 0.02; t < dur - 0.2; t += 0.003 + rand() * 0.022) { const p = rand(), a = 0.08 + 0.4 * rand() ** 3, f = 190 + 520 * rand(); ring(ch[0], SR, t, f, a * Math.cos(p * Math.PI / 2), 0.03 + rand() * 0.04); ring(ch[1], SR, t, f, a * Math.sin(p * Math.PI / 2), 0.03 + rand() * 0.04); }
   } else {
     // Three crickets on the far bank, each with its own beat and place
     for (const [f, every, p, a] of [[4150, 0.9, 0.2, 0.5], [4420, 1.125, 0.75, 0.4], [3880, 1.5, 0.5, 0.3]] as const) for (let t = 0.05; t < dur; t += every) for (let k = 0; k < 3; k++) {

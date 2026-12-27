@@ -358,7 +358,11 @@ export class Puss {
       if (!this.nav || !stillThere(p, this.nav)) return false;
     } else if (!(yield* this.travel(null, p.from ?? p.at, pace))) return false;
     keep();
-    if (p.from) { this.anim = 'stand'; yield* this.wait(0.25 + this.w.rand() * 0.5); yield* this.leap(p.at, p.face); if (p.house && (!this.nav || !this.w.house(p.house))) return false; }
+    if (p.from) { this.anim = 'stand'; yield* this.wait(0.25 + this.w.rand() * 0.5); 
+      // Called away in mid-air, it still lands up there, and has to know it.
+      try { yield* this.leap(p.at, p.face); } finally { if (this.x === p.at.x && this.y === p.at.y && this.z === p.at.z) this.place = p; }
+      if (p.house && (!this.nav || !this.w.house(p.house))) { this.place = null; return false; }
+    }
     this.place = p; this.goal = null;
     yield* this.face(p.from || !this.nav || p.draw === 'wall' ? p.face : fit(this.nav, p.at, p.face));
     return true;

@@ -2,7 +2,7 @@ export type SoundId =
   | 'tap' | 'select' | 'back' | 'confirm' | 'error' | 'pickup' | 'place' | 'rotate' | 'paint' | 'crane' | 'crane-drop' | 'splash' | 'door' | 'step-wood' | 'wheel' | 'chime'
   | 'quest-start' | 'quest-step' | 'quest-done' | 'shells' | 'meow' | 'gull' | 'sizzle' | 'bell' | 'lantern' | 'cheer' | 'camera'
   | 'pack' | 'hammer' | 'cast-off' | 'tow' | 'knock' | 'creak' | 'flag-sun' | 'flag-heart' | 'flag-waves' | 'flag-lightning' | 'purr'
-  | 'tap-water' | 'keys' | 'page' | 'cup' | 'cloth' | 'snip' | 'dig' | 'rigging' | 'buoy' | 'horn' | 'fish';
+  | 'tap-water' | 'keys' | 'page' | 'cup' | 'cloth' | 'snip' | 'dig' | 'rigging' | 'buoy' | 'horn' | 'fish' | 'thunder' | 'thunder-near';
 export type Track = 'day' | 'evening' | 'night' | 'build' | 'dress' | 'quest' | 'lantern' | 'title';
 export interface AudioService {
   /**

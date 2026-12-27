@@ -11,6 +11,7 @@ import type { Pastime } from './quirks';
 import { factor } from './quirks';
 import { doingWith } from './words';
 import { toWorld } from './gangway';
+import { isWet } from './weather';
 
 export const seated = (use: Use): boolean => use.anim.startsWith('sit') || use.anim === 'sleep' || (use.spot.y ?? 0) > 0.1;
 /** Somewhere to stand that is part of the piece, such as a shower tray. */
@@ -107,6 +108,8 @@ export const nearestFirst = (m: Mind, nav: HouseNav | null) => (a: { it: PlacedI
 export function placeFor(c: Ctx, m: Mind, where: Pastime['where']): { p: NavPoint; face?: number } | null {
   const nav = navFor(c, m), h = houseOf(c, m.actor.house);
   if (!nav || !h) return null;
+  // Plants mostly live outside, and in the rain they can see to themselves.
+  if (where === 'plant' && isWet(c.game.store.state)) where = 'room';
   const { w, d } = h.raft, pick = <T,>(l: T[]): T => l[Math.floor(c.rand() * l.length)];
   for (let n = 0; n < 8; n++) {
     if (where === 'edge') {
@@ -156,7 +159,8 @@ export function* eat(c: Ctx, m: Mind, meal: string): Script {
   }
   const chairs = tableSeats(c, m);
   for (const s of chairs.slice(0, 5)) if (yield* useItem(c, m, s.it.id, s.use.id, { minutes: 20, anim: 'eat', doing: `Having ${meal}`, gives: { rest: 14, company: 6 } })) return true;
-  return yield* potter(c, m, { doing: `Having ${meal} out on deck`, anim: 'eat', minutes: 10, where: 'deck', gives: { rest: 6 } });
+  const wet = isWet(c.game.store.state);
+  return yield* potter(c, m, { doing: wet ? `Having ${meal} standing up, in the dry` : `Having ${meal} out on deck`, anim: 'eat', minutes: 10, where: wet ? 'room' : 'deck', gives: { rest: 6 } });
 }
 /** Chairs drawn up to a table, nearest first. */
 export function tableSeats(c: Ctx, m: Mind): { it: PlacedItem; use: Use }[] {

@@ -1,7 +1,9 @@
 import type { Actor, Game } from '@/core/game';
 import type { Id, Resident } from '@/core/types';
 import { PLINTH, STOREY } from '@/build/contracts';
+import { roomRect } from '@/build/layout';
 import { items } from '@/data/defs';
+import '@/life/weather/contracts';
 import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '@/world/layers';
 import type { CharacterService } from './contracts';
 import { Person, sameLooks } from './view';
@@ -24,7 +26,7 @@ export class Cast implements CharacterService {
 
   update(dt: number): void {
     const { game } = this, world = game.services.find('world'), art = game.services.find('art'); this.clock += dt; if (!world || !art) return;
-    const residents = game.store.state.residents; let budget = 1; this.waiting = false;
+    const residents = game.store.state.residents; let budget = 1; this.waiting = false; this.raining = (game.services.find('weather')?.now().rain ?? 0) > 0.12;
     for (const [id, l] of this.live) if (!game.actors.has(id) || !residents[id]) { l.person.dispose(); this.live.delete(id); }
     for (const [id, a] of game.actors) {
       const r = residents[id]; if (!r) continue; let l = this.live.get(id);
@@ -34,6 +36,12 @@ export class Cast implements CharacterService {
       // New clothes go on once they are sewn; until then the old ones stay.
       if (l.looks !== r && (sameLooks(l.looks, r) || ready(r))) { l.person.setResident(r); l.looks = r; }
     }
+  }
+  private raining = false;
+  /** On the jetties or out on somebody's deck, with no room overhead. */
+  private inOpen(a: Actor): boolean {
+    const house = a.house ? this.game.store.state.houses[a.house] : undefined; if (!house) return a.y > 0.3;
+    return !Object.values(house.rooms).some((q) => { const r = roomRect(q); return a.x > r.x && a.x < r.x + r.w && a.z > r.z && a.z < r.z + r.d; });
   }
   private follow(l: Live, a: Actor, dt: number): void {
     const { game } = this, world = game.services.get('world'), p = l.person, view = a.house ? world.house(a.house) : undefined, parent = view?.group ?? null;
@@ -45,7 +53,7 @@ export class Cast implements CharacterService {
     const far = Math.hypot(a.x - l.x, a.z - l.z) > 1.2, k = far ? 1 : 1 - Math.exp(-dt * 16), kh = far ? 1 : 1 - Math.exp(-dt * 9);
     l.x += (a.x - l.x) * k; l.z += (a.z - l.z) * k; l.y += (a.y - l.y) * k; l.heading = turnTo(l.heading, a.heading, kh); 
     const use = this.seatOf(a); p.root.position.set(l.x, use.y ?? l.y, l.z); p.root.rotation.y = l.heading; p.setSeated(use.seated, use.height); p.play(a.speed > 0.05 && !['carry', 'walk', 'lantern'].includes(a.anim) ? 'walk' : a.anim); p.setSpeed(a.speed);
-    p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
+    p.setRain(this.raining && this.inOpen(a)); p.setTalking((this.talkUntil.get(a.id) ?? 0) > this.clock); const active = game.store.state.player.house, near = a.house === null || a.house === active || a.house === game.mode.args.house;
     const cam = world.rig?.camera, distance = cam ? p.root.getWorldPosition(p.root.userData.at ??= p.root.position.clone()).distanceTo(cam.position) : 0; p.setDetail(near && distance < 45 ? 0 : distance < 22 ? 0 : 1); p.update(dt);
   }
   /**

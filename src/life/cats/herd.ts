@@ -2,6 +2,7 @@
  * Five cats, and what each would rather be doing. Runs with or without anything on screen.
  * The save only holds who trusts whom and where they were; everything else is made up as they go.
  */
+import { isWet, weatherAt } from '@/sim/weather';
 import type { Draw } from '@/content/cats/cats';
 import type { Game } from '@/core/game';
 import type { Cat, House, Id } from '@/core/types';
@@ -115,9 +116,17 @@ export class Herd implements CatService, CatWorld {
     if (spots.length) this.game.store.dispatch('sim.write', { apply: (s) => { for (const [id, spot] of spots) if (s.cats?.[id]) s.cats[id].spot = spot; } });
   }
 
+  private wet = false;
   /** Once a game minute: who has met whom, and the good it does to have a cat about. */
   minutePassed(): void {
     const c = this.people, s = this.game.store.state, day = s.clock.day;
+    const wet = isWet(s);
+    if (wet && !this.wet) for (const p of this.all.values()) {
+      const h = this.house(p.house), nav = h ? navOf(h) : null;
+      if (p.busy || p.waits || p.crossing || p.anim === 'jump' || (nav && nav.roomAt(p.x, p.z, nav.levelOf(p.y)))) continue;
+      p.interrupt(); p.asleep = false; p.anim = p.place ? 'sit' : 'stand'; p.doing = 'Taking the rain personally'; p.pause = this.rand() * 2;
+    }
+    this.wet = wet;
     if (!c) return;
     const good = new Map<Id, number>();
     for (const p of this.all.values()) {
@@ -191,7 +200,9 @@ export class Herd implements CatService, CatWorld {
   private spots(p: Puss, wake: number, house = p.house): Place[] {
     const h = this.house(house), t = this.minute(), here = p.world(), d = p.def, morning = t < 660, night = t < 360 || t > 1260;
     const list = h ? placesIn(h, navOf(h), t, this.rand) : placesOut(here, t, this.rand);
-    return list.filter((q) => this.free(p, q)).map((q) => {
+    // Cats and rain have never got on, and there is no sun to lie in under a cloud.
+    const sky = weatherAt(this.game.store.state), nav = h ? navOf(h) : null, dryAt = (q: Place) => (sky.cloud < 0.5 || q.draw !== 'sun') && (sky.rain < 0.12 || !!nav?.roomAt(q.at.x, q.at.z, nav.levelOf(q.at.y)));
+    return list.filter((q) => dryAt(q) && this.free(p, q)).map((q) => {
       const far = house === p.house ? Math.hypot(q.at.x - p.x, q.at.z - p.z) : 0;
       let n = CHARM[q.draw] + (d?.likes[q.draw] ?? 0) + (q.sleepy ? (1 - wake) * 10 : wake * 6) + this.rand() * 7 - far * (house ? 0.3 : 0.18) - (p.since(`draw:${q.draw}`) < 200 ? 5 : 0) - (p.since(`at:${q.item ?? q.draw}`) < 300 ? 4 : 0);
       if (q.draw === 'sun' && morning) n += 4;

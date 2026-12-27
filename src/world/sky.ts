@@ -5,10 +5,10 @@ import { EYE_ONLY } from './layers';
 /** Shared by the dome, the reflection map and the water, so all three agree about the sky. */
 export const skyUniforms = {
   uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() },
-  uSunDir: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Color() }, uNight: { value: 0 },
+  uSunDir: { value: new Vector3(0, 1, 0) }, uSunCol: { value: new Color() }, uNight: { value: 0 }, uCloud: { value: 0 },
 };
 export const SKY_GLSL = /* glsl */`
-uniform vec3 uZenith, uHorizon, uGlow, uSunDir, uSunCol; uniform float uNight;
+uniform vec3 uZenith, uHorizon, uGlow, uSunDir, uSunCol; uniform float uNight, uCloud;
 vec3 skyColour(vec3 d) {
   float h = max(d.y, 0.0);
   vec3 c = mix(uHorizon, uZenith, 1.0 - exp(-h * 3.4));
@@ -16,7 +16,7 @@ vec3 skyColour(vec3 d) {
   vec2 a = normalize(d.xz + 1e-4), b = normalize(uSunDir.xz + 1e-4);
   float side = 0.5 + 0.5 * dot(a, b);
   c = mix(c, uGlow, side * side * exp(-h * 5.0) * 0.55);
-  return c + uGlow * pow(max(dot(d, uSunDir), 0.0), 24.0) * 0.22 * (1.0 - uNight * 0.6);
+  return c + uGlow * pow(max(dot(d, uSunDir), 0.0), 24.0) * 0.22 * (1.0 - uNight * 0.6) * (1.0 - uCloud);
 }`;
 const HILL_RADIUS = 520;
 
@@ -40,13 +40,16 @@ export class Sky {
       side: BackSide, depthWrite: false, uniforms: skyUniforms, vertexShader,
       fragmentShader: `varying vec3 vDir; ${SKY_GLSL}
         float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+        float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(vec3(i, 1.0)), hash(vec3(i + vec2(1.0, 0.0), 1.0)), f.x), mix(hash(vec3(i + vec2(0.0, 1.0), 1.0)), hash(vec3(i + 1.0, 1.0)), f.x), f.y); }
         void main() {
           vec3 d = normalize(vDir), c = skyColour(d);
+          // Heavy cloud, seen from underneath: bands that crowd together towards the hills.
+          if (uCloud > 0.01) { vec2 q = d.xz / (max(d.y, 0.0) + 0.16) * vec2(1.1, 1.7); float n = soft(q) * 0.55 + soft(q * 2.1 + 5.0) * 0.3 + soft(q * 4.3 + 9.0) * 0.15; c *= mix(1.0, 0.72 + 0.56 * n, uCloud * smoothstep(-0.01, 0.12, d.y)); }
           float disc = dot(d, uSunDir);
           c += uSunCol * smoothstep(0.99955, 0.99975, disc) * mix(1.5, 4.0, uNight);
           // A few soft stars, one at most in each cell of the sky.
           vec3 q = d * 90.0, cell = floor(q); float s = hash(cell);
-          if (s > 0.965) { float r = length(fract(q) - 0.5); c += vec3(0.9, 0.92, 1.0) * smoothstep(0.16, 0.0, r) * (s - 0.965) * 22.0 * smoothstep(0.8, 1.0, uNight) * smoothstep(0.04, 0.3, d.y); }
+          if (s > 0.965) { float r = length(fract(q) - 0.5); c += vec3(0.9, 0.92, 1.0) * smoothstep(0.16, 0.0, r) * (s - 0.965) * 22.0 * smoothstep(0.8, 1.0, uNight) * (1.0 - uCloud) * smoothstep(0.04, 0.3, d.y); }
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -90,11 +93,11 @@ export class Sky {
     return m;
   }
 
-  set(d: Daylight): void {
-    const u = skyUniforms;
+  set(d: Daylight, cloud = 0, mist = 0): void {
+    const u = skyUniforms; u.uCloud.value = cloud;
     u.uZenith.value.copy(d.zenith); u.uHorizon.value.copy(d.horizon); u.uGlow.value.copy(d.glow); u.uSunDir.value.copy(d.sunDir); u.uNight.value = d.night;
-    u.uSunCol.value.copy(d.sun).multiplyScalar(Math.min(1, d.sunPower));
-    this.hillUniforms.uNear.value.copy(d.hillNear); this.hillUniforms.uFar.value.copy(d.hillFar); this.hillUniforms.uHaze.value.copy(d.horizon); this.hillUniforms.uMist.value = 0.32 * (1 - 0.75 * d.night);
+    u.uSunCol.value.copy(d.sun).multiplyScalar(Math.min(1, d.sunPower) * (1 - 0.94 * cloud));
+    this.hillUniforms.uNear.value.copy(d.hillNear); this.hillUniforms.uFar.value.copy(d.hillFar); this.hillUniforms.uHaze.value.copy(d.horizon); this.hillUniforms.uMist.value = 0.32 * (1 - 0.75 * d.night) + 0.5 * mist;
     this.bounce.copy(d.shallow).multiplyScalar(0.9); this.bounce.r = Math.max(0, this.bounce.r);
   }
   /** Redraw the reflection map. Takes a few milliseconds, so the caller spaces these out. */

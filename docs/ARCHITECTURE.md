@@ -37,6 +37,7 @@ Each folder in `src/life` is one part with a `LifePart` in its `index.ts`. `src/
 - **Somebody who is busy** has `mind.visit` set. Look at it before you send them anywhere.
 - **Screens** live in `src/ui/life`. `ui/extend.ts` is how they join in without editing anybody's screen: whole modes, panels, rows on the card when something is tapped, and pieces of the HUD. A HUD piece with a `low` number joins the stack in the bottom corner, lowest number first, so pieces never cover each other.
 - **Lantern Night** is `life/lantern`. `evening.ts` is the script of the night and works with no screen, `scene.ts` draws it, `people.ts` moves the cast. The count and the lanterns come from the `lantern` service in `net`, alone or with friends. Neighbours make 40 less one for each player, so everybody's lantern matters and nobody is ever stuck.
+- **Weather** is worked out from the save by `sim/weather.ts`: `weatherAt`, `isWet` and `forecast` can be asked anywhere. `life/weather` brings people in and times the lightning (`weather.lightning` on the bus), `world/weather.ts` draws it, and `audio/harbour.ts` plays it. `/?weather=dry|rain|storm` holds one kind, for pictures.
 
 ## Building rules
 `build/rules.ts` answers "may this go here?" with null or one plain sentence, `build/aim.ts` turns a finger into a place, and `build/tools` draws the crane and handles. All commands go through the same rules.

@@ -4,7 +4,7 @@ import type { Measures } from '../geom/rig';
 import { bell, num, step } from '../geom/vec';
 import { SIDES, WHEEL, type Arm, type Hand, type Poser, type Side } from './poser';
 
-export type Prop = 'book' | 'mug' | 'spoon' | 'bowl' | 'can' | 'rod' | 'box' | 'spanner' | 'cloth' | 'cane' | 'brush' | 'palette' | 'knitting' | 'squeezebox' | 'spyglass';
+export type Prop = 'book' | 'mug' | 'spoon' | 'bowl' | 'can' | 'rod' | 'box' | 'spanner' | 'cloth' | 'cane' | 'brush' | 'palette' | 'knitting' | 'squeezebox' | 'spyglass' | 'umbrella';
 export interface Ctx {
   m: Measures; /** Seconds in this clip. */ t: number; /** Seconds since the person appeared, for breathing. */ now: number;
   /** 0..1, different for everyone, so a crowd never moves together. */ seed: number;
@@ -176,5 +176,10 @@ export function pose(p: Poser, anim: Anim, c: Ctx): void {
   CLIPS[anim](p, c);
   if (c.cane && c.posture === 'stand' && !(anim in PROPS)) { p.touch('R', c.m.hip[0] + 0.13, CANE * c.m.k + 0.03, 0.12, { palm: 1.2, elbow: [0.6, -0.3, -0.8] }); p.hand('R', 'hold'); }
 }
+/** Poses that leave an arm free for an umbrella, whatever the legs are doing. */
+const FREE = new Set<Anim>(['idle', 'walk', 'talk', 'listen', 'think', 'laugh', 'wave', 'sad', 'point']);
+export const canShelter = (a: Anim): boolean => FREE.has(a);
+/** Held upright by the shoulder, in the hand a cane does not need. */
+export function shelter(p: Poser, c: Ctx): void { const k = c.m.k, y = c.m.chin[1] + p.hips.y - c.m.hip[1]; p.touch('L', 0.15 * k, y - 0.27 * k + 0.004 * sin(c.now * 1.7), p.hips.z + 0.2 * k, { palm: 0.1, wrist: 0.05, elbow: [0.7, -0.8, -0.2] }); p.hand('L', 'hold'); }
 export const CANE = 0.86;
 function caneWalk(p: Poser, c: Ctx): void { const cyc = strideLength(c.m, Math.max(0.12, c.speed), c.elder), u = (((c.way / cyc + 0.25) % 1) + 1) % 1, A = 0.3 * cyc, down = u < 0.64, z = down ? A - (u / 0.64) * 2 * A : num(-A, A, step(0.64, 1, u)); p.touch('R', c.m.hip[0] + 0.14, CANE * c.m.k + 0.03 + (down ? 0 : 0.04 * bell(u - 0.82, 0.18)), z * 0.8 + 0.1, { palm: 1.2, elbow: [0.6, -0.3, -0.8] }); p.hand('R', 'hold'); }

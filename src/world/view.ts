@@ -18,6 +18,9 @@ import { FrameWatch, LADDER, Pace, guessStep, stepFor } from './quality';
 import { DEFAULT_PITCH, DEFAULT_YAW, Rig } from './rig';
 import { Sky } from './sky';
 import { Water, type Hull } from './water';
+import { overcast, Rain } from './weather';
+import { DRY, type Weather } from '@/sim/weather';
+import '@/life/weather/contracts';
 
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
 interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number; loose?: { x: number; z: number; rot: number } }
@@ -32,7 +35,7 @@ export class WorldView implements WorldService {
   readonly renderer: WebGLRenderer;
   readonly rig = new Rig();
   night = 0;
-  private sky: Sky; private water: Water; private harbour: Harbour; private occlusion: Occlusion | null = null;
+  private sky: Sky; private water: Water; private harbour: Harbour; private rain: Rain; private air: Weather = { ...DRY }; private envCloud = 0; private occlusion: Occlusion | null = null;
   private sun = new DirectionalLight(); private fill = new HemisphereLight(); private lamps = Array.from({ length: LAMPS }, () => new PointLight(WARM, 0, 26, 1.35));
   private day = blank(); private minute: number; private envMinute = -1e4; private envAge = 1e4;
   private houses = new Map<Id, Moored>(); private seen: GameState['houses'] | null = null; private seenPlayer: Id | null = null;
@@ -54,10 +57,12 @@ export class WorldView implements WorldService {
     el.append(r.domElement);
     this.minute = s.clock.minute;
     this.focused = { id: s.player.house, cut: 'open' };
-    this.sky = new Sky(r); this.water = new Water(WALKWAYS); this.harbour = new Harbour(game.services.get('art'));
+    this.sky = new Sky(r); this.water = new Water(WALKWAYS); this.harbour = new Harbour(game.services.get('art')); this.rain = new Rain(this.water.mesh.material.uniforms);
     this.rig.camera.layers.enable(EYE_ONLY); this.sun.shadow.camera.layers.enable(SHADOW_ONLY);
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.035;
-    this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps, this.sky.group, this.water.mesh, this.harbour.group);
+    this.scene.add(this.sun, this.sun.target, this.fill, ...this.lamps, this.sky.group, this.water.mesh, this.harbour.group, this.rain.group);
+    // Anyone who has asked for less movement hears the thunder and is spared the flash.
+    this.offs.push(game.bus.on('weather.lightning', ({ far }) => { if (!game.store.state.settings.reduceMotion) { this.rain.strike(far, this.rig.shot.yaw); this.pace.stir(); } }));
     this.scene.matrixWorldAutoUpdate = false;
     this.rig.bounds = HARBOUR;
     this.gestures = new Gestures(this.rig, (x, y) => this.pick(x, y), () => this.handlers);
@@ -90,7 +95,7 @@ export class WorldView implements WorldService {
     const t = LADDER[step], size = SHADOW_SIZES[t.quality];
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.sun.shadow.radius = t.quality === 'low' ? 1.5 : 2.6;
-    this.water.setQuality(t.quality);
+    this.water.setQuality(t.quality); this.rain.setQuality(t.quality);
     if (t.ao && !this.occlusion) this.occlusion = new Occlusion(); else if (!t.ao && this.occlusion) { this.occlusion.dispose(); this.occlusion = null; }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, t.ratio));
     this.shadowReach = 0;
@@ -166,10 +171,10 @@ export class WorldView implements WorldService {
   /** Rafts rise and lean a very little, about their own middles. */
   private bob(dt: number): void {
     this.clock += dt;
-    const still = this.game.store.state.settings.reduceMotion || this.frozen;
+    const still = this.game.store.state.settings.reduceMotion || this.frozen, rough = 1 + 2.4 * this.air.wind;
     for (const { view, house, rest: tied, phase, loose } of this.houses.values()) {
       const rest = loose ? middleAt(loose, house.raft, tied.y) : tied;
-      const t = this.clock + phase * 3, on = still ? 0 : 1, g = view.group, hw = house.raft.w / 2, hd = house.raft.d / 2;
+      const t = this.clock + phase * 3, on = still ? 0 : rough, g = view.group, hw = house.raft.w / 2, hd = house.raft.d / 2;
       turn.setFromEuler(lean.set(on * 0.0011 * Math.sin(t * 0.61), rest.rot, on * 0.0009 * Math.sin(t * 0.47 + 1)));
       const c = Math.cos(rest.rot), s = Math.sin(rest.rot);
       mid.set(-hw, 0, -hd).applyQuaternion(turn);
@@ -271,17 +276,25 @@ export class WorldView implements WorldService {
   private light(dt: number): void {
     const clock = this.asIf ?? this.game.store.state.clock.minute;
     this.minute = this.frozen ? clock : followMinute(this.minute, clock, dt);
-    const d = daylightAt(this.minute, this.day);
+    const air = this.breathe(dt), d = overcast(daylightAt(this.minute, this.day), air, this.rain.flash);
     this.night = d.night; nightUniform.value = this.glow;
     this.sun.color.copy(d.sun); this.sun.intensity = d.sunPower;
     this.fill.color.copy(d.sky); this.fill.groundColor.copy(d.ground); this.fill.intensity = d.fill;
     this.renderer.toneMappingExposure = d.exposure;
-    this.sky.set(d); this.water.set(d); this.harbour.setNight(this.glow, d, this.rig.camera, this.staged?.dim);
+    this.sky.set(d, air.cloud, air.rain); this.water.set(d); this.water.weather(air.rain, air.wind); this.harbour.setNight(this.glow, d, this.rig.camera, this.staged?.dim);
     this.scene.environmentIntensity = d.env;
     this.envAge += dt;
-    const turned = Math.abs(this.minute - this.envMinute);
-    if (turned > 60 && this.frozen || turned > 4 && this.envAge > 1.5) { this.scene.environment = this.sky.bakeEnvironment(); this.envMinute = this.minute; this.envAge = 0; }
+    const turned = Math.abs(this.minute - this.envMinute) + Math.abs(air.cloud - this.envCloud) * 60;
+    if (turned > 60 && this.frozen || turned > 4 && this.envAge > 1.5) { this.scene.environment = this.sky.bakeEnvironment(); this.envMinute = this.minute; this.envCloud = air.cloud; this.envAge = 0; }
     this.placeShadow(); this.placeLamps(this.glow);
+    const shot = this.rig.shot, all = [...this.houses.values()].map((m) => ({ house: m.house, on: m.view.group as Object3D })), open = this.focused.cut === 'open' ? all.find((h) => h.house.id === this.focused.id) ?? null : null;
+    this.rain.update(dt, air, d, { x: shot.target[0], z: shot.target[2], distance: shot.distance, pixel: 2 * Math.tan(this.rig.camera.fov * Math.PI / 360) / this.height }, all, open, this.frozen);
+  }
+  /** The weather as shown, a step behind the weather as it is, so nothing in the sky ever snaps. */
+  private breathe(dt: number): Weather {
+    const to = this.game.services.find('weather')?.now() ?? DRY, k = this.frozen ? 1 : 1 - Math.exp(-dt * 0.9), a = this.air;
+    a.kind = to.kind; for (const n of ['rain', 'wind', 'cloud', 'storm'] as const) { a[n] += (to[n] - a[n]) * k; if (Math.abs(to[n] - a[n]) < 0.002) a[n] = to[n]; }
+    return a;
   }
   /** The shadow picture covers the house in focus while it is in view, otherwise the middle of the screen. */
   private placeShadow(): void {
@@ -375,7 +388,7 @@ export class WorldView implements WorldService {
   dispose(): void {
     this.unlisten(); this.sizer.disconnect(); this.offs.forEach((f) => f());
     for (const m of this.houses.values()) m.view.dispose();
-    this.sky.dispose(); this.water.dispose(); this.harbour.dispose(); this.occlusion?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.sky.dispose(); this.water.dispose(); this.harbour.dispose(); this.rain.dispose(); this.occlusion?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
 /** A raft's origin when its middle is at a point. */

@@ -67,11 +67,21 @@ const FRAGMENT = /* glsl */`
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
-uniform sampler2D uRipple, uMirrorMap; uniform vec3 uDeep, uShallow, uLamp, uShore; uniform float uTime, uSunPower;
+uniform sampler2D uRipple, uMirrorMap; uniform vec3 uDeep, uShallow, uLamp, uShore; uniform float uTime, uSunPower, uRain, uWind, uRainTime;
 uniform vec4 uHulls[${MAX_HULLS}]; uniform vec4 uHullTint[${MAX_HULLS}]; uniform vec4 uWalks[${MAX_WALKS}];
 varying vec3 vWorld; varying vec4 vMirror;
 
 float boxDistance(vec2 p, vec4 r) { vec2 d = abs(p - r.xy) - r.zw; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+
+float hash(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+/** Rings where drops land: which way the water tips (xy), and how bright the rim is. One ring at a time in each square. */
+vec3 rings(vec2 p, float size, float salt) {
+  vec2 cell = floor(p / size), at = p / size - cell; float life = uRainTime * 1.5 + hash(cell + salt) * 7.0, n = floor(life), age = fract(life);
+  if (hash(cell * 1.7 + n + salt) > 0.35 + 0.65 * uRain) return vec3(0.0);
+  vec2 off = at - (0.32 + 0.36 * vec2(hash(cell + n * 3.1 + salt), hash(cell.yx + n * 1.3 + salt))); float r = length(off), band = (r - age * 0.31) * 26.0;
+  float k = exp(-band * band * 0.5) * (1.0 - age) * smoothstep(0.0, 0.1, age);
+  return vec3(off / max(r, 0.01) * k, k);
+}
 
 void main() {
   vec3 toEye = cameraPosition - vWorld; float dist = length(toEye); vec3 V = toEye / dist; vec2 p = vWorld.xz;
@@ -84,6 +94,9 @@ void main() {
   vec4 broad = texture2D(uRipple, p * vec2(0.021, 0.034) + drift * 0.25);
   float far = smoothstep(14.0, 60.0, dist);
   vec2 slope = (a.rg - 0.5) * mix(0.42, 1.0, far) + (b.rg - 0.5) * mix(0.12, 0.7, far) + (broad.rg - 0.5) * 0.55;
+  slope *= 1.0 + 0.85 * uWind;
+  vec3 rain = vec3(0.0);
+  if (uRain > 0.01 && dist < 75.0) { rain = (rings(p, 0.62, 1.0) + rings(p + 0.31, 0.47, 5.0)) * uRain * smoothstep(75.0, 25.0, dist); slope += rain.xy * 0.5; }
   float height = (a.b - 0.5) * 0.9 + (b.b - 0.5) * 0.4 + (broad.b - 0.5) * 0.7;
   float calm = 0.9 + 0.7 * (broad.b - 0.5);
   vec3 N = normalize(vec3(-slope.x * 0.62 * calm, 1.0, -slope.y * 0.62 * calm));
@@ -119,6 +132,7 @@ void main() {
   // Now and then a ripple tips far enough to show the sky instead, breaking pictures into bands.
   m *= 1.0 - 0.75 * smoothstep(0.52, 0.72, 0.5 + slope.y * 0.75 + height * 0.2) * smoothstep(0.75, 0.35, flatFacing);
   m.a *= step(cameraPosition.y, ${MAP_HEIGHT.toFixed(1)});
+  m *= 1.0 - 0.45 * uRain;
   seen = m.a; mirror = mix(sky, m.rgb / max(m.a, 0.02), m.a);
 #elif MIRROR == 1
   // No second drawing of the scene: bounce the ray off a coloured box where each house stands.
@@ -150,6 +164,13 @@ void main() {
   // A thin bright line where water meets a hull.
   colour += sky * (1.0 - smoothstep(0.02, 0.09, abs(hull - 0.03 - height * 0.05))) * 0.08;
 
+  colour += sky * rain.z * 0.16;
+  // In a blow the crests break, a little, away from the shelter of the hulls.
+  if (uWind > 0.3) {
+    float crest = texture2D(uRipple, p * vec2(0.07, 0.15) + drift * 1.6).b * 0.6 + a.b * 0.4, torn = texture2D(uRipple, p * vec2(0.9, 1.4) - drift * 2.0).b;
+    colour = mix(colour, uHorizon * 0.95, smoothstep(0.66, 0.80, crest + (torn - 0.5) * 0.22) * smoothstep(0.3, 1.0, uWind) * smoothstep(0.6, 4.0, min(hull, side)) * 0.5);
+  }
+
   // Sun or moon on the ripples.
   vec3 H = normalize(uSunDir + V);
   colour += uSunCol * uSunPower * shade * pow(max(dot(N, H), 0.0), 420.0) * mix(1.1, 3.0, uNight);
@@ -170,7 +191,7 @@ export class Water {
   constructor(walks: { x0: number; z0: number; x1: number; z1: number }[]) {
     const uniforms = {
       ...UniformsUtils.clone(UniformsLib.lights), ...skyUniforms, uRipple: { value: rippleTile() }, uMirrorMap: { value: null }, uMirror: { value: new Matrix4() },
-      uDeep: { value: new Color() }, uShallow: { value: new Color() }, uShore: { value: new Color() }, uLamp: { value: new Color('#ffce8a').multiplyScalar(2.2) }, uTime: { value: 0 }, uSunPower: { value: 1 },
+      uDeep: { value: new Color() }, uShallow: { value: new Color() }, uShore: { value: new Color() }, uLamp: { value: new Color('#ffce8a').multiplyScalar(2.2) }, uTime: { value: 0 }, uRainTime: { value: 0 }, uRain: { value: 0 }, uWind: { value: 0 }, uSunPower: { value: 1 },
       uHulls: { value: Array.from({ length: MAX_HULLS }, () => new Vector4(0, 1e5, 1, 1)) }, uHullTint: { value: Array.from({ length: MAX_HULLS }, () => new Vector4()) },
       uWalks: { value: Array.from({ length: MAX_WALKS }, (_, i) => { const w = walks[i]; return w ? new Vector4((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2, (w.z1 - w.z0) / 2) : new Vector4(0, 1e5, 1, 1); }) },
     };
@@ -202,7 +223,8 @@ export class Water {
     }
   }
   set(d: Daylight): void { const u = this.mesh.material.uniforms; u.uDeep.value.copy(d.deep); u.uShallow.value.copy(d.shallow); u.uShore.value.copy(d.hillNear).lerp(d.hillFar, 0.5); u.uSunPower.value = Math.min(1, d.sunPower / 4); }
-  advance(dt: number): void { const u = this.mesh.material.uniforms; u.uTime.value = (u.uTime.value + dt) % 3600; }
+  weather(rain: number, wind: number): void { const u = this.mesh.material.uniforms; u.uRain.value = rain; u.uWind.value = wind; }
+  advance(dt: number): void { const u = this.mesh.material.uniforms; u.uTime.value = (u.uTime.value + dt * (1 + 1.1 * u.uWind.value)) % 3600; u.uRainTime.value = (u.uRainTime.value + dt) % 600; }
 
   /** Draw the scene upside down into a small picture. The first picture taken in a frame also redraws the shadows, if they are due. */
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number): void {

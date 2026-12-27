@@ -11,6 +11,7 @@ import { travel } from './moves';
 import { navOf } from './nav';
 import { NEEDS, want } from './needs';
 import { EVERYDAY, factor, sleepOf, type Pastime } from './quirks';
+import { isWet } from './weather';
 
 export const bedtime = (c: Ctx, m: Mind): [number, number] => sleepOf(m.fx, resident(c, m.id)?.body.age === 'child');
 const isBedtime = (c: Ctx, m: Mind): boolean => within(c.minute(), ...bedtime(c, m));
@@ -91,10 +92,11 @@ const value = (r: { needs: Record<NeedId, number> }, gives: Partial<Record<NeedI
 function leisure(c: Ctx, m: Mind): Script | null {
   const r = resident(c, m.id)!, nav = navFor(c, m), t = c.now(), since = (k: string) => t - (m.recent.get(k) ?? -1e6);
   const here = nav?.nearest(m.perch ?? m.actor, m.wheels, 1.2), area = here && nav ? nav.areaOf(here, m.wheels) : 0;
-  const options: { score: number; go: () => Script | null }[] = [];
+  // Nobody starts anything out on deck in the rain.
+  const wet = isWet(c.game.store.state), options: { score: number; go: () => Script | null }[] = [];
   for (const { it, use } of usesHere(c, m, (u, i) => u.anim !== 'sleep' && u.anim !== 'eat' && !(u.anim === 'wash' && itemDefs.find(i.def)?.category === 'bathroom'))) {
     const box = nav?.boxes.get(it.id);
-    if (!box || (it.at.kind === 'room' && !nav!.roomReachable(it.at.id, area, m.wheels))) continue;
+    if (!box || (wet && it.at.kind !== 'room') || (it.at.kind === 'room' && !nav!.roomReachable(it.at.id, area, m.wheels))) continue;
     const like = m.fx.reduce((n, f) => n + (f.likes?.[use.anim] ?? 0), 0), far = Math.hypot(box.x - m.actor.x, box.z - m.actor.z);
     const stale = (since(slotKey(m.actor.house, it.id, use.id)) < 240 ? 9 : 0) + (since(use.anim) < 120 ? 6 : since(use.anim) < 240 ? 2 : 0);
     // The spot somebody made for them is where they would rather be.
@@ -105,7 +107,7 @@ function leisure(c: Ctx, m: Mind): Script | null {
     });
   }
   const minute = c.minute(), add = (p: Pastime, own: boolean) => {
-    if (!within(minute, p.from ?? 0, p.to ?? 1441)) return;
+    if (!within(minute, p.from ?? 0, p.to ?? 1441) || (wet && (p.where === 'edge' || p.where === 'deck'))) return;
     options.push({ score: value(r, p.gives, p.minutes) + (own ? 5 : 1) + c.rand() * 7 - (since(p.doing) < 300 ? 10 : 0), go: () => { const at = placeFor(c, m, p.where); return at && potter(c, m, p, at); } });
   };
   for (const f of m.fx) for (const p of f.pastimes ?? []) add(p, true);
