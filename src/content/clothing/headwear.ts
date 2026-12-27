@@ -76,13 +76,13 @@ garments.add(
 );
 /** Soft loops of cloth round the neck. */
 export function cowl(t: Tailor, r: number, loops: number, ink: Ink, off: number): void {
-  const N = 28, lo = (a: number): V3 => t.torso(t.row(1.1), (a / (Math.PI * 2)) * 36 | 0).p, { k } = t.m;
+  const N = t.n(28, 18), M = t.n(7, 5), lo = (a: number): V3 => t.torso(t.row(1.1), (a / (Math.PI * 2)) * 36 | 0).p, { k } = t.m;
   for (let j = 0; j < loops; j++) {
     const rows: V3[][] = [], up = (loops - 1 - j) * r * 0.62, out = off + j * r * 0.34;
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * Math.PI * 2, f = (a / (Math.PI * 2)) * 36, i0 = Math.floor(f) % 36, p = lo(a), q = t.torso(t.row(1.1), i0 + 1).p, u = f - Math.floor(f), c: V3 = [num(p[0], q[0], u), num(p[1], q[1], u), num(p[2], q[2], u)], d: V3 = [Math.sin(a), 0, Math.cos(a)], sag = 0.012 * k * Math.cos(a) * j;
       const o: V3 = [c[0] + d[0] * (out + r * 0.25), t.m.pit + 0.032 * k + up - sag + 0.018 * k * -Math.cos(a), c[2] + d[2] * (out + r * 0.3) + 0.004]; const thick = r * (0.52 + 0.06 * Math.sin(a * 3 + j * 2));
-      rows.push(Array.from({ length: 8 }, (_, m) => { const b = (m / 7) * Math.PI * 2, rr = thick * (1 + 0.07 * Math.sin(b * 3 + a * 4 + j)); return [o[0] + d[0] * Math.cos(b) * rr, o[1] + Math.sin(b) * rr * 0.92, o[2] + d[2] * Math.cos(b) * rr] as V3; }));
+      rows.push(Array.from({ length: M + 1 }, (_, m) => { const b = (m / M) * Math.PI * 2, rr = thick * (1 + 0.07 * Math.sin(b * 3 + a * 4 + j)); return [o[0] + d[0] * Math.cos(b) * rr, o[1] + Math.sin(b) * rr * 0.92, o[2] + d[2] * Math.cos(b) * rr] as V3; }));
     }
     t.grid(rows, () => [[B.neck, 0.55], [B.chest, 0.45]], ink, true);
   }

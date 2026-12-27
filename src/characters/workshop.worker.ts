@@ -3,8 +3,7 @@ import type { Resident } from '@/core/types';
 import { buildPerson } from './geom/person';
 import { simplify } from './geom/simple';
 import { buffers, pack, type Packed } from './pack';
-
-import.meta.glob(['../content/clothing/*.ts', '../content/people/hair.ts', '../content/people/aids.ts'], { eager: true });
+import './stock';
 
 export interface Order { key: string; who: Resident }
 export interface Made { key: string; parts?: { key: string; geometry: Packed }[]; simple?: Packed }

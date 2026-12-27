@@ -11,7 +11,7 @@ import { itemSet, roomSet, styleSet } from './scenes';
 
 interface Frame { w: number; h: number; yaw: number; pitch: number; /** Look only at this part of it. */ crop?: Box3; ground?: string; margin?: number }
 interface Drawing { object: Object3D; frame: Frame; tidy?(): void }
-interface Job { key: string; make(): Drawing | string | Promise<Drawing>; done(url: string): void; fail(e: unknown): void }
+interface Job { key: string; wanted: (() => boolean)[]; make(): Drawing | string | Promise<Drawing>; done(url: string): void; fail(e: unknown): void }
 
 /**
  * Draws pictures for tiles and portraits. It has a small renderer of its own: the tiles are a
@@ -19,14 +19,16 @@ interface Job { key: string; make(): Drawing | string | Promise<Drawing>; done(u
  * mid-frame. One picture per animation frame, shaders compiled in the background first.
  */
 export function createThumbs(art: ArtService, characters: () => CharacterService | undefined): ThumbService {
-  const cache = new Map<string, Promise<string>>(), queue: Job[] = [];
+  const cache = new Map<string, Promise<string>>(), queue: Job[] = [], always = () => true;
   let studio: Studio | null = null, busy = false;
 
   const next = (): void => {
-    const job = queue.shift();
+    let job = queue.shift();
+    // Tiles that have scrolled away, or changed colour since, lose their place.
+    while (job && !job.wanted.some((w) => w())) { cache.delete(job.key); job.fail(new Error('No longer wanted')); job = queue.shift(); }
     if (!job) { busy = false; return; }
     busy = true;
-    requestAnimationFrame(() => void run(job).finally(next));
+    const now = job; requestAnimationFrame(() => void run(now).finally(next));
   };
   const run = async (job: Job): Promise<void> => {
     try {
@@ -36,10 +38,10 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
       job.done(await studio.shoot(made.object, made.frame)); made.tidy?.();
     } catch (e) { cache.delete(job.key); job.fail(e); }
   };
-  const ask = (key: string, make: Job['make']): Promise<string> => {
+  const ask = (key: string, make: Job['make'], wanted: () => boolean = always): Promise<string> => {
     const hit = cache.get(key);
-    if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-    const p = new Promise<string>((done, fail) => { queue.push({ key, make, done, fail }); if (!busy) next(); });
+    if (hit) { queue.find((j) => j.key === key)?.wanted.push(wanted); cache.delete(key); cache.set(key, hit); return hit; }
+    const p = new Promise<string>((done, fail) => { queue.push({ key, wanted: [wanted], make, done, fail }); if (!busy) next(); });
     cache.set(key, p);
     if (cache.size > 700) { const [old, was] = cache.entries().next().value!; cache.delete(old); was.then((u) => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {}); }
     return p;
@@ -57,11 +59,11 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
   const box = (x: number, y0: number, y1: number, z = 0.12) => new Box3(new Vector3(-x, y0, -z), new Vector3(x, y1, z));
 
   return {
-    item: (def, look) => ask(stamped(`i|${def}|${JSON.stringify(look)}`), () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } })),
-    room: (def) => ask(`r|${def}`, () => ({ object: roomSet(art, def), frame: { w: 400, h: 300, yaw: 38, pitch: 33, margin: 0.97 } })),
-    portrait: (r) => ask(stamped(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`),
-      () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (crown) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.23, crown - 0.42, crown + 0.06), margin: 1 }))),
-    style: (kind, def, look) => ask(stamped(`s|${kind}|${def}|${JSON.stringify(look)}`), () => {
+    item: (def, look, wanted) => ask(stamped(`i|${def}|${JSON.stringify(look)}`), () => ({ object: itemSet(art, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: 24 } }), wanted),
+    room: (def, wanted) => ask(`r|${def}`, () => ({ object: roomSet(art, def), frame: { w: 400, h: 300, yaw: 38, pitch: 33, margin: 0.97 } }), wanted),
+    portrait: (r, wanted) => ask(stamped(`p|${r.id}|${JSON.stringify([r.body, r.hair, r.beard, r.outfits[r.wearing] ?? r.outfits.everyday, r.tint])}`),
+      () => person({ ...r, aids: r.aids.filter((a) => aids.find(a.def)?.kind === 'hearing') }, (crown) => ({ w: 256, h: 256, yaw: 10, pitch: 3, ground: hexOf(r.tint), crop: box(0.23, crown - 0.42, crown + 0.06), margin: 1 })), wanted),
+    style: (kind, def, look, wanted) => ask(stamped(`s|${kind}|${def}|${JSON.stringify(look)}`), () => {
       if (kind === 'print') return art.printImage(def, look.c[0], look.c[1], 160);
       const own = thumbStyles.get(kind)?.(def, look, art);
       if (own) return { object: own, frame: { w: 320, h: 320, yaw: 28, pitch: 20 } };
@@ -77,7 +79,7 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
       }
       if (/window|door|opening/.test(kind)) return { object: art.toObject(art.drawOpening(def, look, 0.12, 0).parts), frame: { w: 320, h: 320, yaw: 22, pitch: 10 } };
       return { object: styleSet(art, kind, def, look), frame: { w: 320, h: 320, yaw: 28, pitch: /floor|deck/.test(kind) ? 34 : 20 } };
-    }),
+    }, wanted),
   };
 }
 

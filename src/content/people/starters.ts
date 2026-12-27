@@ -36,6 +36,6 @@ export const PEOPLE: Record<string, Resident> = Object.fromEntries([
     hair: { def: 'hair-bob', look: look('hairblack') }, tint: 'sky', voice: 'voice-bright', job: 'band', hobby: 'music', quirks: ['night-owl', 'show-off', 'magpie'],
     everyday: { dress: piece('dress-slip', 'red', 'red', 'red'), shoes: piece('shoes-loafers', 'navy', 'navy', 'navy') } }),
   make('pip', 'Pip', 'she', { skin: 'skin5', age: 'child', height: 0.5, face: { eyeSize: 0.6, cheeks: 0.65, ears: 0.62 } }, {
-    hair: { def: 'hair-ponytail', look: look('hairdark') }, tint: 'lilac', voice: 'voice-small', hobby: 'shells', quirks: ['splasher', 'magpie', 'cat-person'],
+    hair: { def: 'hair-ponytail', look: look('hairdark', 'hairdark', 'red') }, tint: 'lilac', voice: 'voice-small', hobby: 'shells', quirks: ['splasher', 'magpie', 'cat-person'],
     everyday: { top: piece('top-tee', 'rose', 'rose', 'rose'), legs: piece('legs-shorts', 'blue', 'blue', 'blue'), shoes: piece('shoes-trainers', 'white', 'white', 'white') } }),
 ].map((r) => [r.id, r]));
