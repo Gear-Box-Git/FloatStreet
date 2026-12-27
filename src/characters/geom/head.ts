@@ -10,24 +10,24 @@ import { bell, curve, mix, num, pm, sat, step, type V3 } from './vec';
  * then scaled. Loops of edges run round the eyes and mouth so lids close and lips move cleanly.
  * Every expression is the same head built again with different muscle settings, so nothing can drift apart.
  */
-export interface FaceHandle { id: string; name: string; /** Where to pull, in shares of head height from the chin. x is mirrored. */ at: V3; /** Screen direction that raises the value. */ pull: [number, number] }
+export interface FaceHandle { id: string; name: string; /** Where to pull, in shares of head height from the chin. x is mirrored. */ at: V3; /** Which way to pull to raise the value, on the head: x out to the side, y up, z forward. */ pull: V3 }
 const at = (x: number, y: number, z: number): V3 => [x / 24, y / 24, z / 24];
 export const FACE_HANDLES: FaceHandle[] = [
-  { id: 'jaw', name: 'Jaw width', at: at(5.8, 3.6, 4), pull: [1, 0] },
-  { id: 'chin', name: 'Chin length', at: at(0, 0.6, 8.6), pull: [0, -1] },
-  { id: 'chinDepth', name: 'Chin forward', at: at(0, 1.8, 9.4), pull: [1, 0] },
-  { id: 'cheeks', name: 'Cheeks', at: at(4.6, 8.4, 7.4), pull: [1, 0] },
-  { id: 'noseLength', name: 'Nose length', at: at(0, 7.6, 11), pull: [0, -1] },
-  { id: 'noseWidth', name: 'Nose width', at: at(1.4, 7.8, 9.8), pull: [1, 0] },
-  { id: 'noseBridge', name: 'Nose bridge', at: at(0, 10.6, 10), pull: [1, 0] },
-  { id: 'brow', name: 'Brow height', at: at(3.2, 13.7, 8.6), pull: [0, 1] },
-  { id: 'browWeight', name: 'Brow thickness', at: at(1.6, 13.4, 9), pull: [0, 1] },
-  { id: 'eyeSize', name: 'Eye size', at: at(3.2, 11.9, 8.2), pull: [0, 1] },
-  { id: 'eyeGap', name: 'Eye spacing', at: at(1.7, 11, 8.2), pull: [1, 0] },
-  { id: 'eyeTilt', name: 'Eye slant', at: at(4.8, 11.1, 7.2), pull: [0, 1] },
-  { id: 'lips', name: 'Lip fullness', at: at(0, 3.9, 9.8), pull: [0, -1] },
-  { id: 'mouth', name: 'Mouth width', at: at(2.4, 4.7, 8.8), pull: [1, 0] },
-  { id: 'ears', name: 'Ears', at: at(8, 11.4, 0), pull: [1, 0] },
+  { id: 'jaw', name: 'Jaw width', at: at(5.8, 3.6, 4), pull: [1, 0, 0] },
+  { id: 'chin', name: 'Chin length', at: at(0, 0.6, 8.6), pull: [0, -1, 0] },
+  { id: 'chinDepth', name: 'Chin forward', at: at(0, 1.8, 9.4), pull: [0, 0, 1] },
+  { id: 'cheeks', name: 'Cheeks', at: at(4.6, 8.4, 7.4), pull: [1, 0, 0] },
+  { id: 'noseLength', name: 'Nose length', at: at(0, 7.6, 11), pull: [0, -1, 0] },
+  { id: 'noseWidth', name: 'Nose width', at: at(1.4, 7.8, 9.8), pull: [1, 0, 0] },
+  { id: 'noseBridge', name: 'Nose bridge', at: at(0, 10.6, 10), pull: [0, 0, 1] },
+  { id: 'brow', name: 'Brow height', at: at(3.2, 13.7, 8.6), pull: [0, 1, 0] },
+  { id: 'browWeight', name: 'Brow thickness', at: at(1.6, 13.4, 9), pull: [0, 1, 0] },
+  { id: 'eyeSize', name: 'Eye size', at: at(3.2, 11.9, 8.2), pull: [0, 1, 0] },
+  { id: 'eyeGap', name: 'Eye spacing', at: at(1.7, 11, 8.2), pull: [1, 0, 0] },
+  { id: 'eyeTilt', name: 'Eye slant', at: at(4.8, 11.1, 7.2), pull: [0, 1, 0] },
+  { id: 'lips', name: 'Lip fullness', at: at(0, 3.9, 9.8), pull: [0, -1, 0] },
+  { id: 'mouth', name: 'Mouth width', at: at(2.4, 4.7, 8.8), pull: [1, 0, 0] },
+  { id: 'ears', name: 'Ears', at: at(8, 11.4, 0), pull: [1, 0, 0] },
 ];
 
 export const EXPRESSIONS = ['blinkL', 'blinkR', 'squint', 'smile', 'frown', 'oo', 'grin', 'browUp', 'browSad', 'browCross', 'wide'] as const;

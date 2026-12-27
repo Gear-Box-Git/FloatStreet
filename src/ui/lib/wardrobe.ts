@@ -1,3 +1,4 @@
+import { covering } from '@/characters/contracts';
 import type { ClothingLayer, Look, Occasion, Outfit, Resident, WornPiece } from '@/core/types';
 import { clothing, cloneLook, type ClothingDef, type Customisable } from '@/data/defs';
 
@@ -48,4 +49,16 @@ export function dye(was: Look, now: Look): Look {
 /** A new cut keeps the hair colour, because it is still their hair, but brings its own tie, beads or ring. */
 export function newCut(def: Customisable, was: Look): Look {
   const l = cloneLook(def.look); l.c = [was.c[0], was.c[1], def.parts[2] === def.parts[1] ? was.c[1] : l.c[2]]; return l;
+}
+
+const KIT: Partial<Record<Occasion, string[]>> = { sleep: ['top-pyjama', 'legs-pyjamas', 'shoes-slippers'], swim: ['top-rash', 'legs-swim', 'shoes-sandals'], cold: ['coat-duffle', 'hat-bobble', 'scarf-knit'] };
+/** Pyjama colours, so a household does not look like a team. */
+const NIGHT = ['mist', 'blush', 'sage', 'lilac', 'lemon', 'sky', 'peach'];
+/** A first outfit for an occasion. Head coverings stay on, and so do glasses, except in bed. */
+export function startOutfit(r: Resident, to: Occasion): Outfit {
+  const usual: Outfit = JSON.parse(JSON.stringify(r.outfits.everyday ?? {})), kit = KIT[to]; if (!kit) return usual;
+  const covered = covering(usual.hat?.def), out: Outfit = to === 'cold' ? usual : { ...(covered ? { hat: usual.hat } : {}), ...(usual.glasses && to !== 'sleep' ? { glasses: usual.glasses } : {}) };
+  for (const id of kit) { const c = clothing.find(id); if (c && !c.locked && !(c.layer === 'hat' && covered)) out[c.layer] = fresh(id); }
+  if (to === 'sleep') { const c = NIGHT[[...r.id].reduce((n, x) => n + x.charCodeAt(0), 0) % NIGHT.length]; for (const l of ['top', 'legs'] as const) if (out[l]) out[l].look.c[0] = c; }
+  return out;
 }

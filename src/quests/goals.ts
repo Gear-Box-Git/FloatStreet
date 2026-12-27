@@ -27,9 +27,9 @@ export function nearWindow(h: House, it: PlacedItem, reach: number): boolean {
     return Math.hypot(w.x0 + (w.x1 - w.x0) * t - p.x, w.z0 + (w.z1 - w.z0) * t - p.z) < reach;
   }));
 }
-export const worn = (s: Readonly<GameState>, who: Id, layer: ClothingLayer): WornPiece | undefined => { const r = s.residents[who]; return (r?.outfits[r.wearing] ?? r?.outfits.everyday)?.[layer]; };
-/** Everything they have on. An outfit for an occasion takes the place of everyday clothes, as it does on screen. */
-export const outfitOf = (s: Readonly<GameState>, who: Id): Outfit => { const r = s.residents[who]; return r?.outfits[r.wearing] ?? r?.outfits.everyday ?? {}; };
+export const worn = (s: Readonly<GameState>, who: Id, layer: ClothingLayer): WornPiece | undefined => outfitOf(s, who)[layer];
+/** Everything they have on. An outfit for an occasion takes the place of everyday clothes, as it does on screen. People at home put pyjamas on by themselves, so theirs never count, or a favour could finish itself at bedtime. */
+export const outfitOf = (s: Readonly<GameState>, who: Id): Outfit => { const r = s.residents[who]; return (r?.wearing === 'sleep' && s.houses[r.home]?.owner === 'player' ? undefined : r?.outfits[r.wearing]) ?? r?.outfits.everyday ?? {}; };
 export { colourWord };
 
 /** A goal made of parts, done when all are. The hint is the first one still missing. */
@@ -181,6 +181,13 @@ export const freshPieces = (s: Readonly<GameState>, quest: string, who: Id, when
   const was = listed(s, quest, key);
   return Object.entries(outfitFor(s, who, when) ?? {}).flatMap(([k, p]) => (p && !was.has(pieceSign(k, p)) ? [{ ...p, layer: k as ClothingLayer }] : []));
 };
+/** Everything a household owns, whichever outfit it is in, so that changing for work or meeting somebody new is not mistaken for designing. */
+export const noteWardrobes = (quest: string, who: (s: Readonly<GameState>) => Resident[]): Effect => remember(quest, 'wardrobes', (s) => who(s).flatMap((r) => [`${r.id}:`, ...Object.values(r.outfits).flatMap((o) => pieceSigns(o).map((p) => `${r.id}:${p}`))]).join('|'));
+/** Did the player make this piece for them since? Never true of somebody who has moved in since. */
+export function madeFor(s: Readonly<GameState>, quest: string, who: Id, layer: ClothingLayer, piece: WornPiece): boolean {
+  if (varsOf(s, quest).wardrobes === undefined) return true; // a favour begun before this was noted
+  const was = listed(s, quest, 'wardrobes'); return was.has(`${who}:`) && !was.has(`${who}:${pieceSign(layer, piece)}`);
+}
 /** Is there a clear circle of floor this many metres across? Rugs are fine to dance on. */
 export function clearing(h: House, place: Id | 'deck', across: number): boolean {
   const deck = place === 'deck', r = deck ? { x: 0, z: 0, w: h.raft.w, d: h.raft.d } : roomRect(h.rooms[place]), half = across / 2;

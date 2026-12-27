@@ -83,7 +83,10 @@ export function Scroll({ children, class: c, reset }: { children: ComponentChild
     el.addEventListener('scroll', check, { passive: true }); check();
     return () => { ro.disconnect(); el.removeEventListener('scroll', check); };
   });
-  useEffect(() => { const el = ref.current!; el.scrollTop = 0; for (const s of el.querySelectorAll('.tiles.strip')) s.scrollLeft = 0; }, [reset]);
+  useEffect(() => { const el = ref.current!; el.scrollTop = 0; 
+    // Shelves are long, so each opens at the piece in use.
+    for (const s of el.querySelectorAll<HTMLElement>('.tiles.strip')) { const on = s.querySelector<HTMLElement>('[aria-pressed=true]'); s.scrollLeft = on ? on.offsetLeft - s.offsetLeft - (s.clientWidth - on.offsetWidth) / 2 : 0; }
+  }, [reset]);
   return <div ref={ref} class={`scroll ${more ? 'has-more' : ''} ${c ?? ''}`}>{children}</div>;
 }
 

@@ -69,11 +69,12 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
       if (own) return { object: own, frame: { w: 320, h: 320, yaw: 28, pitch: 20 } };
       const cloth = clothing.find(def), hair = hairs.find(def), aid = aids.find(def);
       if (cloth || hair || aid) {
-        const outfit: Outfit = cloth ? { [cloth.layer]: { def, look } } : {};
+        const plain = (id: string) => ({ def: id, look: clothing.get(id).look }), outfit: Outfit = cloth ? { [cloth.layer]: { def, look } } : aid ? { top: plain('top-tee'), legs: plain('legs-jeans'), shoes: plain('shoes-trainers') } : {};
         const r: Resident = { ...MODEL, hair: hair?.kind === 'hair' ? { def, look } : { def: hairs.all().find((h) => h.kind === 'hair' && /crop|short/.test(h.id))?.id ?? def, look: { c: ['hairdark', 'hairdark', 'hairdark'], print: null, shape: {} } }, ...(hair?.kind === 'beard' ? { beard: { def, look } } : {}), aids: aid ? [{ def, look }] : [], outfits: { everyday: outfit } };
         return person(r, (H) => {
           const part = cloth?.layer ?? (aid ? 'dress' : 'hat');
           const [x, a, b] = part === 'hat' || part === 'glasses' || part === 'scarf' ? [0.22, H - 0.36, H + 0.08] : part === 'top' || part === 'coat' ? [0.34, H * 0.42, H * 0.92] : part === 'legs' ? [0.28, 0, H * 0.62] : part === 'shoes' ? [0.18, 0, H * 0.16] : [0.42, 0, H + 0.1];
+          if (aid?.kind === 'hearing') return { w: 320, h: 320, yaw: 68, pitch: 4, crop: box(0.1, H - 0.23, H - 0.03) };
           return { w: 320, h: 320, yaw: 18, pitch: part === 'shoes' ? 28 : 6, crop: box(x, a, b) };
         });
       }

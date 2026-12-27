@@ -2,14 +2,18 @@ import { BufferAttribute, Color, DirectionalLight, Group, HemisphereLight, Mesh,
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { ArtService, Kit } from '@/art/contracts';
 import type { Game } from '@/core/game';
-import type { Resident } from '@/core/types';
+import type { ClothingLayer, Resident } from '@/core/types';
 import { look } from '@/data/palette';
 import type { DressingRoom } from './contracts';
+import { FACE_HANDLES, headSurf } from './geom/head';
 import { outfitOf } from './geom/person';
+import { B, makeRig, measure } from './geom/rig';
 import { Person } from './view';
 import { looksKey, ready } from './workshop';
 
 const WALL = -1.45, GLASS = { w: 0.92, y0: 0.12, y1: 2.2 }, FOV = 26;
+/** The tallest anybody gets, so that a view this size suits everyone. */
+const TALL = 1.95;
 type Focus = Parameters<DressingRoom['focus']>[0];
 
 /** The room itself: teal wall, open wardrobes, a round rug, and a mirror that is really a window onto a second, back-to-front room. */
@@ -59,21 +63,22 @@ export function dressingScene(art: ArtService): Scene {
 export class Dressing implements DressingRoom {
   private scene: Scene | null = null; private camera = new PerspectiveCamera(FOV, 1, 0.1, 40); private person: Person | null = null; private mirrored: Group | null = null;
   private open = false; private yaw = 0.18; private wantYaw = 0.18; private on: Focus = 'whole'; private eye = new Vector3(0, 1.2, 6); private aim = new Vector3(0, 0.9, 0); private fresh = true;
-  private hatless = false; private bared: { from: Resident; to: Resident } | null = null;
-  private who: string | null = null; private key = ''; private pieces = ''; private rest = 0; private cost = 0; private react = 0; private offs: (() => void)[] = [];
-  constructor(private game: Game) { this.offs.push(game.bus.on('mode.changed', (e) => { if (e.to === 'dress') this.enter(); else if (this.open) this.leave(); })); }
+  private who: string | null = null; private key = ''; private pieces = ''; private rest = 0; private cost = 0; private react = 0; private walking = 0; private dots: { of: string; at: Vector3[]; middle: Vector3; tall: number } | null = null; private offs: (() => void)[] = [];
+  private off: ClothingLayer[] = []; private bared: { from: Resident; off: ClothingLayer[]; to: Resident } | null = null;
+  constructor(private game: Game) { this.offs.push(game.bus.on('mode.changed', (e) => { if (e.to === 'dress' || e.to === 'create') this.enter(); else if (this.open) this.leave(); })); }
 
   private resident(): Resident | undefined {
     const s = this.game.store.state, r = s.residents[this.game.mode.args.resident ?? s.player.active] ?? s.residents[s.player.active], o = r && outfitOf(r);
-    if (!this.hatless || !o?.hat) return r;
+    if (!o || !this.off.some((l) => o[l])) return r;
     // Kept, so the looks are only compared when something really changed.
-    if (this.bared?.from !== r) { const { hat: _, ...rest } = o; this.bared = { from: r, to: { ...r, outfits: { ...r.outfits, [r.wearing]: rest } } }; }
+    if (this.bared?.from !== r || this.bared.off !== this.off) { const rest = { ...o }; for (const l of this.off) delete rest[l]; this.bared = { from: r, off: this.off, to: { ...r, outfits: { ...r.outfits, [r.wearing]: rest } } }; }
     return this.bared.to;
   }
   private enter(): void {
+    if (!this.open) this.off = []; // before anything is drawn
     const { services } = this.game, world = services.find('world'), art = services.find('art'), r = this.resident(); if (!world || !art || !r) return;
     if (!this.scene) { this.scene = dressingScene(art); const gen = new PMREMGenerator(world.renderer); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.3; gen.dispose(); }
-    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.hatless = false; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
+    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
   }
   private leave(): void { this.open = false; this.game.services.find('world')?.showStage(null); this.person?.dispose(); this.mirrored?.removeFromParent(); this.person = this.mirrored = null; this.who = null; this.key = ''; }
 
@@ -90,24 +95,50 @@ export class Dressing implements DressingRoom {
     // Sliders can ask for new clothes faster than they can be sewn; leave the finger some room.
     this.rest -= dt; if (r.id !== this.who || this.rest <= 0 && this.stale(r)) this.change(r);
     world.renderer.toneMappingExposure = 1.0; const now = this.person!;
-    if (this.react > 0) {
+    now.setSpeed(this.walking > 0 ? 1.05 : 0);
+    if (this.walking > 0) { this.walking -= dt; this.react = 0; now.play(this.walking > 0 ? 'walk' : 'idle', 0.3); now.lookAt(null); } else if (this.react > 0) {
       // A glance down at the new thing, then a smile for the mirror.
       this.react -= dt; const down = this.react > 1.7; if (!down) now.delight(0.3); now.play(down ? 'idle' : this.react > 0.3 ? 'pose' : 'idle', 0.45); now.lookAt(down ? new Vector3(Math.sin(this.yaw) * 0.8, 0.5, Math.cos(this.yaw) * 0.8) : this.camera.position);
-    } else now.lookAt(Math.abs(this.yaw) < 1.1 ? this.camera.position : null);
+    } else now.lookAt(this.on !== 'close' && Math.abs(this.yaw) < 1.1 ? this.camera.position : null);
     this.yaw += (this.wantYaw - this.yaw) * (1 - Math.exp(-dt * 10)); now.root.rotation.y = this.yaw; now.root.position.y = 0.022; now.update(dt); now.root.updateMatrixWorld(true); this.frame(dt);
   }
   private frame(dt: number): void {
     const world = this.game.services.get('world'), el = world.renderer.domElement, w = el.clientWidth || 1280, h = el.clientHeight || 800, H = this.person!.headHeight + 0.05, chair = this.game.store.state.residents[this.who!]?.aids.some((a) => a.def === 'aid-wheelchair');
     // The camera rig knows which part of the screen the panels cover.
     const seen = (world.rig as { insets?: { top: number; right: number; bottom: number; left: number } }).insets ?? { top: 0, right: 0, bottom: 0, left: 0 }, i = { ...seen, top: seen.top + (h > w ? h * 0.05 : 0) }, fw = Math.max(120, w - i.left - i.right), fh = Math.max(120, h - i.top - i.bottom);
-    const [y, tall, wide] = { whole: [H * 0.52, H * 1.16, chair ? 1.1 : 0.95], face: [H - 0.17, 0.62, 0.5], top: [H * 0.72, H * 0.62, 0.8], feet: [0.2, 0.62, 0.7] }[this.on], tan = Math.tan((FOV * Math.PI) / 360) * 2, dist = Math.max((tall / tan) * (h / fh), (wide / tan) * (h / fw)), lift = this.on === 'feet' ? 0.5 : this.on === 'whole' ? 0.16 : 0.03;
+    const [y, tall, wide] = { whole: [H * 0.52, H * 1.16, chair ? 1.1 : 0.95], scale: [TALL * 0.52, TALL * 1.14, chair ? 1.1 : 0.95], face: [H - 0.17, 0.62, 0.5], close: [H - 0.145, 0.36, 0.3], top: [H * 0.72, H * 0.62, 0.8], feet: [0.2, 0.62, 0.7] }[this.on], tan = Math.tan((FOV * Math.PI) / 360) * 2, dist = Math.max((tall / tan) * (h / fh), (wide / tan) * (h / fw)), lift = this.on === 'feet' ? 0.5 : this.on === 'whole' || this.on === 'scale' ? 0.16 : 0.03;
     const eye = new Vector3(0, y + dist * lift * 0.55, dist), k = this.fresh ? 1 : 1 - Math.exp(-dt * 6); this.fresh = false; this.eye.lerp(eye, k); this.aim.lerp(new Vector3(0, y, 0), k);
     const c = this.camera; c.position.copy(this.eye); c.lookAt(this.aim); c.aspect = w / h; c.setViewOffset(w, h, (i.right - i.left) / 2, (i.bottom - i.top) / 2, w, h); c.updateMatrixWorld();
   }
 
   turn(by: number): void { this.wantYaw += by; }
   focus(on: Focus): void { this.on = on; }
-  hatOff(off: boolean): void { this.hatless = off; }
+  bare(layers: ClothingLayer[]): void { this.off = layers; }
+  stroll(seconds: number): void { this.walking = seconds; }
+  face(): ReturnType<DressingRoom['face']> {
+    const r = this.resident(), p = this.person, world = this.game.services.find('world'); if (!r || !p || !world) return { spots: [], tall: 0 };
+    const of = JSON.stringify(r.body);
+    if (this.dots?.of !== of) {
+      // Handles are given on the head as it is drawn, so bring them into the head bone's own space, where they follow every nod.
+      const m = measure(r.body), h = headSurf(r.body, m), e = makeRig(m).bind[B.head].elements, own = (q: [number, number, number]) => new Vector3(...h.place(q)).sub(new Vector3(e[12], e[13], e[14]));
+      this.dots = { of, at: FACE_HANDLES.map((f) => own([f.at[0] * 24, f.at[1] * 24, f.at[2] * 24])), middle: own([0, 11, 0]), tall: m.headH };
+    }
+    const d = this.dots, bone = p.bone('head').matrixWorld, box = world.renderer.domElement.getBoundingClientRect(), middle = d.middle.clone().applyMatrix4(bone), eye = this.camera.position, spots: ReturnType<DressingRoom['face']>['spots'] = [];
+    const flat = (v: Vector3) => { const q = v.clone().project(this.camera); return { x: box.left + ((q.x + 1) / 2) * box.width, y: box.top + ((1 - q.y) / 2) * box.height }; };
+    const side = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0), up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    FACE_HANDLES.forEach((f, i) => {
+      for (const s of f.at[0] ? [1, -1] : [1]) {
+        const at = d.at[i].clone(); at.x *= s; at.applyMatrix4(bone); const out = at.clone().sub(middle).normalize().dot(eye.clone().sub(at).normalize());
+        // The middle of the face is still there to pull from the side, on its edge.
+        if (out < (f.id === 'ears' ? -0.35 : f.at[0] ? 0.12 : -0.3)) continue;
+        // Something that comes straight at the eye cannot be pulled; turn the head and it can.
+        const way = new Vector3(f.pull[0] * s, f.pull[1], f.pull[2]).transformDirection(bone), pull: [number, number] = [way.dot(side), way.dot(up)]; if (Math.hypot(...pull) < 0.45) continue;
+        spots.push({ id: f.id, name: f.name, ...flat(at), pull });
+      }
+    });
+    up.multiplyScalar(d.tall / 2);
+    return { spots, tall: Math.abs(flat(middle.clone().add(up)).y - flat(middle.clone().sub(up)).y) };
+  }
   pick(x: number, y: number): ReturnType<DressingRoom['pick']> {
     const world = this.game.services.find('world'); if (!this.person || !world) return null;
     const b = world.renderer.domElement.getBoundingClientRect(), ray = new Raycaster(); ray.setFromCamera(new Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera);
