@@ -161,8 +161,8 @@ export function itemProblem(house: House, it: PlacedItem, doorsBefore?: number):
     const clash = others.find((o) => o.wall === it.wall && !o.on && isCurtain(itemDefs.get(o.def)) === curtain && cross(span, [(along ? o.x : o.z) - sizeOf(o).w / 2, (along ? o.x : o.z) + sizeOf(o).w / 2]) && cross(band(it), band(o)));
     return clash ? `The ${itemName(clash)} is in the way.` : null;
   }
-  // Standing on a floor, a deck or a terrace.
-  if (room) { if (!within(box, roomInside(room), 0.06)) return 'It would poke through the wall.'; }
+  // Standing on a floor, a deck or a terrace. The last hair of slack is for rounding, so turning a room never puts its furniture in the wrong.
+  if (room) { if (!within(box, roomInside(room), 0.060001)) return 'It would poke through the wall.'; }
   else if (!within(box, { x: 0, z: 0, w: house.raft.w, d: house.raft.d }, 0.02)) return 'That would hang over the water.';
   const ground = Object.values(house.rooms).filter((r) => r.level === 0);
   if (it.at.kind === 'roof') {

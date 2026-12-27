@@ -62,7 +62,7 @@ export function troubles(s: Readonly<GameState>): string[] {
 
 export interface Report { trouble: Map<string, string>; done: Record<string, number>; refused: Record<string, number>; questsDone: string[]; day: number; endings: string[]; listeners: number[]; onJetty: Record<string, number>; snaps: string[] }
 
-export async function soak(seed: number, days: number, tell: (s: string) => void = () => {}, peek?: (s: Readonly<GameState>, tag: string) => void): Promise<Report> {
+export async function soak(seed: number, days: number, tell: (s: string) => void = () => {}): Promise<Report> {
   const rand = rng(seed), pick = <T,>(l: readonly T[]): T => l[Math.floor(rand() * l.length)], chance = (p: number) => rand() < p;
   const out: Report = { trouble: new Map(), done: {}, refused: {}, questsDone: [], day: 0, endings: [], listeners: [], onJetty: {}, snaps: [] };
   const vault = new MemoryVault();
@@ -84,7 +84,7 @@ export async function soak(seed: number, days: number, tell: (s: string) => void
     let ok = false;
     try { const r = game.store.dispatch(type, args as never); ok = r.ok; if (!r.ok && s() !== before) note(`${type} was refused but changed something`); } catch (e) { last = type; note(`${type} threw ${(e as Error).message}`); }
     const tally = ok ? out.done : out.refused; tally[type] = (tally[type] ?? 0) + 1;
-    if (ok) check(type);
+    if (ok) { const n = out.trouble.size; check(type); if (out.trouble.size > n) tell(`  by ${JSON.stringify(args)} from ${JSON.stringify([...out.trouble.keys()].slice(n).map((t) => Object.values(before.houses).map((h) => h.items[t.split(' ')[2]?.slice(0, -1)])))}`); }
     return ok;
   };
   const edit = (hid: Id): void => {
@@ -172,7 +172,11 @@ export async function soak(seed: number, days: number, tell: (s: string) => void
     for (const [id, q] of Object.entries(s().quests)) {
       if (q.status === 'done') { if (!out.questsDone.includes(id)) { out.questsDone.push(id); out.endings.push(`${id}:${q.answer} day ${day}`); } continue; }
       if (!before.has(id)) before.set(id, day);
-      if (day - before.get(id)! > 12) note(`${id} has been stuck at ${q.step} for twelve days`);
+      if (day - before.get(id)! > 12) {
+        // Random furniture can block a doorway for weeks. That is fair, so long as the card says so.
+        const hint = quests.get(id).steps.find((x) => x.id === q.step)?.goal?.(game).hint;
+        if (!hint) note(`${id} has been stuck at ${q.step} for twelve days with nothing to say why`);
+      }
     }
     const n = rand();
     if (n < 0.35) await session();
@@ -184,7 +188,7 @@ export async function soak(seed: number, days: number, tell: (s: string) => void
           const h = s().houses['oda-house'], way = pick(['hoist', 'move', 'ramp'] as const);
           game.setMode('build', { house: 'oda-house', task: way }); game.store.clearHistory();
           if (way === 'move') for (const r of Object.values(h.rooms)) { if (r.raised) send('room.raise', { house: 'oda-house', room: r.id, raised: false }); } else { tools().designAccess('oda-house', way); check(`design ${way}`); }
-          await run(2); game.setMode('live'); await run(3); peek?.(s(), way);
+          await run(2); game.setMode('live'); await run(3);
         } else if (step?.talk) { qs().startTalk(step.talk.with); await run(45); if (qs().talk()) await converse(); }
         else qs().follow();
       }
