@@ -96,10 +96,11 @@ export class DrawKit implements Kit {
   }
 }
 
-const colour = new Color();
+const colour = new Color(), WHITE = new Color(1, 1, 1);
 export function shaded(id: string, shade: number): Color {
   colour.set(hexOf(id));
-  if (shade > 0) colour.lerp(new Color(1, 1, 1), shade); else if (shade < 0) colour.multiplyScalar(1 + shade);
+  if (shade > 0) { const lum = 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b; colour.multiplyScalar(1 + shade * 1.5).lerp(WHITE, shade * Math.sqrt(lum)); } // Dark cloth gets brighter, not chalky.
+  else if (shade < 0) colour.multiplyScalar(1 + shade);
   return colour;
 }
 function paint(g: BufferGeometry, name: string, id: string, shade: number): void {

@@ -8,6 +8,7 @@ import { Talk } from './screens/talk';
 import { Harbour } from './screens/harbour';
 import { Title } from './screens/title';
 import { SettingsCard } from './screens/settings';
+import { JournalCard } from './screens/journal';
 import { SavesCard } from './screens/saves';
 import { FriendsLayer } from './screens/friends';
 import { Toasts } from './toasts';
@@ -23,7 +24,7 @@ export function App() {
   return <div id="ui-root" class={`ui ${layout.value} ${s.bigText ? 'big' : ''} ${s.leftHanded ? 'left' : ''} ${s.reduceMotion ? 'calm' : ''}`}>
     {talking ? <Talk /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'harbour' ? <Harbour /> : m === 'title' ? <Title /> : <Live />}
     {!talking && m === 'live' && <Bubbles />}
-    {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}{overlay.value === 'journal' && <JournalCard />}
     {studio.value && <Studio job={studio.value} />}
     <FriendsLayer quiet={talking} />
     <Toasts />

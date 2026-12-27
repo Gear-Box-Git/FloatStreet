@@ -21,4 +21,6 @@ export default async (t) => {
   t.same(await t.state((s) => s.shells), 1240, 'shells');
 };
 ```
+`t.skip(30)` is `t.step` for long waits: it draws only the last moment, so half a minute of walking takes a second or two. `story.mjs` holds what the story scripts share, from the title screen to Oda's thank-you.
+
 Play through the interface and use `t.state` only to check. `?fresh` is the same harbour every time. `t.back()` is Android's back button. `t.page` is the Playwright page for anything else. To allow an error you cause on purpose, export `expectErrors`, a list of patterns.

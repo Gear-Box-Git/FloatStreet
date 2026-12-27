@@ -1,4 +1,4 @@
-import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2, type Material } from 'three';
+import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2, type Material } from 'three';
 import { rng } from '@/core/util';
 
 /**
@@ -19,6 +19,9 @@ export function peopleMaterial(s: PeopleSurface): Material {
   made.set(s, m);
   return m;
 }
+/** For the simple body, which is only ever small, reflected or a shadow. */
+let far: Material | null = null;
+export const farMaterial = (): Material => (far ??= new MeshLambertMaterial({ vertexColors: true, name: 'people-far' }));
 /** Let light wrap past the edge of shadow, more red than blue, the way it does through skin. */
 function glow(m: MeshStandardMaterial, w: [number, number, number]): void {
   m.customProgramCacheKey = () => `glow${w}`;

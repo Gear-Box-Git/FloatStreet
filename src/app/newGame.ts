@@ -20,9 +20,9 @@ const deckItem = (house: House, def: string, x: number, z: number, rot = 0, l = 
   house.items[it.id] = it;
 };
 
-/** Mara and Ellis's starter raft: four rooms, one of them a bathroom, with a deck at the front. */
+/** Mara and Ellis's starter raft: four rooms, one of them a bathroom, with a deck at the front and space for one more at the back. */
 function starterHouse(): House {
-  const h: House = { id: 'home', name: 'The Kittiwake', raft: { w: 13, d: 12, maxRooms: 4 }, rooms: {}, items: {}, access: {}, exterior: exterior(), berth: 'b1', owner: 'player' };
+  const h: House = { id: 'home', name: 'The Kittiwake', raft: { w: 13, d: 12, maxRooms: 5 }, rooms: {}, items: {}, access: {}, exterior: exterior(), berth: 'b1', owner: 'player' };
   addRoom(h, makeRoom('bedroom', { x: 1, z: 1 }, true, 'home.bed'));
   addRoom(h, makeRoom('bathroom', { x: 5, z: 1 }, true, 'home.bath'));
   addRoom(h, makeRoom('living', { x: 1, z: 5 }, true, 'home.living'));

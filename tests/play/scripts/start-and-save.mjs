@@ -2,6 +2,9 @@
 export const path = '/';
 export default async (t) => {
   await t.shot('first-look');
+  // A newcomer has nothing to carry on with, so there is only the one way in.
+  t.same(await t.page.getByRole('button', { name: 'Carry on' }).count(), 0, 'offers to carry on');
+  await t.tap('New harbour'); await t.tap('Move in');
   const bump = (n) => t.page.evaluate((v) => window.game.store.dispatch('sim.write', { apply: (s) => { s.shells = v; } }), n);
   const read = () => t.state((s) => s.shells);
   await bump(77);

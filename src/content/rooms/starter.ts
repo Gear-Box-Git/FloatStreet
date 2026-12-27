@@ -7,7 +7,7 @@ rooms.add(
   {
     id: 'living', name: 'Living room', kind: 'living', w: 5, d: 4, price: 320, open: true,
     wall: look('chalk'), wallStyle: 'paint', floor: look('oak'), floorStyle: 'plank',
-    openings: [{ side: 'w', def: 'win-sash', t: 2 }, { side: 'n', def: 'win-sash', t: 2.5 }],
+    openings: [{ side: 'w', def: 'win-sash', t: 2 }, { side: 'n', def: 'win-sash', t: 2.5 }, { side: 's', def: 'win-sash', t: 2.5 }],
     furniture: [
       { def: 'rug-plain', x: 2.3, z: 2, look: look('chalk', 'pebble', 'cream') },
       { def: 'sofa-three', x: 2.5, z: 0.6, look: look('mist', 'sun', 'bark') },
@@ -21,7 +21,7 @@ rooms.add(
   {
     id: 'kitchen', name: 'Kitchen', kind: 'kitchen', w: 5, d: 4, price: 380, open: true,
     wall: look('cream'), wallStyle: 'paint', floor: look('oak'), floorStyle: 'plank',
-    openings: [{ side: 'n', def: 'win-sash', t: 2.5 }, { side: 's', def: 'door-panel', t: 0.8 }],
+    openings: [{ side: 'n', def: 'win-sash', t: 2.5 }, { side: 's', def: 'door-panel', t: 0.8 }, { side: 's', def: 'win-sash', t: 3 }],
     furniture: [
       { def: 'counter', x: 1.6, z: 0.32, look: look('tide', 'white', 'sun') }, { def: 'cooker', x: 2.5, z: 0.32 },
       { def: 'counter-sink', x: 3.4, z: 0.32, look: look('tide', 'white', 'sun') }, { def: 'fridge', x: 4.4, z: 0.36 },
@@ -35,7 +35,7 @@ rooms.add(
   {
     id: 'bedroom', name: 'Bedroom', kind: 'bedroom', w: 4, d: 4, price: 300,
     wall: look('mist'), wallStyle: 'paint', floor: look('oak'), floorStyle: 'plank',
-    openings: [{ side: 'n', def: 'win-sash', t: 2.2 }],
+    openings: [{ side: 'n', def: 'win-sash', t: 2.2 }, { side: 's', def: 'win-sash', t: 2 }],
     furniture: [
       { def: 'bed-double', x: 2.2, z: 1.15, look: look('mist', 'marigold', 'oak') }, { def: 'nightstand', x: 1.05, z: 0.3 }, { def: 'nightstand', x: 3.35, z: 0.3 },
       { def: 'table-lamp', x: 1.05, z: 0.3, y: 0.52, on: 1 }, { def: 'table-lamp', x: 3.35, z: 0.3, y: 0.52, on: 2 },

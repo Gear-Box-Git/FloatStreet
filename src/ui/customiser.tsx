@@ -13,7 +13,9 @@ import { isLocked } from './lib/words';
 import { openStudio, ownPrints } from './prints/state';
 
 /** What is being customised: enough to draw the controls and send back a new look. */
-export interface Subject { key: string; def: Customisable; look: Look; hair?: boolean; onLook: (look: Look, merge: string) => void }
+export interface Subject { key: string; def: Customisable; look: Look;
+  /** Colours nearby that this could pick up, offered with the usual ones. */
+  match?: string[]; hair?: boolean; onLook: (look: Look, merge: string) => void }
 type Slot = 0 | 1 | 2;
 /** The chosen part. Falls back to the first when something else is selected. */
 const chosen = signal<{ key: string; slot: Slot }>({ key: '', slot: 0 });
@@ -63,11 +65,12 @@ function useSwatchDrag(pick: (id: string) => void) {
 
 export function Colours({ s }: { s: Subject }) {
   const [more, setMore] = useState(false), slot = slotOf(s.key), now = s.look.c[slot];
-  const quick = s.hair ? [...HAIR_COLOURS, PALETTE.find((p) => p.id === 'plum')!] : QUICK_COLOURS;
+  const quick = s.hair ? [...HAIR_COLOURS, PALETTE.find((p) => p.id === 'plum')!] : [...QUICK_COLOURS];
   const pick = (id: string) => s.onLook(withColour(s.look, slot, id), mergeKey(`${s.key}:c${slot}`));
+  for (const id of s.match ?? []) { const c = PALETTE.find((p) => p.id === id); if (c && quick.length < 11 && !quick.includes(c)) quick.push(c); }
   const drag = useSwatchDrag(pick), elsewhere = !quick.some((q) => q.id === now);
   return <>
-    <div class="swatches" role="radiogroup" aria-label={`Colour for ${s.def.parts[slot].toLowerCase()}`} {...drag}>
+    <div class={`swatches ${quick.length > QUICK_COLOURS.length + 1 ? 'many' : ''}`} role="radiogroup" aria-label={`Colour for ${s.def.parts[slot].toLowerCase()}`} {...drag}>
       {quick.map((c) => <Dot key={c.id} c={c} on={c.id === now} onPick={() => pick(c.id)} />)}
       <button type="button" class={`swatch more ${elsewhere ? 'on' : ''}`} aria-label="More colours" title="More colours" onClick={() => { tap(); setMore(true); }}><i style={elsewhere ? { background: hexOf(now) } : {}}><Icon name="plus" size={16} /></i></button>
     </div>

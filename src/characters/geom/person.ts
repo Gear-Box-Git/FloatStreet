@@ -19,7 +19,9 @@ export const SLIP = 0.008;
 export const TAGS = ['skin', 'hair', 'beard', 'hat', 'scarf', 'top', 'coat', 'legs', 'shoes', 'glasses', 'dress', 'aid'] as const;
 export type Tag = (typeof TAGS)[number];
 export interface Part { /** `people:skin` or `art:fabric|stripe`. */ key: string; geometry: BufferGeometry }
-export interface Built { parts: Part[]; m: Measures; rig: Rig; /** Triangles before any were thinned out. */ raw: number; /** Furthest that thinning moved anything, in metres. */ slip: number }
+export interface Built { parts: Part[]; m: Measures; rig: Rig }
+/** Fresh off the table, with how it went. */
+export interface Sewn extends Built { /** Triangles before any were thinned out. */ raw: number; /** Furthest that thinning moved anything, in metres. */ slip: number }
 
 const defaults = (d?: Customisable) => Object.fromEntries((d?.sliders ?? []).map((s) => [s.id, s.def]));
 export const outfitOf = (r: Resident): Outfit => r.outfits[r.wearing] ?? r.outfits.everyday ?? {};
@@ -44,7 +46,7 @@ function bareBody(r: Resident): Bare {
   return b;
 }
 
-export function buildPerson(r: Resident): Built {
+export function buildPerson(r: Resident): Sewn {
   const { bs, heads, m, rig } = bareBody(r), skin = skinRgb(r.body.skin), head = headSurf(r.body, m), out = outfitOf(r), t = new Tailor(bs, m, head, r.body, skin), parts: Part[] = [];
   const hides = new Set(Object.values(out).flatMap((p) => (p ? clothing.find(p.def)?.hides ?? [] : []))), hat = out.hat && garments.find(out.hat.def)?.hair;
   t.hatted = !!out.hat; t.seated = r.aids.some((a) => a.def === 'aid-wheelchair');

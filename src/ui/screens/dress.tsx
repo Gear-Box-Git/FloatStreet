@@ -9,7 +9,7 @@ import { Icon } from '../icons';
 import { isLocked } from '../lib/words';
 import { dye, LAYER_NAMES, LAYERS, newCut, OPTIONAL, outfitOf, shelf, wearSteps, type DressTab } from '../lib/wardrobe';
 import { useCover } from '../stage';
-import { EditBar, MenuRow, Scroll, Tile } from '../tray';
+import { EditBar, FavourNote, MenuRow, Scroll, Tile } from '../tray';
 import { dockEdge, useFreshHistory } from './build';
 
 const TABS: { id: DressTab; name: string }[] = [{ id: 'hair', name: 'Hair' }, { id: 'hat', name: 'Hat' }, { id: 'outfit', name: 'Outfit' }, { id: 'shoes', name: 'Shoes' }, { id: 'extras', name: 'Extras' }];
@@ -25,8 +25,8 @@ const sort = signal<Partial<Record<DressTab, Sort>>>({});
 export function Dress() {
   const s = state.value, r = s.residents[mode.value.args.resident ?? s.player.active] ?? s.residents[s.player.active], stage = game.services.find('dressing'), t = tab.value, ref = useCover<HTMLElement>(dockEdge());
   useFreshHistory();
-  useEffect(() => { stage?.focus(FOCUS[t]); }, [t]);
-  useEffect(() => { sort.value = {}; tab.value = 'outfit'; }, [r.id]);
+  useEffect(() => { stage?.focus(FOCUS[t]); stage?.hatOff(t === 'hair'); }, [t, r.id]);
+  useEffect(() => { sort.value = {}; tab.value = TABS.find((q) => q.id === mode.value.args.tab)?.id ?? 'outfit'; }, [r.id]);
   // Drag the picture to turn them; tap a piece to open its colours.
   useEffect(() => {
     let x = 0;
@@ -49,6 +49,7 @@ export function Dress() {
   const leave = () => { game.store.clearHistory(); game.setMode('live'); };
   return <>
     <EditBar icon="tee" title={r.name} onDone={leave} menu={(close) => Object.values(s.residents).filter((p) => p.home === s.player.house).map((p) => <MenuRow key={p.id} name={p.name} on={p.id === r.id} onClick={() => { game.setMode('dress', { resident: p.id }); close(); }} />)} />
+    <FavourNote low />
     <div class="occasion"><Menu class="chip card" label={`Dressed for ${OCCASIONS[r.wearing].name.toLowerCase()}. Change`} align="centre" trigger={<><Icon name={OCCASIONS[r.wearing].icon} size={18} />{OCCASIONS[r.wearing].name}<Icon name="down" size={16} /></>}>
       {(close) => (Object.keys(OCCASIONS) as Occasion[]).map((k) => <MenuRow key={k} icon={OCCASIONS[k].icon} name={OCCASIONS[k].name} on={k === r.wearing} onClick={() => { changeOccasion(r, k); close(); }} />)}</Menu></div>
     <section class="dock panel wardrobe card" ref={ref} aria-label="Wardrobe">
@@ -70,8 +71,11 @@ function worn(r: Resident, sort: Sort): Subject | null {
   if (sort === 'hair') return make(hairs.find(r.hair.def), r.hair.look, (look, m) => void act('resident.hair', { resident: r.id, hair: { ...r.hair, look: dye(r.hair.look, look) } }, m), true);
   if (sort === 'beard') return make(r.beard && hairs.find(r.beard.def), r.beard?.look, (look, m) => void act('resident.hair', { resident: r.id, beard: { ...r.beard!, look: dye(r.beard!.look, look) } }, m), true);
   if (sort === 'aid') return make(r.aids[0] && aids.find(r.aids[0].def), r.aids[0]?.look, (look, m) => void act('resident.aid', { resident: r.id, aids: r.aids.map((a, i) => (i ? a : { ...a, look })) }, m));
-  const w = outfitOf(r)[sort];
-  return make(w && clothing.find(w.def), w?.look, (look, m) => void act('resident.wear', { resident: r.id, occasion: r.wearing, layer: sort, piece: { ...w!, look } }, m));
+  const o = outfitOf(r), w = o[sort];
+  // What they already have on is offered too, scarf first, so it is easy to make things go together.
+  const match = [o.scarf, ...Object.values(o)].filter((p) => p && p !== w).flatMap((p) => p!.look.c);
+  const of = make(w && clothing.find(w.def), w?.look, (look, m) => void act('resident.wear', { resident: r.id, occasion: r.wearing, layer: sort, piece: { ...w!, look } }, m));
+  return of && { ...of, match };
 }
 
 function Pieces({ r, sort: k }: { r: Resident; sort: Sort }) {
