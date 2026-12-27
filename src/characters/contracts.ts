@@ -29,7 +29,13 @@ export interface CharacterView {
   readonly headHeight: number;
   dispose(): void;
 }
-export interface CharacterService { create(r: Resident): CharacterView; view(id: string): CharacterView | undefined }
+export interface CharacterService {
+  create(r: Resident): CharacterView; view(id: string): CharacterView | undefined;
+  /** Makes someone on another thread, so that `create` is quick afterwards. */
+  prepare(r: Resident): Promise<void>;
+  /** Someone who should be in view is still being made. */
+  readonly waiting: boolean;
+}
 declare module '@/core/services' { interface ServiceMap { characters: CharacterService } }
 
 declare module '@/core/store' {
@@ -46,6 +52,8 @@ declare module '@/core/store' {
 export interface DressingRoom {
   turn(byRadians: number): void;
   focus(on: 'whole' | 'face' | 'top' | 'feet'): void;
+  /** Lift the hat off while looking at hair. Only the picture changes. */
+  hatOff(off: boolean): void;
   /** Which clothing part is under the finger, so a tap on the dress selects its colours. */
   pick(x: number, y: number): { layer: ClothingLayer | 'hair' | 'beard' | 'skin'; slot: 0 | 1 | 2 } | null;
 }

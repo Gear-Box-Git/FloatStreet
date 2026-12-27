@@ -2,6 +2,7 @@ import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilt
 import { rng } from '@/core/util';
 import type { Quality } from './contracts';
 import type { Daylight } from './daylight';
+import { EYE_ONLY, MIRROR_ONLY } from './layers';
 import { SEA_RADIUS, SKY_GLSL, skyUniforms } from './sky';
 
 /** Most hulls the water shades and mirrors one by one. */
@@ -156,9 +157,7 @@ export interface Hull { x0: number; z0: number; x1: number; z1: number; tint: Co
 
 export class Water {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5; private odd = false;
-  /** Things that should not be drawn twice: the water itself, glow sprites. */
-  readonly unmirrored: { visible: boolean }[] = [];
+  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5;
 
   constructor(walks: { x0: number; z0: number; x1: number; z1: number }[]) {
     const uniforms = {
@@ -170,7 +169,7 @@ export class Water {
     const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, lights: true, defines: { MIRROR: 0 } });
     this.mesh = new Mesh(new PlaneGeometry(SEA_RADIUS * 2, SEA_RADIUS * 2).rotateX(-Math.PI / 2), material);
     this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.userData.pick = { kind: 'water' };
-    this.unmirrored.push(this.mesh);
+    this.mesh.layers.set(EYE_ONLY); this.eye.layers.enable(MIRROR_ONLY);
   }
 
   setQuality(q: Quality): void {
@@ -190,11 +189,9 @@ export class Water {
   set(d: Daylight): void { const u = this.mesh.material.uniforms; u.uDeep.value.copy(d.deep); u.uShallow.value.copy(d.shallow); u.uShore.value.copy(d.hillNear).lerp(d.hillFar, 0.5); u.uSunPower.value = Math.min(1, d.sunPower / 4); }
   advance(dt: number): void { const u = this.mesh.material.uniforms; u.uTime.value = (u.uTime.value + dt) % 3600; }
 
-  /** Draw the scene upside down into a small picture. Skipped on alternate frames below high quality. */
-  reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number, everyFrame: boolean): void {
+  /** Draw the scene upside down into a small picture. The first picture taken in a frame also redraws the shadows, if they are due. */
+  reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number): void {
     if (this.mesh.material.defines.MIRROR !== 2) return;
-    this.odd = !this.odd;
-    if (!everyFrame && this.odd && this.target) return;
     const w = Math.max(16, Math.round(width * this.scale)), h = Math.max(16, Math.round(height * this.scale));
     if (!this.target) { this.target = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: this.scale === 0.5 ? 4 : 0 }); this.mesh.material.uniforms.uMirrorMap.value = this.target.texture; }
     else if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
@@ -207,12 +204,9 @@ export class Water {
     eye.projectionMatrix.elements[8] *= -1;
     this.mesh.material.uniforms.uMirror.value.copy(HALF).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     clipBelow(eye, 0.02);
-    const hidden = this.unmirrored.filter((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
-    const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const alpha = renderer.getClearAlpha(); renderer.getClearColor(kept); renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, eye);
-    renderer.setRenderTarget(null); renderer.setClearColor(kept, alpha); renderer.shadowMap.autoUpdate = auto;
-    hidden.forEach((o) => { o.visible = true; });
+    renderer.setRenderTarget(null); renderer.setClearColor(kept, alpha);
   }
   dispose(): void { this.target?.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

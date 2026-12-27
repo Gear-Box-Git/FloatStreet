@@ -6,7 +6,8 @@ import type { Resident } from '@/core/types';
 import { look } from '@/data/palette';
 import type { DressingRoom } from './contracts';
 import { outfitOf } from './geom/person';
-import { looksKey, Person } from './view';
+import { Person } from './view';
+import { looksKey, ready } from './workshop';
 
 const WALL = -1.45, GLASS = { w: 0.92, y0: 0.12, y1: 2.2 }, FOV = 26;
 type Focus = Parameters<DressingRoom['focus']>[0];
@@ -58,14 +59,21 @@ export function dressingScene(art: ArtService): Scene {
 export class Dressing implements DressingRoom {
   private scene: Scene | null = null; private camera = new PerspectiveCamera(FOV, 1, 0.1, 40); private person: Person | null = null; private mirrored: Group | null = null;
   private open = false; private yaw = 0.18; private wantYaw = 0.18; private on: Focus = 'whole'; private eye = new Vector3(0, 1.2, 6); private aim = new Vector3(0, 0.9, 0); private fresh = true;
+  private hatless = false; private bared: { from: Resident; to: Resident } | null = null;
   private who: string | null = null; private key = ''; private pieces = ''; private rest = 0; private cost = 0; private react = 0; private offs: (() => void)[] = [];
   constructor(private game: Game) { this.offs.push(game.bus.on('mode.changed', (e) => { if (e.to === 'dress') this.enter(); else if (this.open) this.leave(); })); }
 
-  private resident(): Resident | undefined { const s = this.game.store.state; return s.residents[this.game.mode.args.resident ?? s.player.active] ?? s.residents[s.player.active]; }
+  private resident(): Resident | undefined {
+    const s = this.game.store.state, r = s.residents[this.game.mode.args.resident ?? s.player.active] ?? s.residents[s.player.active], o = r && outfitOf(r);
+    if (!this.hatless || !o?.hat) return r;
+    // Kept, so the looks are only compared when something really changed.
+    if (this.bared?.from !== r) { const { hat: _, ...rest } = o; this.bared = { from: r, to: { ...r, outfits: { ...r.outfits, [r.wearing]: rest } } }; }
+    return this.bared.to;
+  }
   private enter(): void {
     const { services } = this.game, world = services.find('world'), art = services.find('art'), r = this.resident(); if (!world || !art || !r) return;
     if (!this.scene) { this.scene = dressingScene(art); const gen = new PMREMGenerator(world.renderer); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.3; gen.dispose(); }
-    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
+    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.hatless = false; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
   }
   private leave(): void { this.open = false; this.game.services.find('world')?.showStage(null); this.person?.dispose(); this.mirrored?.removeFromParent(); this.person = this.mirrored = null; this.who = null; this.key = ''; }
 
@@ -76,10 +84,11 @@ export class Dressing implements DressingRoom {
     this.mirrored?.removeFromParent(); this.mirrored = this.person.reflection(); this.mirrored.matrixAutoUpdate = false; this.mirrored.matrix.makeScale(1, 1, -1).setPosition(0, 0, 2 * WALL); this.scene!.add(this.mirrored);
     this.cost = (performance.now() - t0) / 1000; this.rest = this.cost * 1.5; if (!first && pieces !== this.pieces) this.react = 2.4; this.key = key; this.pieces = pieces;
   }
+  private stale(r: Resident): boolean { const key = looksKey(r); return key !== this.key && ready(r, key); }
   private update(dt: number): void {
     const world = this.game.services.find('world'), r = this.resident(), p = this.person; if (!world || !r || !p) return;
     // Sliders can ask for new clothes faster than they can be sewn; leave the finger some room.
-    this.rest -= dt; if (this.rest <= 0 && looksKey(r) !== this.key || r.id !== this.who) this.change(r);
+    this.rest -= dt; if (r.id !== this.who || this.rest <= 0 && this.stale(r)) this.change(r);
     world.renderer.toneMappingExposure = 1.0; const now = this.person!;
     if (this.react > 0) {
       // A glance down at the new thing, then a smile for the mirror.
@@ -98,6 +107,7 @@ export class Dressing implements DressingRoom {
 
   turn(by: number): void { this.wantYaw += by; }
   focus(on: Focus): void { this.on = on; }
+  hatOff(off: boolean): void { this.hatless = off; }
   pick(x: number, y: number): ReturnType<DressingRoom['pick']> {
     const world = this.game.services.find('world'); if (!this.person || !world) return null;
     const b = world.renderer.domElement.getBoundingClientRect(), ray = new Raycaster(); ray.setFromCamera(new Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera);

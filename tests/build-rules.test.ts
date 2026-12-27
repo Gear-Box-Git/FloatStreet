@@ -66,7 +66,7 @@ describe('rooms', () => {
   });
   it('refuses with a plain reason', () => {
     const add = (x: number, z: number, m = {}) => why(st.dispatch('room.add', { house: 'home', def: 'study', furnished: false, ...at(x, z, m) }));
-    expect(add(8, 1)).toMatch(/holds four rooms/);
+    expect(add(8, 1)).toBe('ok'); expect(add(8, 1)).toMatch(/holds five rooms/);
     big();
     expect(add(14, 1)).toMatch(/over the water/); expect(add(12, 10)).toMatch(/metre clear along the front/); expect(add(9, 3)).toMatch(/kitchen is in the way/);
     expect(add(12, 1, { level: 1 })).toMatch(/rooms underneath/); expect(add(12.5, 1)).toMatch(/grid/);
@@ -186,6 +186,8 @@ describe('items', () => {
 describe('windows and doors', () => {
   const set = (room: string, side: 'n' | 'e' | 's' | 'w', def: string, t: number, id = 'new') => st.dispatch('opening.set', { house: 'home', room, id, opening: { side, def, t, look: look('white') } });
   it('fit the wall or say why not', () => {
+    // Start from a bare front wall.
+    for (const id of Object.keys(st.state.houses.home.rooms['home.living'].openings)) st.dispatch('opening.set', { house: 'home', room: 'home.living', id, opening: null });
     expect(why(set('home.living', 's', 'win-sash', 3.8))).toBe('ok');
     expect(why(set('home.living', 's', 'win-sash', 3.2, 'b'))).toMatch(/something there/);
     expect(why(set('home.living', 's', 'win-sash', 4.7, 'b'))).toMatch(/does not fit/);
@@ -207,8 +209,8 @@ describe('ways up', () => {
   });
   it('starts with steps, which are no good for wheels', () => expect(houseReport(oda())).toMatchObject({ ok: false, text: expect.stringMatching(/Three steps/) }));
   it('says what is wrong', () => {
-    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10 or gentler.', slope: 0.2 });
-    expect(report(ramp([{ length: 5.4, turn: 0 }])).text).toBe('It runs off the raft.');
+    expect(report(ramp([{ length: 2.7, turn: 0 }]))).toMatchObject({ ok: false, text: 'Too steep: 1 in 5. It needs 1 in 10, so make it 2.7 m longer.', slope: 0.2 });
+    expect(report(ramp([{ length: 5.4, turn: 0 }])).text).toMatch(/^It runs off the raft/);
     expect(report(ramp([{ length: 1.4, turn: 0 }, { length: 4, turn: -1 }], { width: 0.8 })).text).toMatch(/Too narrow: 0.8 m/);
     value(st.dispatch('access.remove', { house: 'oda-house', id: 'r' }));
     const planter = Object.values(oda().items).find((i) => i.def === 'planter-box')!;

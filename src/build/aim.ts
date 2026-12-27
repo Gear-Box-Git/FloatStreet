@@ -6,7 +6,7 @@ import { DIR, FACE_FROM, halfExtent, inBox, SIDE_LIST, type Point } from './boxe
 import { STOREY, WALL_H, WALL_T, type HouseLayout, type RoomSpot } from './contracts';
 import { deriveLayout, houseToRoom, itemBox, roomFloorY, roomRect, turnSide } from './layout';
 import { makeRoom } from './rooms';
-import { doorsBlocked, isCurtain, itemProblem, nearestSpot, onWall, openingProblem, openingsOn, roomProblem, sizeOf } from './rules';
+import { doorsBlocked, isCurtain, itemProblem, nearestSpot, onWall, openingBlocked, openingProblem, openingsOn, roomProblem, sizeOf } from './rules';
 
 /** A line of sight in house space. `at(y)` is where it passes height y. */
 export interface Sight { at(y: number): Point; /** Direction the eye looks, along the ground. */ away: Point }
@@ -187,7 +187,7 @@ export function fitOpening(house: House, def: string, id: Id, room: Id, side: Si
     const rooms = Object.fromEntries(Object.entries(house.rooms).map(([k, v]) => { const { [id]: _gone, ...rest } = v.openings; return [k, { ...v, openings: rest }]; }));
     const look = openingDefs.get(def).look, clear: House = { ...house, rooms };
     const after: House = { ...house, rooms: { ...rooms, [room]: { ...rooms[room], openings: { ...rooms[room].openings, [id]: { side, def, t: at, look } } } } };
-    return { room, side, t: at, reason: openingProblem(clear, after, room, id) };
+    return { room, side, t: at, reason: openingProblem(clear, after, room, id) ?? openingBlocked(clear, after, room, id) };
   };
   const want = clamp(snap ? (Math.abs(t - len / 2) < 0.25 ? len / 2 : tidy(t, 0.1)) : t, edge, Math.max(edge, len - edge)), first = judge(want);
   if (!first.reason || !snap) return first;

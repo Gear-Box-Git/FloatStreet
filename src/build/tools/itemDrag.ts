@@ -147,12 +147,14 @@ export class OpeningDrag implements Drag {
   private aim: OpeningAim | null = null;
   private marks = new Dashes();
   private was: (OpeningChoice & { side: Side }) | null;
+  private finger = { x: 0, y: 0 };
   constructor(private bench: Bench, private id: Id, private def: string, private look: Look, private from: Id | null, at: { x: number; y: number } | null) {
     this.was = from ? bench.house.rooms[from].openings[id] : null;
     if (bench.world) (bench.world.house(bench.house.id)?.group ?? bench.world.scene).add(this.marks.group);
     if (at && !from) this.move(at.x, at.y, false);
   }
   move(x: number, y: number, free: boolean): void {
+    this.finger = { x, y };
     const s = this.bench.sight(x, y);
     const next = s && aimOpening(this.bench.house, this.def, this.id, s, this.bench.level, this.bench.game.store.state.settings.snap && !free);
     // One that is already fitted slides round its own room; past that it stays at the last good look.
@@ -168,7 +170,7 @@ export class OpeningDrag implements Drag {
     const { world, house } = this.bench;
     if (!world) return null;
     const def = openingDefs.get(this.def);
-    if (!this.aim) return { title: def.name, text: 'Drag it to a wall', ok: false, x: -999, y: -999 };
+    if (!this.aim) return { title: def.name, text: 'Drag it to a wall', ok: false, x: this.finger.x + 24, y: this.finger.y + 24 };
     const p = world.toScreen(world.toWorld(house.id, ...(wallRing(house, this.aim.room, this.aim.side, this.aim.t, def.sill, def)[1].toArray() as [number, number, number])));
     return { title: def.name, text: this.aim.reason ?? 'Let go to fit it', ok: !this.aim.reason, x: p.x + 12, y: p.y + 12 };
   }

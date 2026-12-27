@@ -1,5 +1,6 @@
 import { BackSide, BufferAttribute, BufferGeometry, Color, Group, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import type { Daylight } from './daylight';
+import { EYE_ONLY } from './layers';
 
 /** Shared by the dome, the reflection map and the water, so all three agree about the sky. */
 export const skyUniforms = {
@@ -52,7 +53,7 @@ export class Sky {
         }`,
     }));
     this.dome.renderOrder = -10; this.dome.frustumCulled = false;
-    this.hills = this.ridges(); this.group.add(this.dome, this.hills);
+    this.hills = this.ridges(); this.group.add(this.dome, this.hills); this.dome.layers.set(EYE_ONLY); this.hills.layers.set(EYE_ONLY);
     // The reflection map sees sky above and lit water below, which gives walls their cool bounce.
     const low = new Mesh(new SphereGeometry(40, 32, 16), new ShaderMaterial({
       side: BackSide, depthWrite: false, uniforms: { ...skyUniforms, uBounce: { value: this.bounce } }, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

@@ -12,15 +12,16 @@ const ACTOR_H = 1.72, ACTOR_R = 0.26;
  * First visible thing along a ray. Three's own raycast also returns hidden objects, so this walks
  * the tree itself. People are picked by a capsule: testing a skinned body triangle by triangle is
  * slow, and fingers are wide. `slack` is the world size of a fingertip per metre of distance.
+ * Without `people` the ray goes straight through them.
  */
-export function pickAlong(ray: Ray, roots: Object3D[], slack = 0): { hit: Intersection; tag: PickTag; house?: string } | null {
+export function pickAlong(ray: Ray, roots: Object3D[], slack = 0, people = true): { hit: Intersection; tag: PickTag; house?: string } | null {
   caster.ray.copy(ray); found.length = 0;
   let person: { distance: number; tag: PickTag; house?: string; point: Vector3 } | null = null;
   const walk = (o: Object3D, house: string | undefined) => {
     if (!o.visible) return;
     const data = o.userData as Tagged, home = data.house ?? house;
     if (data.pick?.kind === 'actor') {
-      const p = capsule(ray, o, slack);
+      const p = people && capsule(ray, o, slack);
       if (p && (!person || p.distance < person.distance)) person = { ...p, tag: data.pick, house: home };
       return;
     }
@@ -57,6 +58,7 @@ function capsule(ray: Ray, o: Object3D, slack: number): { distance: number; poin
   o.updateWorldMatrix(true, false);
   const tall = (o.userData.pickHeight as number | undefined) ?? ACTOR_H;
   base.set(0, ACTOR_R, 0).applyMatrix4(o.matrixWorld); top.set(0, tall - ACTOR_R * 0.6, 0).applyMatrix4(o.matrixWorld);
-  const d = Math.sqrt(ray.distanceSqToSegment(base, top, onRay, onBody)), along = onRay.distanceTo(ray.origin);
+  // A ray straight through the middle can come out a hair below nought, and its root would be no number at all.
+  const d = Math.sqrt(Math.max(0, ray.distanceSqToSegment(base, top, onRay, onBody))), along = onRay.distanceTo(ray.origin);
   return d <= Math.max(ACTOR_R, slack * along) ? { distance: along - ACTOR_R, point: onBody.clone() } : null;
 }
