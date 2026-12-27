@@ -46,6 +46,8 @@ declare module '@/core/store' {
 export interface DressingRoom {
   turn(byRadians: number): void;
   focus(on: 'whole' | 'face' | 'top' | 'feet'): void;
+  /** Lift the hat off while looking at hair. Only the picture changes. */
+  hatOff(off: boolean): void;
   /** Which clothing part is under the finger, so a tap on the dress selects its colours. */
   pick(x: number, y: number): { layer: ClothingLayer | 'hair' | 'beard' | 'skin'; slot: 0 | 1 | 2 } | null;
 }
