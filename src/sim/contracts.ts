@@ -9,7 +9,8 @@ export interface SimService {
   canReach(house: House, room: Id, profile: NavProfile): { ok: boolean; /** Plain words for the player. */ why?: string };
   /** Player orders. Resolve when done, or false if it cannot be done. */
   goTo(resident: Id, house: Id | null, p: NavPoint): Promise<boolean>;
-  use(resident: Id, item: Id, useId: string): Promise<boolean>;
+  /** Say which house when it might not be the one they are in: two houses can hold things with the same id. */
+  use(resident: Id, item: Id, useId: string, house?: Id): Promise<boolean>;
   talk(resident: Id, other: Id, topic?: string): Promise<boolean>;
   /** Walk over to someone, next door if need be, and stop facing each other, ready for a conversation. */
   meet(resident: Id, other: Id): Promise<boolean>;

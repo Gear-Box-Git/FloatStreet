@@ -6,7 +6,7 @@ import { SEA_RADIUS, SKY_GLSL, skyUniforms } from './sky';
 
 /** Most hulls the water shades and mirrors one by one. */
 export const MAX_HULLS = 8;
-const MAX_WALKS = 3;
+const MAX_WALKS = 4;
 
 /**
  * One tile of water: slopes in red and green, height in blue, and thin wandering lines of light in

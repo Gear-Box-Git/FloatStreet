@@ -308,10 +308,10 @@ export class Sim implements SimService, Ctx {
       return false;
     });
   }
-  use(id: Id, item: Id, useId: string): Promise<boolean> {
+  use(id: Id, item: Id, useId: string, where?: Id): Promise<boolean> {
     const c = this;
     return this.order(id, function* (m): Script {
-      const house = Object.values(c.game.store.state.houses).find((h) => h.items[item]);
+      const all = c.game.store.state.houses, house = where ? all[where] : [all[m.actor.house ?? ''], ...Object.values(all)].find((h) => h?.items[item]);
       if (!house || (m.actor.house !== house.id && !(yield* travel(c, m, house.id, undefined, PACE.brisk)))) return false;
       if (yield* useItem(c, m, item, useId)) return true;
       if (!m.actor.held) c.says(m.id, REFUSALS[Math.floor(c.rand() * REFUSALS.length)]);
