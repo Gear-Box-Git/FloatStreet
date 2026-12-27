@@ -39,6 +39,12 @@ describe('time', () => {
     expect(days).toEqual([6]); expect(hours).toContain(0); expect(p.s.clock.day).toBe(6);
     p.game.setMode('build'); const b = p.s.clock.minute; await p.run(3); expect(p.s.clock.minute).toBe(b);
   });
+  it('forgets somebody the moment they move out, even in the middle of a chat', async () => {
+    const p = await play(settled('ramp')), oops = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+void p.sim.talk('mara', 'ellis', 'kettle'); await p.run(60, () => /talk|listen/.test(at(p, 'mara')!.anim)); expect(at(p, 'mara')!.anim).toMatch(/talk|listen/);
+    p.edit((s) => { delete s.residents.ellis; }); p.game.tick(0.1);
+    expect(at(p, 'ellis')).toBeUndefined(); await p.run(20); expect(oops).not.toHaveBeenCalled(); oops.mockRestore();
+  });
   it('minds its commands', async () => {
     const p = await play();
     expect(p.game.store.dispatch('player.active', { resident: 'ellis' }).ok).toBe(true); expect(p.s.player.active).toBe('ellis');

@@ -58,6 +58,8 @@ export class Sim implements SimService, Ctx {
   }
   update(real: number): void {
     const s = this.game.store.state, stopped = STOPS_CLOCK.has(this.game.mode.id), speed = s.clock.speed;
+    // Somebody who has just moved out must not get another thought: half a chat with nobody makes no sense.
+    for (const id of [...this.minds.keys()]) if (!s.residents[id]) this.leave(id);
     const rate = stopped ? (speed ? 1 : 0) : this.game.mode.id === 'live' && speed > 1 && this.everyoneSleeps() ? NIGHT_RATE[speed] : speed;
     for (let left = real * rate; left > 1e-6; left -= SLICE) {
       const dt = Math.min(SLICE, left);
