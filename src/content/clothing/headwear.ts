@@ -1,5 +1,6 @@
 import { B, EYE } from '@/characters/geom/rig';
 import type { W } from '@/characters/geom/buf';
+import { flank } from '@/characters/geom/milliner';
 import { garments, type Ink, type Tailor } from '@/characters/geom/tailor';
 import { bell, lumps, num, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -43,6 +44,11 @@ garments.add(
   } },
   { id: 'hat-hijab', hair: 'hide', cut(t) {
     const d = t.s('drape'), ink: Ink = { colour: 0, print: true }, C: V3 = [0, 11.2, -1], M = 30, R = 10;
+    const clear = (p: V3, gap: number): V3 => {
+      const o = t.head.place([0, 0, 0]), k = t.head.scale, at = Math.atan2(p[0], p[2] + 1), far = Math.hypot(p[0], p[2] + 1); if (p[1] < -0.4 || p[1] > 22.5) return t.head.place(p);
+      let a = at, r = 0; for (let i = 0; i < 6; i++) { const s = t.head.skull(a, p[1], gap * k), x = (s[0] - o[0]) / k, z = (s[2] - o[2]) / k + 1; r = Math.hypot(x, z); a += Math.atan2(Math.sin(at - Math.atan2(x, z)), Math.cos(at - Math.atan2(x, z))); }
+      const g = Math.max(1, r / far); return t.head.place([p[0] * g, p[1], (p[2] + 1) * g - 1]);
+    };
     // Rings run from the edge around the face back to a point behind the crown.
     const ring = (q: number, inner = 0): V3[] => Array.from({ length: M + 1 }, (_, i) => {
       const a = (i / M) * Math.PI * 2, sx = Math.sin(a), cy = Math.cos(a), open = cy > 0 ? 6.1 : 11.7;
@@ -50,7 +56,9 @@ garments.add(
       const w = q < 0.4 ? Math.sin((q / 0.4) * Math.PI * 0.5) : 1, b = q < 0.4 ? 0 : (q - 0.4) / 0.6, rx = num(6.15, 8.75, w) * Math.cos(b * Math.PI * 0.5), up = num(open, cy > 0 ? 13.9 : 12.2, w) * Math.cos(b * Math.PI * 0.5) ** (cy > 0 ? 0.8 : 0.55);
       const face = 9.25 - Math.abs(sx) ** 1.5 * 3.1 + (cy > 0 ? 0 : cy * 1.5), z = q < 0.4 ? num(face, -0.6, 1 - Math.cos((q / 0.4) * Math.PI * 0.5)) : num(-0.6, -11.6 - d * 0.7, Math.sin(b * Math.PI * 0.5));
       const fold = (0.1 + d * 0.16) * Math.sin(q * 26 + cy * 2.4 + sx * 1.2) * step(0.02, 0.2, q) * step(1, 0.8, q);
-      return t.head.place([sx * (rx + fold - inner), C[1] + cy * (up + fold - inner), z + (inner ? -0.6 : 0)]);
+      // Fuller at the temples than an egg, and never inside the head it is wrapped round.
+      const x = Math.sign(sx) * Math.abs(sx) ** (cy > 0 ? 0.86 : 1) * (rx + fold - inner), y = C[1] + cy * (up + fold - inner);
+      return clear([x, y, z + (inner ? -0.6 : 0)], (inner ? 0.12 : 0.42) + 0.4 * step(7, 3, y) * step(0, 0.3, q));
     });
     t.grid(Array.from({ length: R + 1 }, (_, r) => ring(r / R)), headW, ink); t.grid([ring(0.08, 0.35), ring(0, 0.3), ring(0)], headW, { colour: 2, shade: -0.04 });
     cowl(t, 0.036 + d * 0.012, 3, ink, 0.012);
@@ -69,7 +77,7 @@ garments.add(
     const r = num(1.75, 2.6, t.s('size')), gap = pm(t.body.face.eyeGap) * 0.28, ex = EYE.x * 24 + gap * 0.7, y = EYE.y * 24 - 0.12, z = (EYE.z + EYE.r) * 24 + 1.0, pl = 'plastic' as const, th = 0.16 * t.head.scale, P = t.head.place;
     for (const s of [1, -1]) {
       t.cord(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2, x = Math.cos(a) * r; return P([s * (ex + x), y + Math.sin(a) * r * 0.96, z - 0.045 * (x + ex) ** 1.3]); }), th, headW, { colour: 0, surface: pl }, 5, 24);
-      const h = [s * (ex + r), y + 0.5, z - 0.045 * (ex + r) ** 1.3] as V3; t.cord([P(h), P([s * (ex + r + 0.55), y + 0.6, h[2] - 0.5]), P([s * 7.35, y + 0.75, 3]), P([s * 7.75, y + 0.7, 0.2]), P([s * 7.75, y - 0.6, -1.6])], th * 0.85, headW, { colour: 1, surface: pl }, 4, 8);
+      const h = [s * (ex + r), y + 0.5, z - 0.045 * (ex + r) ** 1.3] as V3; t.cord([P(h), P([s * (ex + r + 0.55), y + 0.6, h[2] - 0.5]), ...[[0.7, 4.6], [0.75, 3], [0.7, 0.2], [-0.6, -1.6]].map(([u, d]) => P([s * (flank(t, y + u, d) + 0.34), y + u, d]))], th * 0.85, headW, { colour: 1, surface: pl }, 4, 8);
     }
     t.cord([P([ex - r, y + 0.35, z - 0.05]), P([0, y + 0.75, z + 0.5]), P([-(ex - r), y + 0.35, z - 0.05])], th, headW, { colour: 2, surface: pl }, 5, 5);
   } },

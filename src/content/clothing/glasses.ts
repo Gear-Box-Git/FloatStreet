@@ -1,6 +1,6 @@
 import { B, EYE } from '@/characters/geom/rig';
 import type { W } from '@/characters/geom/buf';
-import { onHead, tube } from '@/characters/geom/milliner';
+import { flank, onHead, tube } from '@/characters/geom/milliner';
 import { bead, garments, sheet, type Ink, type Tailor } from '@/characters/geom/tailor';
 import { bell, mad, num, pm, step, type V3 } from '@/characters/geom/vec';
 import { clothing } from '@/data/defs';
@@ -18,9 +18,9 @@ clothing.add(
 type P2 = [number, number];
 /** Where things rest on this face, in head centimetres. */
 function fit(t: Tailor) {
-  const ex = EYE.x * 24 + pm(t.body.face.eyeGap) * 0.28, ey = EYE.y * 24, z0 = (EYE.z + EYE.r) * 24 + 0.95, k = t.head.scale, o = t.head.place([0, 0, 0]);
+  const ex = EYE.x * 24 + pm(t.body.face.eyeGap) * 0.28, ey = EYE.y * 24, z0 = (EYE.z + EYE.r) * 24 + 0.95 + (EYE.r - 0.074) * 16, k = t.head.scale, o = t.head.place([0, 0, 0]);
   /** Never closer to the skin than `gap`; wraps back towards the temples. */
-  const clear = (x: number, y: number, z: number, gap = 0.18): number => (Math.abs(x) < 7 && y < 21 ? Math.max(z, t.head.face(x, y)[2] + gap) : z);
+  const clear = (x: number, y: number, z: number, gap = 0.18 + (EYE.r - 0.074) * 12): number => (Math.abs(x) < 7 && y < 21 ? Math.max(z, t.head.face(x, y)[2] + gap) : z);
   const temple = (y: number): number => { const p = t.head.skull(Math.PI / 2, y); return Math.abs(p[0] - o[0]) / k + 0.36; };
   return { ex, ey, z0, k, clear, temple, plane: (x: number, y: number) => clear(x, y, z0 - 0.04 * Math.abs(x) ** 1.35) };
 }
@@ -38,7 +38,7 @@ function lens(t: Tailor, ring: V3[], bulge: number, ink: Ink): void {
 }
 /** Arms run back from the hinge, over the ears and down behind them. */
 function arms(t: Tailor, f: Fit, x: number, y: number, z: number, ink: Ink, r = 0.17, tall = 1.5): void {
-  for (const s of [1, -1]) { const w = f.temple(f.ey + 1), ear = f.ey + 0.75; tube(t, [[s * (x - 0.15), y, z], [s * (x + 0.25), y, z - 0.35], [s * Math.max(x + 0.2, w - 0.45), num(y, ear, 0.4), Math.min(z - 1.5, 4)], [s * w, ear, 0.6], [s * w, ear - 0.35, -0.9], [s * (w - 0.1), ear - 2.0, -2.1]], (q) => r * (q > 0.75 ? 1.15 : 1), { surface: 'plastic', ...ink }, 5, 12, tall); }
+  for (const s of [1, -1]) { const w = f.temple(f.ey + 1), ear = f.ey + 0.75, zm = Math.min(z - 1.5, 4), by = (yy: number, zz: number) => flank(t, yy, zz) + r + 0.16; tube(t, [[s * (x - 0.15), y, z], [s * (x + 0.25), y, z - 0.35], [s * Math.max(x + 0.2, by(num(y, ear, 0.4), zm)), num(y, ear, 0.4), zm], [s * Math.max(w, by(ear, 2.3)), ear, 2.3], [s * w, ear, 0.6], [s * w, ear - 0.35, -0.9], [s * (w - 0.1), ear - 2.0, -2.1]], (q) => r * (q > 0.75 ? 1.15 : 1), { surface: 'plastic', ...ink }, 5, 12, tall); }
 }
 function bridge(t: Tailor, f: Fit, x: number, y: number, up: number, r: number, ink: Ink): void { const at = (q: number): V3 => { const X = x * q, Y = y + up * (1 - q * q); return [X, Y, f.clear(X, Y, f.plane(x, y) + 0.35 * (1 - q * q), 0.16)]; }; tube(t, [-1, -0.5, 0, 0.5, 1].map(at), r, { surface: 'plastic', ...ink }, 6, 8); }
 /** Rounded box outline: n 2 is an oval, higher is squarer. */

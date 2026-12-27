@@ -38,3 +38,9 @@ describe('hair', () => {
     for (const h of all) { if (new Set(h.parts).size < 3) continue; const r = PEOPLE.mara, grow = (c: string) => { const b = new Barber(headSurf(r.body, measure(r.body)), { ...h.look, c: [h.look.c[0], h.look.c[1], c] }, Object.fromEntries((h.sliders ?? []).map((s) => [s.id, s.def])), [0.5, 0.4, 0.3], 0, null); hairStyles.get(h.id).grow(b); return JSON.stringify([b.straight, b.curly, b.plaited].map((x) => x.verts.map((v) => v.c))); }; expect(grow('red') === grow('teal'), h.id).toBe(false); }
   });
 });
+
+describe('hair from the inside', () => {
+  it('is drawn from both sides, so no daylight shows between big curls and the far temple', async () => {
+    const { DoubleSide } = await import('three'), { peopleMaterial } = await import('./materials'); for (const s of ['hair', 'curl'] as const) expect(peopleMaterial(s).side, s).toBe(DoubleSide);
+  });
+});

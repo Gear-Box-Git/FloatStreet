@@ -8,7 +8,7 @@ import { long, style, vol } from './hair';
 const puffy = { id: 'puff', name: 'Puff', def: 0.5, low: 'Small', high: 'Big' };
 /** Smoothed up from the hairline, still with its own texture. */
 const smooth = (t: number) => 0.3 + 0.5 * Math.sin(Math.PI * (0.08 + t * 0.6));
-const edges = (b: Barber): void => cap(b, { cols: 40, rows: 7, mat: 'curl', thick: () => 0.12, dark: (a, y) => num(0.25, 0.92, step(tidy(a) - 1.4, tidy(a) + 0.4, y)) });
+const edges = (b: Barber, parted = false): void => cap(b, { cols: 40, rows: 7, mat: 'curl', /* Sunk out of sight along a parting, so it is a clean line of scalp. */ thick: (a) => 0.12 - (parted ? 0.7 * step(0.5, 0.25, Math.min(fromFront(a), Math.PI - fromFront(a))) : 0), dark: (a, y) => num(0.25, 0.92, step(tidy(a) - 1.4, tidy(a) + 0.4, y)) });
 
 style('hair-high-puff', 'High puff', ['hairblack', 'sun'], [puffy], (b) => {
   const R = num(5.4, 8.6, b.s('puff')), d = aim(Math.PI, 1.12), c = b.on(d, 0.3 + R * 0.62); edges(b);
@@ -16,7 +16,7 @@ style('hair-high-puff', 'High puff', ['hairblack', 'sun'], [puffy], (b) => {
   b.puff(c, [R * 1.08, R * 0.86, R], 2.7, 34, 19, 1.55); b.band(b.on(d, 0.8), d, 2.9, 0.65);
 });
 style('hair-two-puffs', 'Two puffs', ['hairdark', 'coral'], [puffy], (b) => {
-  const R = num(3.6, 6.0, b.s('puff')); edges(b);
+  const R = num(3.6, 6.0, b.s('puff')); edges(b, true);
   for (const s of [1, -1]) {
     const d = aim(s * 1.72, 0.8); gather(b, half(b, s), d, { n: 16, seed: 9 + s, thick: smooth, mat: 'curly', stop: 1.7, per: 2, deep: 0.16 });
     b.puff(b.on(d, 0.6 + R * 0.78), [R, R * 0.96, R], 2.3, 22, 13, 1.45); b.band(b.on(d, 0.75), d, 1.85, 0.5);

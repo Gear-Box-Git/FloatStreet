@@ -16,6 +16,12 @@ export const line = (front: number, back: number) => (a: number): number => num(
 const away = (p: V3, t: Tailor): V3 => { const c = t.head.place([0, 14, -0.8]); return [p[0] - c[0], 0, p[2] - c[2]]; };
 /** The head's outline at the hat line, pushed out by `out` cm and up by `up` cm. */
 export function rim(t: Tailor, a: number, y: number, out: number, up = 0): V3 { const p = t.head.skull(a, y, 0.004), k = t.head.scale, d = norm(away(p, t)); return [p[0] + d[0] * out * k, p[1] + up * k, p[2] + d[2] * out * k]; }
+/** How far out the side of the head is at this height and depth, in head centimetres. */
+export function flank(t: Tailor, y: number, z: number): number {
+  const o = t.head.place([0, 0, 0]), k = t.head.scale; let lo = 0.2, hi = 2.9, x = 0;
+  for (let i = 0; i < 14; i++) { const a = (lo + hi) / 2, p = t.head.skull(a, y); x = (p[0] - o[0]) / k; if ((p[2] - o[2]) / k > z) lo = a; else hi = a; }
+  return x;
+}
 /** A sheet whose pattern spreads from the last row (the top) outwards, as if one round piece of cloth were laid over the head. */
 export function dome(t: Tailor, pts: V3[][], ink: Ink): number[][] {
   const ids = sheet(t, pts, onHead, ink, t.head.place([0, 14, -0.8])), b = t.buf(ink), n = pts.length - 1, m = pts[0].length - 1, run = new Array<number>(m + 1).fill(0);
@@ -37,6 +43,10 @@ export function brim(t: Tailor, y: (a: number) => number, o: { from?: number; to
 /** A band of cloth or ribbon round the hat, given as profile points [up, out]. */
 export function wrap(t: Tailor, y: (a: number) => number, prof: [number, number][] | ((a: number) => [number, number][]), ink: Ink, cols = 36, a0 = 0, a1 = TAU): void {
   const A = around(cols > 48 ? cols : t.n(cols, 16), a0, a1), p = typeof prof === 'function' ? prof : () => prof; sheet(t, p(0).map((_, i) => A.map((a) => { const [u, o] = p(a)[i]; return rim(t, a, y(a) + u, o); })), onHead, ink, (q) => away(q, t));
+}
+/** Closes the hollow between a hat's edge and the head, which shows as daylight from low down or from the far side. `out` is how far the edge stands off. */
+export function lining(t: Tailor, y: (a: number) => number, out: (a: number) => number, ink: Ink): void {
+  const A = around(t.n(36, 16)), row = (f: number, up: number) => A.map((a) => rim(t, a, y(a), num(-0.75, out(a), f), up)); sheet(t, [row(0, 0.25), row(0.5, 0.05), row(1, 0)], onHead, { ...ink, shade: (ink.shade ?? 0) - 0.18 }, () => [0, -1, 0.6]);
 }
 /** Cord or seam through points given as (q, a) on a crown. */
 export function seam(t: Tailor, at: (q: number, a: number, lift?: number) => V3, pts: [number, number][], r: number, ink: Ink, lift = 0.02): void { t.cord(pts.map(([q, a]) => at(q, a, lift)), r * t.head.scale, onHead, ink, 4, pts.length * 2 - 2); }

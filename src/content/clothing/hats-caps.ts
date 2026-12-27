@@ -66,7 +66,7 @@ garments.add(
     const w = (a: number) => num(3.4, long, step(0.6, Math.PI, Math.abs(Math.atan2(Math.sin(a), Math.cos(a))))), edge = brim(t, y, { cols: 40, rows: 4, out: (a) => 1.4 + w(a) * 0.86, drop: (a, q) => { const b = (1 - Math.cos(a)) / 2; return 0.15 + q * num(0.5, -w(a) * 0.62, step(0.1, 0.8, b)) - 0.5 * q * q * b; }, thick: 0.34 }, oil, { colour: 1 });
     for (const q of [0.35, 0.68]) t.cord(around(40).map((a) => edge(a, q, 0.2)), 0.07 * k, onHead, dark, 3, 40); wrap(t, y, [[0.1, 1.35], [0.15, 1.75], [1.25, 1.75], [1.3, 1.4]], dark);
     // Chin strap: down past the ears and buckled under the jaw.
-    const s = [1, -1].flatMap((d) => [[7.9, 14.2, -0.4], [8.15, 10.5, 0.6], [7.75, 6, 1.2], [6.2, 1.6, 2.2], [3.2, -0.9, 3.4]].map(([x, yy, z]) => [d * x, yy, z] as V3)), left = s.slice(0, 5), right = s.slice(5).reverse(), jaw = [...left, [0, -1.6, 4] as V3, ...right].map(([x, yy, z]) => { if (yy > 12 || yy < 0) return t.head.place([x, yy, z]); const a = Math.atan2(x, z + 0.8), p = t.head.skull(a, yy, 0.35 * k); return p; });
+    const s = [1, -1].flatMap((d) => [[7.9, 14.2, -0.4], [8.15, 10.5, 0.6], [7.6, 6.4, 1.4], [6.4, 3.4, 2.8], [3.6, 0.2, 5]].map(([x, yy, z]) => [d * x, yy, z] as V3)), left = s.slice(0, 5), right = s.slice(5).reverse(), jaw = [...left, [0, -0.7, 5.6] as V3, ...right].map(([x, yy, z]) => { if (yy > 12 || yy < 0) return t.head.place([x, yy, z]); const a = Math.atan2(x, z + 0.8), p = t.head.skull(a, yy, 0.35 * k); return p; });
     t.cord(jaw, 0.34 * k, (p) => { const q = (p[1] - t.m.chin[1]) / k; return q < 4 ? [[B.head, 0.55], [B.jaw, 0.45]] : onHead(); }, { colour: 2, surface: 'plastic' }, 5, 26, 0.45);
   } },
 );

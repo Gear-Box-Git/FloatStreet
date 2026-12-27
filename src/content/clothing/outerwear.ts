@@ -25,7 +25,7 @@ function longCoat(t: Tailor, o: LongCut): { p: Trunk; segs: number[][][]; edge: 
 }
 garments.add(
   { id: 'coat-raincoat', cut(t) {
-    const ink: Ink = { colour: 0, surface: 'plastic' }, dark: Ink = { ...ink, shade: -0.07 }, lining: Ink = { colour: 1 }, { k } = t.m, y1 = num(t.m.crotch - 0.04 * k, t.m.knee + 0.02 * k, t.s('length')), { p, edge, segs } = longCoat(t, { hem: 0.08, ease: 0.014, flare: 0.012, folds: 0.003, ink, lining, y1, swing: 0.05, x: -0.03 });
+    const ink: Ink = { colour: 0, surface: 'plastic' }, dark: Ink = { ...ink, shade: -0.07 }, lining: Ink = { colour: 1 }, { k } = t.m, y1 = num(t.m.crotch - 0.04 * k, t.m.knee + 0.02 * k, t.s('length')), { p, edge, segs } = longCoat(t, { hem: 0.08, ease: 0.014, flare: 0.012, folds: 0.003, ink, lining, y1, swing: 0.045, x: -0.03 });
     ribbon(t, p.buf, edge, { width: 0.06, lift: 0.0035, segs: 2, along: true, ink: dark }); for (const s of segs) ribbon(t, p.buf, { edge: end(s), next: s[s.length - 2] }, { width: 0.026, lift: 0.0018, ink: dark });
     buttons(t, p, edge, { from: y1 + 0.09 * k, to: yq(t, 0.95), n: 6, inset: 0.03, lift: 0.0042, r: 0.0085, ink: { colour: 2 } });
     for (const s of [-1, 1]) pocket(t, p, s * 0.1, yq(t, 0.1), 0.098, 0.1, dark, { lift: 0.007, flap: { ...ink, shade: 0.03 } });
