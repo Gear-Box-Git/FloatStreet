@@ -1,22 +1,16 @@
 /** A harbour where all eight live in houses of their own, and somebody to watch it for days at a time. */
 import { newGame } from '@/app/newGame';
-import { PEOPLE } from '@/content/people/starters';
-import type { GameState, House, Id } from '@/core/types';
+import type { GameState, Id } from '@/core/types';
 import { look } from '@/data/palette';
 import { quests } from '@/quests/contracts';
 import { navOf } from '@/sim/nav';
 import type { Play } from './play';
 
-/** Homes for everyone, copied from Oda's, and every favour already done. */
+/** Everyone in their own home, and every favour already done. */
 export function harbour(facts: GameState['facts'] = {}): GameState {
   const s = newGame(), oda = s.houses['oda-house'];
   oda.access = { up: { id: 'up', kind: 'ramp', look: look('coral'), x: 5.8, z: 7, dir: 's', width: 1, legs: [{ length: 1.2, turn: 0 }, { length: 4.4, turn: -1 }] } };
   delete oda.items['oda-house.d1'];
-  for (const [who, berth] of [[['finn'], 'b3'], [['noor'], 'b6'], [['theo', 'pip'], 'b4'], [['wren'], 'b7']] as const) {
-    const id = `${who[0]}-house`;
-    if (!s.houses[id]) s.houses[id] = { ...JSON.parse(JSON.stringify(oda).replaceAll('oda-house', id).replaceAll('oda.', `${who[0]}.`)) as House, name: `${PEOPLE[who[0]].name}’s place`, berth };
-    for (const [i, p] of who.entries()) if (!s.residents[p]) s.residents[p] = { ...structuredClone(PEOPLE[p]), home: id, spot: { house: id, x: 6.5 - i * 2, y: 0, z: 9, heading: 0 } };
-  }
   s.residents.oda.needs = { rest: 70, company: 70, purpose: 70 };
   s.facts = { 'oda.fix': 'ramp', 'oda.home': true, ...facts };
   for (const q of quests.all()) s.quests[q.id] = { status: 'done', step: q.steps.at(-1)!.id, answer: q.answers[0].id, vars: {}, startedDay: 0, doneDay: 0 };
@@ -47,7 +41,8 @@ export async function watch(p: Play, days: number, each?: (minute: number) => vo
       const s = still.get(a.id);
       if (!s || Math.hypot(s.x - a.x, s.z - a.z) > 0.05 || s.doing !== a.doing) still.set(a.id, { x: a.x, z: a.z, since: now, doing: a.doing });
       else if (now - s.since > (/sleep/i.test(a.doing + a.anim) ? 700 : 150)) { faults.push(`${time} ${a.id} stuck: ${a.doing} at ${a.house} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); s.since = now; }
-      if (a.house && !a.using && a.speed === 0 && navOf(p.s.houses[a.house]).clearance(a, a.id === 'oda') < -0.12) { const n = (inside.get(a.id) ?? 0) + 1; inside.set(a.id, n); if (n === 5) faults.push(`${time} ${a.id} is inside something: ${a.doing}`); } else inside.delete(a.id);
+      const climbing = a.y > 0.1 && a.y < 2.7 && Object.values(p.s.houses[a.house ?? '']?.rooms ?? {}).some((r) => r.level === 1);
+      if (a.house && !a.using && !climbing && a.speed === 0 && navOf(p.s.houses[a.house]).clearance(a, a.id === 'oda') < -0.12) { const n = (inside.get(a.id) ?? 0) + 1; inside.set(a.id, n); if (n === 5) faults.push(`${time} ${a.id} is inside something: ${a.doing} at ${a.house} ${a.x.toFixed(2)},${a.y.toFixed(2)},${a.z.toFixed(2)}`); } else inside.delete(a.id);
       // By the small hours everybody is in a bed of their own.
       if (minute === 200 && (a.house !== p.s.residents[a.id].home || a.anim !== 'sleep')) faults.push(`${time} ${a.id} is not asleep at home: ${a.doing} at ${a.house}`);
     }

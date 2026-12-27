@@ -2,6 +2,9 @@ import type { Actor, Game } from '@/core/game';
 import type { Id, Look } from '@/core/types';
 import { hash, rng } from '@/core/util';
 import { isForeign } from '@/net/doc';
+import { habits } from '@/sim/habits';
+import type { Ctx, Mind, Script as SimScript } from '@/sim/mind';
+import { face, travel, wait } from '@/sim/moves';
 import { DUSK, floorAt, HANDS, LATE, launchFor, neighbourLantern, SATURDAY, type Stage } from './rules';
 import { along, HELD, lengthOf, MOMENT, type Evening } from './evening';
 import { AFTER, CHAT, HELLO, HUSH, PRAISE } from './lines';
@@ -30,19 +33,25 @@ export const KNEEL_AT = 1.35;
 interface Player { id: Id; spot: Pt & { h: number }; script: Script; talk: number }
 export interface Carried { style: string; look: Look; /** 0 = in the hands, 1 = on the water. */ down: number; to: Pt }
 
+const ANIMS_WAITING: Record<string, string> = { wave: 'wave', chat: 'talk', listen: 'listen', laugh: 'laugh', think: 'think', dance: 'dance', point: 'point', talk: 'talk' };
+/** Somebody with a supper to go to goes to supper. */
+const engaged = (game: Game, id: Id): boolean => (game.services.find('company')?.gatherings() ?? []).some((g) => g.day === game.store.state.clock.day && g.state !== 'over' && g.coming.includes(id));
+const crowds = new WeakMap<Game, People>();
+habits.add({ id: 'lantern', order: 30, must: (c, m) => crowds.get(c.game)?.strolls(c, m) ?? null });
+
 export class People {
-  private cast = new Map<Id, Player>(); private time = 0; private quiet = 6; private r = rng(1); private used = new Set<string>(); private early = false; private done = new Set<string>(); private after = 0; private gaps = 0;
+  private cast = new Map<Id, Player>(); private time = 0; private quiet = 6; private r = rng(1); private used = new Set<string>(); private down = new Set<Id>(); private done = new Set<string>(); private after = 0; private gaps = 0;
   readonly carried = new Map<Id, Carried>();
   /** Where everybody is looking, when there is something to see. */
   gaze: 'none' | 'lantern' | 'sky' = 'none';
-  constructor(private game: Game, private ev: Evening) {}
+  constructor(private game: Game, private ev: Evening) { crowds.set(game, this); }
   private get st(): Stage { return this.ev.stage; }
   private actor(id: Id): Actor | undefined { return this.game.actors.get(id); }
 
   /** Everybody to their places. */
   arrive(): void {
     const { ev, st, game } = this, sim = game.services.find('sim'); this.r = rng(hash(game.services.find('lantern')?.night()?.id ?? 'dusk')); this.time = 0; this.quiet = 5; this.done.clear();
-    if (!this.early) this.cast.clear(); this.early = false;
+    this.cast.clear();
     const seat = game.services.find('friends')?.friends().find((f) => f.me)?.seat ?? 0;
     const put = (id: Id, x: number, z: number, h: number, stay = false) => {
       const at = { x: st.x + x, z: st.front + z, h };
@@ -55,33 +64,34 @@ export class People {
     ev.makers().forEach((id, i) => { const [x, z, h] = OURS[(i + seat * 2) % OURS.length]; put(id, x, z + (i + seat * 2 >= OURS.length ? 0.7 : 0), h); });
     for (const id of ev.neighbours()) { const s = SPOTS[id]; if (s) put(id, s.x, s.z, s.h, true); }
   }
-  leave(): void { this.cast.clear(); this.carried.clear(); this.gaze = 'none'; this.early = false; }
+  leave(): void { this.cast.clear(); this.carried.clear(); this.gaze = 'none'; }
 
-  /** From dusk on a Saturday a few people are already down there, for anyone who looks. */
-  private gather(): void {
-    const { game, ev } = this, { clock, residents, houses } = game.store.state, sim = game.services.find('sim');
-    const on = !!sim && ev.phase === 'away' && clock.day % 7 === SATURDAY && clock.minute >= DUSK && clock.minute < LATE && !!game.services.find('lantern')?.due();
-    if (on && !this.early && game.mode.id === 'live') {
-      this.early = true; this.cast.clear(); this.r = rng(clock.day);
-      if (['pip', 'theo', 'noor', 'wren'].some((id) => !residents[id])) game.store.dispatch('lantern.gather', {});
-      for (const id of ['theo', 'wren', 'noor', 'pip']) {
-        const r = game.store.state.residents[id], a = this.actor(id);
-        // Only those with nothing else on: not at anyone's table, not in the middle of something.
-        if (!r || r.home === game.store.state.player.house || houses[r.home] || a?.held || a?.house) continue;
-        const s = SPOTS[id], at = { x: this.st.x + s.x, z: this.st.front + s.z, h: s.h };
-        sim!.hold(id, HELD); sim!.place(id, null, { x: at.x, z: at.z, y: this.st.floor }, s.h); this.cast.set(id, { id, spot: at, script: this.live(id), talk: 0 });
-      }
-    } else if (!on && this.early && ev.phase === 'away') {
-      this.early = false; for (const id of this.cast.keys()) if (this.actor(id)?.held === HELD) sim?.hold(id, null);
-      this.cast.clear();
-    }
+  /** From dusk on a Saturday, neighbours with nothing else on wander down to the quay, for anyone who looks. */
+  strolls(c: Ctx, m: Mind): SimScript | null {
+    const { game, ev } = this, s = game.store.state, spot = SPOTS[m.id], home = s.residents[m.id]?.home, { day, minute } = s.clock;
+    const on = () => ev.phase === 'away' && s.clock.day === day && this.dusk() && !!game.services.find('lantern')?.due();
+    if (!spot || m.id === 'oda' || home === s.player.house || m.wheels || minute > LATE - 40 || !on() || engaged(game, m.id)) return null;
+    const { st, down } = this, quay = { x: st.x + spot.x, y: st.floor, z: st.front + spot.z };
+    return (function* (): SimScript {
+      m.visit = { house: home ?? '', until: day * 1440 + LATE, act: 'lantern' }; m.actor.doing = 'Going down to see the lanterns'; m.light = false;
+      try {
+        if (!(yield* travel(c, m, null, quay))) return false;
+        yield* face(m, spot.h); down.add(m.id); m.actor.doing = 'Waiting on the quay for Lantern Night';
+        for (let n = 0; on() && game.store.state.clock.minute < LATE;) {
+          const beat = spot.beats[n++ % spot.beats.length];
+          m.actor.anim = ANIMS_WAITING[beat] ?? 'idle'; yield* wait(beat === 'wave' ? 2.4 : 5 + c.rand() * 5);
+        }
+        return true;
+      } finally { down.delete(m.id); m.light = true; m.visit = null; m.actor.anim = 'idle'; }
+    })();
   }
+  private dusk(): boolean { const { day, minute } = this.game.store.state.clock; return day % 7 === SATURDAY && minute >= DUSK && minute < LATE; }
   /** Is anybody about, evening or not? */
-  get waiting(): boolean { return this.early; }
+  get waiting(): boolean { return this.down.size > 0; }
 
   update(dt: number): void {
-    const { ev, game } = this; this.time += dt; this.gather();
-    if (ev.phase === 'away' && !this.early) return;
+    const { ev, game } = this; this.time += dt;
+    if (ev.phase === 'away') return;
     const sim = game.services.find('sim');
     for (const p of this.cast.values()) {
       const a = this.actor(p.id); if (!a) { if (sim && game.store.state.residents[p.id]) { sim.hold(p.id, HELD); sim.place(p.id, null, { ...p.spot, y: this.st.floor }, p.spot.h); } continue; }
@@ -89,7 +99,6 @@ export class People {
       if (a.house !== null) continue;
       p.script.next(dt); a.y = floorAt(this.st, a.x, a.z);
     }
-    if (ev.phase === 'away') return;
     this.cues(); this.chatter(dt);
   }
 
@@ -152,7 +161,7 @@ export class People {
   private seconds(): number { return this.game.services.find('lantern')?.elapsed() ?? 0; }
   /** The neighbour's lantern whose time has come, or null. */
   private due(id: Id): { i: number; at: number } | null {
-    const n = this.game.services.find('lantern')?.night(), k = HANDS.findIndex((h) => h.who === id); if (!n || k < 0 || this.ev.phase === 'away' || this.ev.phase === 'goal' || this.early) return null;
+    const n = this.game.services.find('lantern')?.night(), k = HANDS.findIndex((h) => h.who === id); if (!n || k < 0 || this.ev.phase === 'away' || this.ev.phase === 'goal') return null;
     const t = this.seconds();
     for (const [j, at] of HANDS[k].at.entries()) { const i = j * HANDS.length + k; if (!this.done.has(`${n.id} ${i}`) && t > at - 7.5 && t < at + 0.5) return { i, at }; }
     return null;

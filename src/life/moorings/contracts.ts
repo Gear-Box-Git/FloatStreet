@@ -14,7 +14,5 @@ export interface Towing {
 /** Everything in the shared contract, and a little more for the map. */
 export interface Moorings extends MooringService {
   towing(): Towing | null;
-  /** Is this house off its mooring just now? Nobody can step on or off it. */
-  loose(house: Id): boolean;
 }
 export const mooringsOf = (s: { find(id: 'moorings'): MooringService | undefined }): Moorings | undefined => s.find('moorings') as Moorings | undefined;

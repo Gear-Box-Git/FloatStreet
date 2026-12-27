@@ -45,6 +45,8 @@ function astray(h: Harbour): string | null {
     const q = h.s.houses[p.house], nav = navOf(q);
     if (p.x < 0 || p.z < 0 || p.x > q.raft.w || p.z > q.raft.d) return `overboard: ${at}`;
     if (p.place?.from) continue;
+    // On the stairs, which are neither floor nor furniture.
+    if (p.y > 0.1 && p.y < 2.75 && Object.values(q.rooms).some((r) => r.level === 1)) continue;
     if (nav !== p.nav || p.stuck) continue; // the house has only just changed
     if (nav.clearance(p.at) < -0.13) return `inside the furniture: ${at}`;
     if (Math.abs(nav.heightAt(p.x, p.z, nav.levelOf(p.y)) - p.y) > 0.13) return `off the floor: ${at}`;

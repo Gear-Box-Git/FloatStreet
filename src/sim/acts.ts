@@ -247,7 +247,9 @@ function* attend(c: Ctx, m: Mind, chat: Chat): Script {
   yield* standUp(c, m);
   try {
     // Asked to stop while squeezing past somebody: step clear of them first.
-    const spot = [...c.minds.values()].some((q) => q !== m && q.actor.house === m.actor.house && Math.hypot(q.actor.x - m.actor.x, q.actor.z - m.actor.z) < 0.4) ? freeSpot(c, m, { x: m.actor.x, y: m.actor.y, z: m.actor.z }) : null;
+    // Asked half way up the stairs, or half way round a table: the same.
+    const nav = navFor(c, m), awkward = !!nav && nav.clearance(m.actor, m.wheels) < -0.05;
+    const spot = awkward || [...c.minds.values()].some((q) => q !== m && q.actor.house === m.actor.house && Math.hypot(q.actor.x - m.actor.x, q.actor.z - m.actor.z) < 0.4) ? freeSpot(c, m, { x: m.actor.x, y: m.actor.y, z: m.actor.z }) : null;
     if (spot) yield* walkTo(c, m, spot);
     m.actor.anim = 'idle';
     for (let t = 0; !chat.over && t < 240;) { const dt = yield; t += dt; if (o && o.actor.house === m.actor.house) turnTowards(m, angleTo(m.actor, o.actor), dt, 4); }

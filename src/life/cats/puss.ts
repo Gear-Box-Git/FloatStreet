@@ -232,7 +232,13 @@ export class Puss {
   *down(): Script {
     const p = this.place;
     this.asleep = false;
-    if (!p?.from) { this.place = null; return true; }
+    if (!p?.from) {
+      this.place = null;
+      // Still up on something it was called away from: hop off before going anywhere.
+      const floor = this.nav && !this.nav.wayAt(this.x, this.z) ? this.nav.nearest(this.at, false, 1.5) : null;
+      if (floor && this.y - floor.y > 0.25 && this.y - floor.y < 1.4 && this.nav!.levelOf(this.y) === this.nav!.levelOf(floor.y) && Math.hypot(floor.x - this.x, floor.z - this.z) > 0.05) yield* this.leap(floor);
+      return true;
+    }
     const ok = this.nav ? this.nav.nearest(p.from, false, 2) : p.from;
     if (!ok) return false;
     yield* this.leap({ ...ok }); this.place = null;
@@ -284,6 +290,8 @@ export class Puss {
     this.settle(0);
     return true;
   }
+  /** Along the jetties to a spot nearby: straight there if it is planks all the way. */
+  *over(q: NavPoint, pace: number): Script { return yield* this.along(straight(null, this.at, q) ? [this.at, q] : this.route(this.at, q), pace, null); }
   private *cross(to: NavPoint, pace: number): Script { this.crossing = true; try { return yield* this.along([this.at, to], Math.max(pace, 0.8), null); } finally { this.crossing = false; } }
   /** People keep to the middle of the planks, so cats keep to the edge. Every leg stays on boards. */
   private route(from: NavPoint, to: NavPoint): NavPoint[] {
@@ -303,12 +311,13 @@ export class Puss {
   *attend(m: Mind): Script {
     this.asleep = false; this.ready = false; this.doing = `Waiting to see what ${this.w.person(m.id)} wants`;
     if (this.anim === 'curl' || this.anim === 'sprawl' || this.anim === 'groom' || this.anim === 'bat' || this.anim === 'hunt') this.anim = this.place ? 'sit' : 'stand';
+    if (!this.place) yield* this.down();
     for (let t = 0; t < 240;) { t += yield; if (t > 1.5 && this.anim === 'stand') this.anim = 'sit'; if (m.actor.house === this.house) this.who(m.actor); }
     return true;
   }
   *comeTo(q: NavPoint, face: () => number): Script {
     this.ready = false; this.doing = 'Coming to say hello'; this.tailUp = true;
-    if (this.house) { if (!(yield* this.walk(q))) return false; } else { yield* this.down(); if (Math.hypot(q.x - this.x, q.z - this.z) > 0.05) yield* this.along([this.at, q], CAT_PACE.amble, null); }
+    if (this.house) { if (!(yield* this.walk(q))) return false; } else { yield* this.down(); if (Math.hypot(q.x - this.x, q.z - this.z) > 0.05) yield* this.over(q, CAT_PACE.amble); }
     yield* this.face(face()); this.anim = 'greet'; this.ready = true;
     yield* this.wait(20);
     return true;

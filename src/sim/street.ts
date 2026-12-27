@@ -201,7 +201,7 @@ export function besideGangway(h: House, luck = 0): { x: number; y: number; z: nu
   const b = BERTHS[h.berth] ?? BERTHS.b1, along = 1.5 + luck * 0.8;
   return b.edge === 's' ? { x: b.jetty.x + along, y: JETTY_Y, z: b.jetty.z + 0.45 } : { x: b.jetty.x + (b.edge === 'e' ? 0.42 : -0.42), y: JETTY_Y, z: b.jetty.z + along };
 }
-const adrift = (c: Ctx, house: Id): boolean => c.game.services.find('moorings')?.towing()?.house === house;
+const adrift = (c: Ctx, house: Id): boolean => c.game.services.find('moorings')?.loose(house) ?? false;
 /** Travel to a house that may be towed off to another mooring on the way. */
 function* chase(c: Ctx, m: Mind, house: Id, pace: number, by?: () => { x: number; y: number; z: number }): Script {
   for (let tries = 0; tries < 6; tries++) {
@@ -549,7 +549,7 @@ export class Street {
     const c = this.c, s = c.game.store.state, t = c.now();
     const out = [...c.minds.values()].filter((m) => !m.actor.house && m.moving && !m.aside && !m.chat && m.kind === 'auto' && !m.actor.held && !m.id.includes('~') && m.visit?.act !== 'gathering' && !s.facts[`visit.${m.id}`]);
     for (const a of out) for (const b of out) {
-      if (a.id >= b.id || a.aside || b.aside || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) > 2.4 || rowBetween(s, a.id, b.id) || t - (a.recent.get(`pass:${b.id}`) ?? -1e6) < 300) continue;
+      if (a.id >= b.id || a.aside || b.aside || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) > 2.4 || Math.hypot(a.actor.x - b.actor.x, a.actor.z - b.actor.z) < 0.6 || rowBetween(s, a.id, b.id) || t - (a.recent.get(`pass:${b.id}`) ?? -1e6) < 300) continue;
       a.recent.set(`pass:${b.id}`, t);
       if (c.rand() * 100 > 25 + likes(s, a.id, b.id) * 0.7) continue;
       const talk = { speaker: null as Id | null, over: false }, was = [a.actor.doing, b.actor.doing], names = [a, b].map((m) => resident(c, m.id)?.name ?? 'someone');
@@ -588,7 +588,7 @@ export class Street {
       const a = nearHome(c, m), b = nearHome(c, pal), p = book.pick('natter', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, c.rand);
       if (p) {
         const [one, two] = natter(c, m, pal, p);
-        for (const [q, script] of [[m, one], [pal, two]] as const) { note(q.id); this.outing(q, script, 'jetty.natter'); }
+        for (const [q, script] of [[m, one], [pal, two]] as const) { note(q.id); this.outing(q, script, 'jetty.natter', `Off for a natter with ${resident(c, (q === m ? pal : m).id)!.name}`); }
         return;
       }
     }
@@ -597,9 +597,10 @@ export class Street {
     this.outing(m, act === 'bench' ? bench(c, m, minutes) : act === 'fish' ? fish(c, m, minutes) : lean(c, m, minutes), `jetty.${r.act}`);
   }
   /** Out, and then home again. */
-  private outing(m: Mind, script: Script, tag: string): void {
+  private outing(m: Mind, script: Script, tag: string, doing = 'Stretching the legs'): void {
     const c = this.c, s = c.game.store.state;
     c.interrupt(m);
+    m.actor.doing = doing;
     m.visit = { house: resident(c, m.id)!.home, until: s.clock.day * 1440 + s.clock.minute + 200, act: tag };
     c.start(m, (function* (): Script { try { yield* script; } finally { script.return(false); } yield* goHome(c, m); return true; })());
   }

@@ -345,7 +345,7 @@ export class Herd implements CatService, CatWorld {
       const seat = m.perch && trust > 24 && p.house ? this.spots(p, 0.3).find((q) => q.item && q.from && (q.draw === 'soft' || q.draw === 'bed') && Math.hypot(q.at.x - m.actor.x, q.at.z - m.actor.z) < 1.05) : undefined, floor = seat ? null : this.beside(p, m);
       if (!seat && !floor) return false;
       const q: Place = seat ?? { draw: 'plant', house: p.house, at: floor!, face: start === 'fish' ? m.actor.heading : angleTo(floor!, m.actor), sleepy: false, sits: doing, naps: doing };
-      if (p.house) { if (!(yield* p.goTo(q, 0.8))) continue; } else { yield* p.down(); if (!(yield* p.along([p.at, q.at], 0.8, null))) return false; p.place = q; yield* p.face(q.face); }
+      if (p.house) { if (!(yield* p.goTo(q, 0.8))) continue; } else { yield* p.down(); if (!(yield* p.over(q.at, 0.8))) return false; p.place = q; yield* p.face(q.face); }
       if (m.actor.house !== p.house || Math.hypot(m.actor.x - p.x, m.actor.z - p.z) > 1.9) continue;
       if (trust > 30 && !seat && !m.perch && this.rand() < 0.5) { p.anim = 'rub'; p.doing = `Leaning on ${this.person(m.id)}`; yield* p.wait(3.4); }
       if (trust > 20 && this.rand() < 0.25) this.sound(p, 'meow', 0.6);
@@ -379,7 +379,7 @@ export class Herd implements CatService, CatWorld {
     const who = this.person(m.id), s = () => this.game.store.state; p.doing = `Looking for ${who}`; p.tailUp = true;
     if (m.actor.house !== p.house && !(yield* p.travel(m.actor.house, m.actor.house ? undefined : { ...m.actor }, 1.05))) return false;
     const floor = this.beside(p, m); if (!floor) return false;
-    if (p.house ? !(yield* p.walk(floor, 0.9)) : !(yield* p.along([p.at, floor], 0.9, null))) return false;
+    if (p.house ? !(yield* p.walk(floor, 0.9)) : !(yield* p.over(floor, 0.9))) return false;
     if (m.actor.house !== p.house || Math.hypot(m.actor.x - p.x, m.actor.z - p.z) > 1.9) return false;
     yield* p.face(angleTo(p, m.actor)); p.look = { x: m.actor.x, y: m.actor.y + 1.3, z: m.actor.z }; p.anim = 'sit'; yield* p.wait(1.6);
     p.anim = 'rub'; p.look = null; p.doing = `Making up its mind about ${who}`; yield* p.wait(3);

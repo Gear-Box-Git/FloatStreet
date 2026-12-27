@@ -34,7 +34,7 @@ export class LaunchBoat {
   call(id: Id, aboard: boolean): void { this.booked = id; this.aboard = aboard ? id : null; this.phase = 'in'; this.s = 0; this.v = CRUISE; this.idle = 0; this.place(); }
   leave(): void { if (this.phase === 'moored') { this.phase = 'out'; this.s = 0; this.v = 0; } }
   /** They changed their mind, or were called away. It does not wait about. */
-  forget(id: Id): void { if (this.aboard === id) this.aboard = null; if (this.booked === id) this.booked = null; this.leave(); }
+  forget(id: Id): void { if (this.booked !== id && this.aboard !== id) return; if (this.aboard === id) this.aboard = null; if (this.booked === id) this.booked = null; this.leave(); }
   /** Where somebody sitting in the stern is, and which way they face. */
   seat(): { x: number; y: number; z: number; heading: number } { const { x, z, heading: h } = this.at; return { x: x - Math.sin(h) * 1.14, y: 0.17, z: z - Math.cos(h) * 1.14, heading: h }; }
   step(dt: number): void {

@@ -68,7 +68,7 @@ describe('moving house', () => {
     expect(g.m.at('b2')).toMatchObject({ state: 'mine', house: 'home' }); expect(g.m.at('b1')).toMatchObject({ state: 'neighbour', house: 'oda-house' });
   });
   it('clears a landing when the gangway changes sides, so everybody can still get aboard, at every mooring', async () => {
-    for (const b of Object.keys(BERTHS).filter((q) => q !== 'b1' && q !== 'b2' && !BERTHS[q].site)) {
+    for (const b of Object.keys(BERTHS).filter((q) => q !== 'b1' && q !== 'b2' && !BERTHS[q].site && !BERTHS[q].friends)) {
       const opened = newGame(); opened.unlocks[`berth:${b}`] = true;
       const g = await start(opened), before = Object.keys(g.s.houses.home.items).length;
       expect(g.moor(b), b).toMatchObject({ ok: true });

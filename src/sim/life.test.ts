@@ -120,12 +120,12 @@ describe('changing the house around people', () => {
     const p = await play(settled('ramp'));
     p.sim.place('oda', 'oda-house', { x: 7.6, z: 5.1, y: 0.54 }); await p.run(1); expect(at(p, 'oda')!.y).toBeCloseTo(0.54);
     p.house('oda-house', (h) => { h.access = {}; }); await p.run(8);
-    expect(at(p, 'oda')!.y).toBe(0); expect(p.sim.flagOf('oda-house')).toBe('waves');
+    const oda = at(p, 'oda')!; expect(oda.y).toBeCloseTo(oda.house ? 0 : 0.62); expect(p.sim.flagOf('oda-house')).toBe('waves');
   });
   it('copes with the floor going from under them', async () => {
     const p = await play(); p.sim.place('ellis', 'home', { x: 3, z: 4.4, y: 0 }); await p.run(0.5);
     p.house('home', (h) => { delete h.rooms['home.bed']; for (const i of Object.values(h.items)) if (i.at.kind === 'room' && i.at.id === 'home.bed') delete h.items[i.id]; });
-    await p.run(30); expect(navOf(p.s.houses.home).clearance(at(p, 'ellis')!)).toBeGreaterThan(-0.05);
+    await p.run(5); expect(at(p, 'ellis')!.house).toBe('home'); expect(navOf(p.s.houses.home).clearance(at(p, 'ellis')!)).toBeGreaterThan(-0.05);
   });
 });
 

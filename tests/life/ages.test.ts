@@ -17,7 +17,7 @@ const elderMara = (s: GameState) => { s.residents.mara.body.age = 'elder'; s.res
 
 describe('growing older, switched off', () => {
   it('changes nobody, for as long as you like', async () => {
-    const g = await start((s) => { s.settings.ageing = false; }), before = JSON.stringify(Object.values(g.s.residents).map((r) => [r.id, r.body, r.hair, r.voice, r.voicePitch, r.ageDays]));
+    const g = await start((s) => { s.settings.ageing = false; }), before = JSON.stringify(['mara', 'ellis', 'oda'].map((id) => g.s.residents[id]).map((r) => [r.id, r.body, r.hair, r.voice, r.voicePitch, r.ageDays]));
     for (let i = 0; i < 80; i++) tomorrow(g);
     expect(JSON.stringify(['mara', 'ellis', 'oda'].map((id) => g.s.residents[id]).map((r) => [r.id, r.body, r.hair, r.voice, r.voicePitch, r.ageDays]))).toBe(before);
     expect(g.born).toEqual([]); expect(Object.keys(g.s.facts).filter((k) => /^(birthday|grow|grey|voyage)\./.test(k))).toEqual([]);
@@ -26,9 +26,9 @@ describe('growing older, switched off', () => {
     const g = await start(moveIn('pip'));
     for (let i = 0; i < 22; i++) tomorrow(g);
     g.edit((s) => { s.settings.ageing = false; });
-    const was = JSON.stringify(Object.values(g.s.residents).map((r) => [r.body, r.hair, r.ageDays])), n = g.born.length;
+    const all = () => JSON.stringify(Object.values(g.s.residents).map((r) => [r.id, r.body, r.hair, r.ageDays])), was = all(), n = g.born.length;
     for (let i = 0; i < 40; i++) tomorrow(g);
-    expect(JSON.stringify(Object.values(g.s.residents).filter((r) => ['mara', 'ellis', 'oda', 'pip'].includes(r.id)).map((r) => [r.body, r.hair, r.ageDays]))).toBe(was); expect(g.born.length).toBe(n);
+    expect(all()).toBe(was); expect(g.born.length).toBe(n);
   });
 });
 

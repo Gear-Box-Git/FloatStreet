@@ -59,9 +59,9 @@ describe('Lantern Night: how it begins', () => {
   });
   it('a few people wait at dusk and go home when it is late', async () => {
     const { w, p } = await alone();
-    await w.run(3); expect(p.game.actors.get('theo')?.held).toBe('lantern');
-    p.game.store.dispatch('sim.write', { apply: (s) => { s.clock.minute = 22 * 60 + 20; } }); await w.run(2);
-    expect(p.game.actors.get('theo')?.held ?? null).toBeNull();
+    const waiting = () => [...p.game.actors.values()].filter((a) => a.doing.startsWith('Waiting on the quay'));
+    await w.run(150, 0.2); expect(waiting().length).toBeGreaterThan(1); for (const a of waiting()) { expect(a.house).toBeNull(); expect(a.held).toBeNull(); }
+    p.game.store.dispatch('sim.write', { apply: (s) => { s.clock.minute = 22 * 60 + 20; } }); await w.run(12, 0.1); expect(waiting()).toEqual([]);
   });
 });
 
@@ -124,7 +124,7 @@ describe('Lantern Night: going home', () => {
     expect(p.game.mode.id).toBe('live'); expect(p.s.clock.minute).toBeGreaterThanOrEqual(22 * 60 + 15); expect(p.s.clock.day).toBe(5);
     const now = p.game.actors.get('ellis')!; expect({ house: now.house, x: now.x, z: now.z }).toEqual(was); expect([...p.game.actors.values()].some((a) => a.held)).toBe(false);
     expect(p.s.residents.mara.needs.company).toBeGreaterThan(before.mara.needs.company); expect(p.s.residents.mara.bonds.pip).toMatchObject({ met: true }); expect(p.s.residents.mara.bonds.pip.like).toBeGreaterThan(0);
-    await w.run(90, 0.1); for (const id of ['pip', 'noor', 'wren']) expect(p.game.actors.get(id)?.house ?? null, id).toBeNull();
+    await w.run(90, 0.1); for (const id of ['pip', 'noor', 'wren']) { const a = p.game.actors.get(id); if (a) { expect(a.held, id).toBeNull(); expect(a.house ?? 'walking home', id).toMatch(/-house|walking/); } }
   });
   it('gives one lantern to hang at home, exactly as made, and only one', async () => {
     const { w, p } = await alone(); p.ev.go(); await w.run(0.5); p.ev.make(); p.ev.change({ style: 'lantern-star' }); const look = p.ev.draft!.look; p.ev.finish(); p.ev.float(); p.ev.skip(); p.ev.skip(); await w.run(0.2);

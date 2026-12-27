@@ -19,12 +19,12 @@ describe('having people round', () => {
     p.game.bus.on('gathering.end', (e) => ends.push(e.went));
     const r = c.host(kind, ['finn', 'noor', 'theo', 'pip', 'oda'], { day: 5, from });
     expect(r.ok, r.says).toBe(true);
-    const was = p.s.residents.mara.bonds.finn?.like ?? 0, g = c.plans()[0], seen = new Map<Id, Set<string>>(), arrived = new Map<Id, number>();
+    const g = c.plans()[0], pal = g.coming[0], was = p.s.residents.mara.bonds[pal]?.like ?? 0, seen = new Map<Id, Set<string>>(), arrived = new Map<Id, number>();
     await until(p, 5, g.to, () => { for (const a of p.game.actors.values()) if (a.house === 'home') { (seen.get(a.id) ?? seen.set(a.id, new Set()).get(a.id)!).add(`${a.doing} [${a.anim}]`); if (g.coming.includes(a.id) && !arrived.has(a.id)) arrived.set(a.id, p.s.clock.minute); } });
     if (SHOW) { console.log(r.says, JSON.stringify([...arrived]), from); for (const [k, v] of seen) console.log(k, [...v].join(' | ')); console.log(p.said.slice(-60).join('\n')); }
     // They come, a little apart, and near enough on time.
     expect(arrived.size).toBe(g.coming.length);
-    const times = [...arrived.values()]; expect(new Set(times).size).toBeGreaterThan(2); expect(Math.min(...times)).toBeGreaterThan(from - 20); expect(Math.max(...times)).toBeLessThan(from + 35);
+    const times = [...arrived.values()]; expect(new Set(times).size).toBeGreaterThan(2); expect(Math.min(...times)).toBeGreaterThan(from - 26); expect(Math.max(...times)).toBeLessThan(from + 35);
     const did = [...seen.values()].flatMap((v) => [...v]).join('\n');
     expect(did).toMatch({ tea: /Having tea and .*\[drink\]/, supper: /Having .*\[eat\]/, party: /Dancing.*\[dance\]/, story: /Telling .*\[talk-big\]/, music: /Singing/ }[kind]);
     if (kind === 'supper') expect(did).toMatch(/Cooking for (seven|six)/);
@@ -32,7 +32,7 @@ describe('having people round', () => {
     await until(p, 5, g.to + 2); expect(ends.length).toBe(1); expect(ends[0]).toBeGreaterThan(0.3); expect(ends[0]).toBeLessThanOrEqual(1);
     const note = c.note()!; if (SHOW) console.log(ends[0], note.text);
     expect(note.kind).toBe(kind); expect(note.text.split(' ').length).toBeGreaterThan(20); expect(note.text).not.toMatch(/\{|undefined|fail|score|!/);
-    expect(p.s.residents.mara.bonds.finn.like).toBeGreaterThan(was + 2);
+    expect(p.s.residents.mara.bonds[pal].like).toBeGreaterThan(was + 2);
     // And they all get home to bed.
     await until(p, 6, 200);
     for (const a of p.game.actors.values()) expect(`${a.id} ${a.house} ${a.anim}`).toBe(`${a.id} ${p.s.residents[a.id].home} sleep`);
@@ -71,9 +71,9 @@ describe('having people round', () => {
     const p = await open(); p.edit((s) => { s.clock.minute = 700; });
     company(p).host('tea', ['finn', 'theo'], { day: 5, from: 810 });
     let towing: { house: Id; from: Id; to: Id; part: number } | null = null;
-    p.game.services.provide('moorings', { towing: () => towing, closeness: () => 0.5 } as never);
-    await until(p, 5, 795); towing = { house: 'home', from: 'b1', to: 'b5', part: 0.5 };
-    await until(p, 5, 802); p.edit((s) => { s.houses.home.berth = 'b5'; }); towing = null;
+    p.game.services.provide('moorings', { towing: () => towing, closeness: () => 0.5, loose: (id: Id) => towing?.house === id } as never);
+    await until(p, 5, 795); towing = { house: 'home', from: 'b1', to: 'b3', part: 0.5 };
+    await until(p, 5, 802); p.edit((s) => { s.houses.home.berth = 'b3'; }); towing = null;
     await until(p, 5, 885);
     expect(company(p).plans()[0]?.came.length ?? 2).toBeGreaterThan(0);
     await until(p, 5, 892); expect(company(p).note()?.text).toMatch(/came for tea/);

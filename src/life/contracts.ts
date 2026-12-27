@@ -30,6 +30,8 @@ export interface MooringService {
   /** Untie, tow, and tie up again. A neighbour already there swaps places. Resolves when moored; `skip` cuts to the end. */
   tow(berth: Id): Promise<boolean>;
   towing(): { house: Id; from: Id; to: Id; part: number } | null;
+  /** Is this house off its mooring just now? Nobody can step on or off it. */
+  loose(house: Id): boolean;
   skip(): void;
   onChange(fn: () => void): () => void;
 }
