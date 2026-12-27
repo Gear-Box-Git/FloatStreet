@@ -109,8 +109,8 @@ describe('Oda’s front step', () => {
   it('can be started at night, when Oda is away at Finn’s', async () => {
     const p = await met();
     p.edit((s) => { s.clock.minute = 1350; }); p.game.store.dispatch('clock.speed', { speed: 3 });
-    await p.run(60, () => !p.game.actors.has('oda'));
-    expect(p.game.actors.has('oda')).toBe(false);
+    await p.run(60, () => p.game.actors.get('oda')?.house === 'finn-house');
+    expect(p.game.actors.get('oda')?.house).toBe('finn-house');
     p.quests.startTalk('oda'); await p.converse(['hoist']);
     expect(p.s.quests[Q].answer).toBe('hoist');
   }, 30000);

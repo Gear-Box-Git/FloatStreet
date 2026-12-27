@@ -1,12 +1,14 @@
 /** What people choose to do when nobody has told them to do anything. */
 import { isSite } from '@/build/rules';
-import type { NeedId } from '@/core/types';
+import type { House, NeedId } from '@/core/types';
 import { items as itemDefs } from '@/data/defs';
 import { canChat, chat, eat, placeFor, potter, seated, sleep, slotKey, stationFor, useItem, usesHere, wash } from './acts';
 import { within } from './clock';
 import { jettyEnd, quayEnd } from './gangway';
+import { habits, inOrder } from './habits';
 import { houseOf, navFor, resident, type Ctx, type Mind, type Script } from './mind';
 import { travel } from './moves';
+import { navOf } from './nav';
 import { NEEDS, want } from './needs';
 import { EVERYDAY, factor, sleepOf, type Pastime } from './quirks';
 
@@ -21,20 +23,25 @@ export function* goHome(c: Ctx, m: Mind): Script {
   if (yield* travel(c, m, home?.id ?? null, home ? undefined : quayEnd(m.id))) { m.visit = null; if (!home) m.gone = true; return true; }
   return false;
 }
-/** Oda's nights before her front step is sorted out. */
+/** Finn's, when his place is not their own and there is a bed there they can get to. */
+export function lodging(c: Ctx, m: Mind): House | null {
+  const h = houseOf(c, resident(c, 'finn')?.home ?? null), mine = resident(c, m.id)?.home;
+  return h && h.id !== mine && canSleepIn(h, m.wheels) ? h : null;
+}
+/** Oda's nights before her front step is sorted out: along to Finn's, his second-best bunk, and home for breakfast. */
 function* lodgeElsewhere(c: Ctx, m: Mind): Script {
+  const host = lodging(c, m), up = () => !within(c.minute(), ...bedtime(c, m));
   m.actor.doing = 'Off to Finn’s for the night';
-  const finn = houseOf(c, resident(c, 'finn')?.home ?? null);
-  if (yield* travel(c, m, null, finn ? jettyEnd(finn) : quayEnd('finn'))) m.gone = true;
-  return true;
+  if (!host) { const finn = houseOf(c, resident(c, 'finn')?.home ?? null); if (yield* travel(c, m, null, finn ? jettyEnd(finn) : quayEnd('finn'))) m.gone = true; return true; }
+  if (!(yield* travel(c, m, host.id))) return false;
+  yield* sleep(c, m, up);
+  if (up()) { m.done.wash = day(c); yield* wash(c, m); }
+  return yield* goHome(c, m);
 }
-/** Can they get to a bed at home? */
-export function hasBed(c: Ctx, m: Mind): boolean {
-  const h = houseOf(c, m.actor.house), nav = navFor(c, m);
-  if (!h || !nav) return true;
-  const beds = Object.values(h.items).filter((i) => itemDefs.find(i.def)?.uses?.some((u) => u.anim === 'sleep'));
-  return !beds.length || beds.some((b) => b.at.kind !== 'room' || nav.canReach(b.at.id, m.wheels).ok);
-}
+const canSleepIn = (h: House, wheels: boolean): boolean => { const nav = navOf(h); return bedsOf(h).some((b) => b.at.kind !== 'room' || nav.canReach(b.at.id, wheels).ok); };
+const bedsOf = (h: House) => Object.values(h.items).filter((i) => itemDefs.find(i.def)?.uses?.some((u) => u.anim === 'sleep'));
+/** Can they get to a bed at home? A home with no bed at all is nobody's fault, and they make do. */
+export function hasBed(c: Ctx, m: Mind, h = houseOf(c, m.actor.house)): boolean { return !h || !bedsOf(h).length || canSleepIn(h, m.wheels); }
 
 /** Things done once a day, near enough on time: [name, from, to], in minutes of the day. */
 export function chores(c: Ctx, m: Mind): [string, number, number][] {
@@ -56,6 +63,7 @@ function chore(c: Ctx, m: Mind): Script | null {
 export function decide(c: Ctx, m: Mind): Script | null {
   const r = resident(c, m.id), h = houseOf(c, m.actor.house);
   if (!r) return null;
+  for (const b of inOrder()) { const first = b.must?.(c, m); if (first) return first; }
   const home = m.actor.house === r.home, late = isBedtime(c, m);
   if (!h) return goHome(c, m);
   if (!home) {
@@ -63,6 +71,8 @@ export function decide(c: Ctx, m: Mind): Script | null {
     // Whoever the player is steering came to a building project to look at it, so they stop a while.
     if (!m.visit && !late && m.id === c.game.store.state.player.active && isSite(c.game.store.state, h.id)) m.visit = { house: h.id, until: now.day * 1440 + now.minute + 60, act: 'look' };
     const over = !m.visit || now.day * 1440 + now.minute >= m.visit.until;
+    // Already tucked in at Finn's when the game was put down.
+    if (late && h.id === lodging(c, m)?.id && !hasBed(c, m, houseOf(c, r.home))) return lodgeElsewhere(c, m);
     // Somebody here with a favour to ask is about to be told to wait. They should not wander off first.
     const asking = m.visit?.act !== 'visit' && !late && c.game.store.state.facts[`visit.${m.id}`] === m.actor.house;
     if (!asking && (over || late || r.needs.rest < 25)) return goHome(c, m);
@@ -105,6 +115,7 @@ function leisure(c: Ctx, m: Mind): Script | null {
     const guest = resident(c, o.id)!.home !== r.home ? 5 : 0;
     options.push({ score: (want(r.needs.company) * 9 + 4 + guest) * chatty + c.rand() * 7 - (since('chat') < 45 ? 14 : 0) - (since(`with:${o.id}`) < 90 ? 6 : 0), go: () => chat(c, m, o.id) });
   }
+  for (const b of habits.all()) for (const o of b.may?.(c, m) ?? []) options.push({ score: o.score + c.rand() * 7, go: o.go });
   // Try the best few: one may turn out to be out of reach.
   for (const o of options.sort((a, b) => b.score - a.score).slice(0, 10)) { const s = o.go(); if (s) return s; }
   return null;

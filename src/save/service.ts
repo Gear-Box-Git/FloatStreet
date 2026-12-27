@@ -35,7 +35,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   // A slow device can be ready to save before the title screen is even up, so loading counts too.
   const idle = () => scenery && (!loaded || game.mode.id === 'title');
   let loaded = false, scenery = !!opts.scenery, active = opts.slot, latest = game.store.state, dirty = false, since = 0, warned = false, stopped = false;
-  let timer: ReturnType<typeof setTimeout> | undefined, writing: Promise<void> = Promise.resolve();
+  let timer: ReturnType<typeof setTimeout> | undefined, writing: Promise<void> = Promise.resolve(), unfinished = 0;
   /** Which slot a state we handed out belongs to, so `store.replace(await load(id))` just works. */
   const origin = new WeakMap<object, string>();
 
@@ -50,6 +50,8 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
   const settled = () => { clearTimeout(timer); timer = undefined; dirty = false; };
 
   async function put(slot: string, state: Readonly<GameState>): Promise<void> {
+    const mine = slot === active;
+    if (mine) unfinished++;
     try {
       const h = await slots.write(slot, state);
       warned = false; game.bus.emit('save.done', { slot, day: h.day });
@@ -59,7 +61,7 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
       // Say it once, not every few seconds.
       if (!warned) { warned = true; game.bus.emit('toast', { text: reason }); }
       throw e;
-    }
+    } finally { if (mine) unfinished--; }
   }
   /** Writes the state if it changed. Never throws; it tries again later instead. */
   function flush(): Promise<void> {
@@ -135,7 +137,8 @@ export function createSaveService(game: Game, opts: SaveOptions): Autosave {
     closing() {
       if (stopped) return;
       game.bus.emit('save.before', {});
-      if (!dirty || idle()) return;
+      // A write that has begun may never end once the page has gone, so it does not count as saved yet.
+      if ((!dirty && !unfinished) || idle()) return;
       slots.jot(active, latest);
       void flush();
     },

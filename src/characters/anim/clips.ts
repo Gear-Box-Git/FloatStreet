@@ -4,7 +4,7 @@ import type { Measures } from '../geom/rig';
 import { bell, num, step } from '../geom/vec';
 import { SIDES, WHEEL, type Arm, type Hand, type Poser, type Side } from './poser';
 
-export type Prop = 'book' | 'mug' | 'spoon' | 'bowl' | 'can' | 'rod' | 'box' | 'spanner' | 'cloth' | 'cane';
+export type Prop = 'book' | 'mug' | 'spoon' | 'bowl' | 'can' | 'rod' | 'box' | 'spanner' | 'cloth' | 'cane' | 'brush' | 'palette' | 'knitting' | 'squeezebox' | 'spyglass';
 export interface Ctx {
   m: Measures; /** Seconds in this clip. */ t: number; /** Seconds since the person appeared, for breathing. */ now: number;
   /** 0..1, different for everyone, so a crowd never moves together. */ seed: number;
@@ -139,14 +139,38 @@ const CLIPS: Record<Anim, Clip> = {
   'pet-cat': (p, c) => { const t = c.t, a = sin(t * 2.2), k = c.m.k; if (c.posture === 'stand') { p.hips.y -= 0.42 * k; p.hips.z = -0.1 * k; p.turn('hips', 0.3); p.foot('L', c.m.hip[0] * 1.2, 0, 0.16 * k, 0.2, 0, 0.3); p.foot('R', c.m.hip[0] * 1.1, 0.08 * k, -0.2 * k, 0.1, 0.75, 0.25); p.back(0.35, 0.1); p.head(0.1, -0.1); p.touch('R', 0.08, 0.3 * k, (0.42 + 0.07 * a) * k, { palm: 1.3, elbow: [0.6, 0.3, -0.5] }); p.touch('L', 0.13, p.hips.y - 0.02, 0.3 * k, { palm: 1.2 }); } else { p.back(0.2); p.head(0.35, -0.12); const f = front(c); p.touch('R', 0.12, f.y - 0.02, f.z - 0.02 + 0.07 * a, { palm: 1.3 }); } p.hand('R', 'soft'); },
   'work-hands': (p, c) => { const f = front(c), a = beat(c.t, 1.1, 0.7), t = c.t; p.head(0.34, 0.04 * sin(t)); p.back(0.12); p.touch('R', 0.09, f.y + 0.13 + 0.03 * a, f.z + 0.02, { palm: 0.4 + 0.8 * a, elbow: [0.9, -0.4, -0.3] }); p.hand('R', 'hold'); p.touch('L', 0.06, f.y + 0.08, f.z + 0.03, { palm: -0.2 }); p.hand('L', 'hold', 0.8); },
   pose: (p, c) => { const t = c.now, n = c.seed; if (c.posture === 'stand') { p.hips.x = 0.03 * c.m.k; p.turn('hips', 0, 0.06, 0.05); p.back(0, -0.04, -0.07); for (const s of SIDES) p.foot(s, c.m.hip[0] * 1.05, 0, s === 'R' ? 0.055 * c.m.k : -0.01, s === 'R' ? 0.35 : 0.12, 0, 0.03); } p.head(0, 0.03 * drift(t * 0.6, n), 0.05); gesture(p, c, 'L', [0.05, 0.2, 0.2, 0.42, 0.25, 0.1], 1, 'soft'); gesture(p, c, 'R', [0.42, 0.5, -0.35, 1.35 + 0.05 * drift(t, n), -0.55, -0.1 + 0.08 * sin(t * 1.3)], 1); },
+  // Dab, dab, lean back, think better of it.
+  paint: (p, c) => { const t = c.t, f = front(c), look = beat(t, 9, 0.24), dab = sin(t * 5.2) * (1 - look), k = c.m.k; p.back(0.08 - 0.12 * look, -0.06); p.head(0.1 - 0.05 * look, -0.05, 0.2 * look); p.touch('R', 0.15 + 0.07 * drift(t * 1.6, 1), f.y + (0.36 + 0.05 * drift(t * 1.2, 4)) * k - 0.1 * look, f.z + 0.1 * k + 0.02 * dab - 0.1 * look, { palm: 0.35, wrist: 0.15, elbow: [0.8, -0.6, -0.3] }); p.hand('R', 'hold'); p.touch('L', 0.2, f.y + 0.1, f.z - 0.06, { palm: -1.1, elbow: [0.7, -0.8, -0.3] }); p.hand('L', 'flat'); },
+  knit: (p, c) => { const f = front(c), t = c.t, a = sin(t * 6.4), b = beat(t, 8, 0.2); p.head(0.34 - 0.24 * b, 0.12 * b); p.back(0.06); p.touch('R', 0.045 + 0.012 * a, f.y + 0.1 + 0.018 * Math.cos(t * 6.4), f.z - 0.05, { palm: 0.5, wrist: 0.2 + 0.15 * a }); p.touch('L', 0.05 - 0.008 * a, f.y + 0.1, f.z - 0.05, { palm: 0.4, wrist: 0.2 }); p.hand('R', 'hold').hand('L', 'hold'); },
+  // In and out goes the squeezebox, and the rest of them follows it.
+  tune: (p, c) => { const f = front(c), t = c.t, a = 0.5 + 0.5 * sin(t * 3.1), w = sin(t * 1.55); p.back(0.02, w * 0.1, w * 0.07); p.head(0.08 + 0.05 * sin(t * 6.2), w * 0.12, w * 0.12); if (c.posture === 'stand') { p.hips.x += w * 0.02 * c.m.k; p.hips.y -= 0.012 * Math.abs(sin(t * 3.1)); p.foot('R', c.m.hip[0] * 1.15, 0, 0.09 * c.m.k, 0.3, -0.22 * Math.max(0, sin(t * 6.2))); } for (const s of SIDES) { p.touch(s, 0.13 + 0.09 * a, f.y + 0.14, f.z - 0.07, { palm: 0.1, elbow: [0.95, -0.45, -0.2] }); p.hand(s, 'hold', 0.8); } },
+  gaze: (p, c) => { const t = c.t, a = rise(t, 0.6), k = c.m.k, y = c.m.chin[1] + p.hips.y - c.m.hip[1], sweep = 0.22 * drift(t * 0.45, 2); p.back(-0.1 * a, sweep * 0.5); p.head(-0.2 * a, sweep, 0.03); p.touch('R', 0.045 - sweep * 0.12, y + 0.1 * k, (0.2 + 0.03 * a) * k + p.hips.z, { palm: 0.1, elbow: [0.75, -0.75, 0.1] }); p.hand('R', 'hold'); if (c.posture === 'stand') { gesture(p, c, 'L', [0.42, 0.5, -0.35, 1.35, -0.55, -0.1], a); } },
+  // Breaststroke, chin well up. The root is at the waterline.
+  swim: (p, c) => {
+    const f = ((c.t / 1.9) % 1 + 1) % 1, pull = f < 0.45 ? step(0, 0.45, f) : 1 - step(0.45, 0.85, f), k = c.m.k, kick = f > 0.35 && f < 0.75 ? sin(((f - 0.35) / 0.4) * Math.PI) : 0;
+    p.reset(); p.hips.set(0, (-0.3 + 0.03 * pull) * k, -0.42 * k); p.turn('hips', 1.12 - 0.1 * pull); p.back(-0.12); p.head(-0.72 - 0.06 * pull, 0.08 * drift(c.t, 1));
+    for (const s of SIDES) { p.arm(s, mix([2.5, 0.12, 0.1, 0.25, 1.1], [1.35, 0.95, 0.3, 1.1, 0.9], pull)); p.hand(s, 'flat'); const o = s === 'L' ? 1 : -1; p.turn(`thigh${s}`, -0.5 * kick, 0, o * (0.08 + 0.3 * kick)).turn(`shin${s}`, 0.18 + 1.0 * kick).turn(`foot${s}`, 0.9 - 0.8 * kick); }
+  },
+  /** Something small and bright held at the waist by its raft. */
+  lantern: (p, c) => { const f = front(c), t = c.now; p.back(-0.03); p.head(0.1 + 0.05 * drift(t * 0.5, 1), 0.22 * drift(t * 0.4, c.seed)); for (const s of SIDES) { p.touch(s, 0.12 * c.m.k, f.y - 0.03 + 0.006 * sin(t * 1.5), f.z - 0.02, { palm: 0.95, wrist: 0.1, elbow: [0.75, -0.7, -0.4] }); p.hand(s, 'soft'); } },
+  /** Down on one knee, arms out over the edge, a moment there, and up again. */
+  'set-down': (p, c) => {
+    const k = c.m.k, d = step(0, 1.15, c.t) * (1 - step(2.6, 3.7, c.t)), out = step(0.35, 1.3, c.t) * (1 - step(1.75, 2.5, c.t)), f = front(c);
+    if (c.posture === 'stand') { p.hips.y -= 0.47 * k * d; p.hips.z = -0.06 * k * d; p.turn('hips', 0.42 * d); p.foot('L', c.m.hip[0] * 1.2, 0, 0.2 * k * d, 0.12, 0, 0.25 * d); p.foot('R', c.m.hip[0] * 1.1, 0.08 * k * d, -0.24 * k * d, 0.08, 0.8 * d, 0.15 * d); p.back(0.42 * d); p.head(0.12 + 0.1 * d); } else { p.back(0.5 * d); p.head(0.25); }
+    for (const s of SIDES) { p.touch(s, 0.12 * k, num(f.y - 0.03 - (c.posture === 'stand' ? 0.4 * k * d : 0), c.posture === 'stand' ? 0.02 : 0.3, out), num(f.z - 0.02, (c.posture === 'stand' ? 0.66 : 0.72) * k, out), { palm: 0.9, wrist: 0.1, elbow: [0.6, -0.5, -0.5] }); p.hand(s, 'soft'); }
+  },
+  clap: (p, c) => { const f = front(c), a = rise(c.t, 0.3), w = Math.abs(sin(c.t * 9 + c.seed * 5)); p.head(-0.04 + 0.02 * w, 0.1 * drift(c.now, 2)); for (const s of SIDES) { p.touch(s, 0.012 + 0.1 * w + 0.12 * (1 - a), f.y + 0.24 * a, f.z - 0.02, { palm: 0.15, wrist: 0.1, elbow: [0.9, -0.5, -0.2] }); p.hand(s, 'flat'); } },
+  /** Folding, pressing the crease, holding it up to look. */
+  'make-lantern': (p, c) => { const f = front(c), t = c.t + c.seed * 6, press = beat(t, 2.4, 0.5), look = beat(t, 9, 0.2); p.head(0.34 - 0.2 * look, 0.05 * sin(t * 0.8)); p.back(0.1 - 0.05 * look); p.touch('R', 0.08 + 0.07 * press, f.y + 0.12 - 0.02 * press + 0.16 * look, f.z + 0.02, { palm: 1.1, elbow: [0.8, -0.5, -0.3] }); p.touch('L', 0.09, f.y + 0.11 + 0.16 * look, f.z, { palm: 0.5, elbow: [0.8, -0.5, -0.3] }); p.hand('R', 'flat').hand('L', 'soft'); },
 };
-export const PROPS: Partial<Record<Anim, [Prop, Side][]>> = { read: [['book', 'L']], drink: [['mug', 'R']], eat: [['spoon', 'R'], ['bowl', 'L']], cook: [['spoon', 'R']], garden: [['can', 'R']], fish: [['rod', 'R']], carry: [['box', 'L']], 'work-hands': [['spanner', 'R']] };
+export const PROPS: Partial<Record<Anim, [Prop, Side][]>> = { read: [['book', 'L']], drink: [['mug', 'R']], eat: [['spoon', 'R'], ['bowl', 'L']], cook: [['spoon', 'R']], garden: [['can', 'R']], fish: [['rod', 'R']], carry: [['box', 'L']], 'work-hands': [['spanner', 'R']],
+  paint: [['brush', 'R'], ['palette', 'L']], knit: [['knitting', 'R']], tune: [['squeezebox', 'L']], gaze: [['spyglass', 'R']] };
 
 export const knownAnim = (a: string): Anim => (a in CLIPS ? (a as Anim) : a.startsWith('sit') ? 'sit' : /^(walk|run)/.test(a) ? 'walk' : 'idle');
 /** Work out a whole frame. */
 export function pose(p: Poser, anim: Anim, c: Ctx): void {
   p.reset();
-  if (c.posture === 'stand' && (anim === 'walk' || c.speed > 0.08)) { stride(p, c); if (anim === 'carry') CLIPS.carry(p, c); if (anim === 'walk' && c.cane) caneWalk(p, c); return; }
+  if (c.posture === 'stand' && (anim === 'walk' || c.speed > 0.08)) { stride(p, c); if (anim === 'carry' || anim === 'lantern') CLIPS[anim](p, c); if (anim === 'walk' && c.cane) caneWalk(p, c); return; }
   base(p, c);
   if (c.posture === 'chair' && (anim === 'walk' || Math.abs(c.speed) > 0.06)) { roll(p, c); return; }
   CLIPS[anim](p, c);

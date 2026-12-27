@@ -5,6 +5,7 @@ import type { Body, ClothingLayer, Id, Look, Occasion, Resident, WornPiece } fro
 export const ANIMS = [
   'idle', 'walk', 'sit', 'sit-relax', 'sleep', 'talk', 'talk-big', 'listen', 'laugh', 'wave', 'point', 'cook', 'eat', 'drink',
   'wash', 'type', 'read', 'garden', 'fish', 'dance', 'hug', 'argue', 'sad', 'cheer', 'think', 'carry', 'pet-cat', 'work-hands', 'pose',
+  'paint', 'knit', 'tune', 'gaze', 'swim', 'lantern', 'set-down', 'clap', 'make-lantern',
   'sit-doze', 'sit-keys', 'sit-stretch',
 ] as const;
 export type Anim = (typeof ANIMS)[number];

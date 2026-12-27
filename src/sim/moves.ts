@@ -4,6 +4,8 @@ import type { NavPoint } from './contracts';
 import { jettyEnd, jettyRoute, quayEnd, toHouse, toWorld } from './gangway';
 import { angleTo, crowdOf, houseOf, navFor, roomFor, turnGap, type Ctx, type Mind, type Script } from './mind';
 import { navOf, type HouseNav } from './nav';
+import '@/life/contracts';
+import { mooringsOf } from '@/life/moorings/contracts';
 
 export const PACE = { easy: 1.05, brisk: 1.6 };
 const RIDE = 0.2; // metres a second on the hoist
@@ -32,7 +34,7 @@ const halt = (m: Mind): void => { m.v = 0; m.moving = false; m.actor.speed = 0; 
 
 type End = 'there' | 'changed' | 'blocked';
 /** Follow a line of points at an even pace, slowing for sharp turns and at the end. */
-function* follow(c: Ctx, m: Mind, path: NavPoint[], nav: HouseNav | null, pace: number, patient: boolean): Generator<void, End, number> {
+function* follow(c: Ctx, m: Mind, path: NavPoint[], nav: HouseNav | null, pace: number, patient: boolean, /** Asked before each step: is this still the way to go? */ astray?: (leg: number) => boolean): Generator<void, End, number> {
   const a = m.actor;
   let i = 1, held = 0;
   const left: number[] = Array(path.length).fill(0);
@@ -40,7 +42,7 @@ function* follow(c: Ctx, m: Mind, path: NavPoint[], nav: HouseNav | null, pace: 
   while (i < path.length) {
     m.moving = true;
     const dt = yield;
-    if (nav && navFor(c, m) !== nav) return 'changed';
+    if ((nav && navFor(c, m) !== nav) || astray?.(i)) return 'changed';
     const p = path[i], prev = path[i - 1], flat = Math.hypot(p.x - prev.x, p.z - prev.z);
     if (flat < 1e-3 && Math.abs(p.y - prev.y) > 0.2) {
       // A ride: hold still and let the platform do the work. Turn to face the way off.
@@ -141,26 +143,58 @@ export function* walkTo(c: Ctx, m: Mind, to: NavPoint, pace = PACE.easy): Script
   }
 }
 
-/** Off this raft, along the jetty, and on to another (or to a place on the jetty itself). */
+/** Is this house out on the water, with nothing to step across on? */
+const loose = (c: Ctx, id: Id | null): boolean => !!id && !!mooringsOf(c.game.services)?.loose(id);
+/** Stand and watch a house go by until it is tied up again. */
+function* watchTow(c: Ctx, m: Mind, id: Id): Script {
+  const { doing } = m.actor;
+  halt(m);
+  m.actor.doing = m.actor.house === id ? 'Enjoying the ride' : `Watching ${houseOf(c, id)?.name ?? 'the house'} go by`;
+  while (loose(c, id)) {
+    const dt = yield, h = houseOf(c, id), at = c.game.services.find('world')?.house(id)?.group.position;
+    if (m.actor.house === id || !h) continue;
+    turnTowards(m, angleTo(m.actor, at ?? toWorld(h, { x: h.raft.w / 2, y: 0, z: h.raft.d / 2 })), dt, 2);
+  }
+  m.actor.doing = doing;
+  return true;
+}
+
+/** Off this raft, along the jetty, and on to another (or to a place on the jetty itself). Houses may be towed away meanwhile. */
 export function* travel(c: Ctx, m: Mind, house: Id | null, jetty?: NavPoint, pace = PACE.easy): Script {
   const a = m.actor;
   if (house && a.house === house) return true;
   yield* standUp(c, m);
-  const from = houseOf(c, a.house);
-  if (from) {
-    const edge = navFor(c, m)!.landing(m.wheels);
-    if (!edge || !(yield* walkTo(c, m, edge, pace))) return false;
-    const w = toWorld(from, a, a.heading);
+  const from = a.house;
+  if (houseOf(c, from)) {
+    // Nobody steps off until there is something to step on to, and by then the way off may be on the other side.
+    for (;;) {
+      const edge = navFor(c, m)?.landing(m.wheels), berth = houseOf(c, from)?.berth;
+      if (!edge || !(yield* walkTo(c, m, edge, pace))) return false;
+      if (loose(c, from)) yield* watchTow(c, m, from!); else if (houseOf(c, from)?.berth === berth) break;
+    }
+    const h = houseOf(c, from)!, w = toWorld(h, a, a.heading);
     a.house = null; a.x = w.x; a.y = w.y; a.z = w.z; a.heading = w.heading; m.claim = null;
   }
-  const target = houseOf(c, house), end = target ? jettyEnd(target) : jetty ?? quayEnd(m.id);
-  const start = from ? jettyEnd(from) : null, pts = [{ x: a.x, y: a.y, z: a.z }, ...jettyRoute(start ?? a, end)];
-  if (target) pts.push(landingOf(c, m, target.id));
-  try { yield* follow(c, m, pts, null, pace, false); } finally { halt(m); }
+  let start = houseOf(c, from) ? jettyEnd(houseOf(c, from)!) : null;
+  for (;;) {
+    if (house && loose(c, house)) yield* watchTow(c, m, house);
+    const target = houseOf(c, house), end = target ? jettyEnd(target) : jetty ?? quayEnd(m.id), berth = target?.berth;
+    const pts = [{ x: a.x, y: a.y, z: a.z }, ...jettyRoute(start ?? a, end)];
+    if (target) pts.push(landingOf(c, m, target.id));
+    // Nobody dawdles all the way round the harbour.
+    if (pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - pts[i].x, p.z - pts[i].z), 0) > 40) pace = Math.max(pace, PACE.brisk);
+    // Once on the gangway they carry on across; a tow waits for them.
+    const off = target ? (leg: number) => leg < pts.length - 1 && (loose(c, house) || houseOf(c, house)?.berth !== berth) : undefined;
+    let how: End;
+    try { how = yield* follow(c, m, pts, null, pace, false, off); } finally { halt(m); }
+    if (how !== 'changed') break;
+    start = null;
+  }
   const there = houseOf(c, house);
   if (!there) return !house;
-  const p = toHouse(there, a, a.heading);
-  a.house = there.id; a.x = p.x; a.y = 0; a.z = p.z; a.heading = p.heading;
+  // If it slipped its ropes in that last second, they jumped.
+  const p = toHouse(there, a, a.heading), l = navOf(there).landing(m.wheels) ?? navOf(there).gangway, near = Math.hypot(p.x - l.x, p.z - l.z) < 1.5;
+  a.house = there.id; a.x = near ? p.x : l.x; a.y = 0; a.z = near ? p.z : l.z; a.heading = p.heading;
   // Somebody may be chatting right where the gangway lands.
   if (!roomFor(c, m)(a.x, a.z)) { const aside = freeSpot(c, m, { x: a.x, y: 0, z: a.z }); if (aside) yield* walkTo(c, m, aside, pace); }
   return true;

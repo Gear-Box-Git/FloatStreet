@@ -28,7 +28,8 @@ export function doingWith(r: Resident, item: PlacedItem, use: Use, anim = use.an
   const def = items.find(item.def), thing = shortName(item.def), colour = def && COLOURED.has(def.category) ? `${colourWord(item.look.c[0])} ` : '';
   const the = `the ${colour}${thing}`, their = THEIR[r.pronouns], beside = r.aids.some((a) => a.def.includes('wheelchair'));
   switch (anim) {
-    case 'sit-relax': return beside ? `Relaxing by ${the}` : `Relaxing on ${the}`;
+    case 'sit-relax': if (thing === 'bath') return 'Having a long soak';
+      return beside ? `Relaxing by ${the}` : `Relaxing on ${the}`;
     case 'sit-stretch': return beside ? `Relaxing by ${the}` : `Stretched out on ${the}`;
     case 'sit-doze': return beside ? `Dozing by ${the}` : `Dozing in ${the}`;
     case 'sit': return beside ? `Pulled up to ${the}` : `Sitting on ${the}`;

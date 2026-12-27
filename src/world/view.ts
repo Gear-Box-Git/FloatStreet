@@ -20,12 +20,12 @@ import { Sky } from './sky';
 import { Water, type Hull } from './water';
 
 interface Stage { scene: Scene; camera: Camera; update?(dt: number): void }
-interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number }
+interface Moored { view: HouseView; house: House; rest: { x: number; y: number; z: number; rot: number }; phase: number; loose?: { x: number; z: number; rot: number } }
 // Thin spinning things such as spokes can give a pixel no direction at all, and one such pixel spreads into
 // a black smear in the water and the contact shadows. Dim it instead.
 ShaderChunk.opaque_fragment = `if ( any( isnan( outgoingLight ) ) || any( isinf( outgoingLight ) ) ) outgoingLight = diffuseColor.rgb * 0.3;\n${ShaderChunk.opaque_fragment}`;
 const STEP_KEY = 'float-street.quality-step', LAMPS = 3, SHADOW_SIZES = { low: 1024, medium: 2048, high: 2048 } as const;
-const WARM = new Color('#ffca90');
+const WARM = new Color('#ff9a48');
 
 export class WorldView implements WorldService {
   readonly scene = new Scene();
@@ -71,6 +71,7 @@ export class WorldView implements WorldService {
     this.syncHouses();
     this.home(0);
     this.keepContext();
+    this.offs.push(game.store.watch((q) => q.unlocks, (u) => this.harbour.setUnlocks(u)));
     this.offs.push(game.store.watch((q) => q.settings, () => this.applySettings(false)));
   }
 
@@ -155,9 +156,10 @@ export class WorldView implements WorldService {
   }
   /** Tell the water where hulls float and how tall a house it should mirror above each. */
   private markHulls(): void {
-    this.water.setHulls([...this.houses.values()].map(({ house }): Hull => {
+    this.water.setHulls([...this.houses.values()].map(({ house, loose }): Hull => {
       const open = this.focused.id === house.id && this.focused.cut === 'open', storeys = Object.values(house.rooms).some((q) => q.level === 1) ? 2 : 1;
-      return { ...berthRect(BERTHS[house.berth] ?? BERTHS.b1, house.raft), tint: new Color(hexOf(house.exterior.sidingLook.c[0])), tall: DECK_H + (open ? 0 : storeys * WALL_H) };
+      const lie = loose ? { x0: loose.x - house.raft.w / 2, z0: loose.z - house.raft.d / 2, x1: loose.x + house.raft.w / 2, z1: loose.z + house.raft.d / 2 } : berthRect(BERTHS[house.berth] ?? BERTHS.b1, house.raft);
+      return { ...lie, tint: new Color(hexOf(house.exterior.sidingLook.c[0])), tall: DECK_H + (open ? 0 : storeys * WALL_H) };
     }));
   }
   private cutFor(id: Id, view: HouseView): void { if (id === this.focused.id) view.setCut(this.focused.cut, this.focused.level); else view.setCut('closed'); }
@@ -165,7 +167,8 @@ export class WorldView implements WorldService {
   private bob(dt: number): void {
     this.clock += dt;
     const still = this.game.store.state.settings.reduceMotion || this.frozen;
-    for (const { view, house, rest, phase } of this.houses.values()) {
+    for (const { view, house, rest: tied, phase, loose } of this.houses.values()) {
+      const rest = loose ? middleAt(loose, house.raft, tied.y) : tied;
       const t = this.clock + phase * 3, on = still ? 0 : 1, g = view.group, hw = house.raft.w / 2, hd = house.raft.d / 2;
       turn.setFromEuler(lean.set(on * 0.0011 * Math.sin(t * 0.61), rest.rot, on * 0.0009 * Math.sin(t * 0.47 + 1)));
       const c = Math.cos(rest.rot), s = Math.sin(rest.rot);
@@ -175,6 +178,17 @@ export class WorldView implements WorldService {
       g.updateMatrixWorld();
     }
   }
+  bare(berths: readonly Id[]): void { this.harbour.setBare(berths); }
+  adrift(id: Id, at: { x: number; z: number; rot: number } | null): void {
+    const m = this.houses.get(id);
+    if (m) { m.loose = at ? { ...at } : undefined; this.markHulls(); }
+  }
+  private asIf: number | null = null;
+  lightAs(minute: number | null): void { this.asIf = minute; }
+  private staged: Parameters<WorldService['staging']>[0] = null;
+  staging(s: Parameters<WorldService['staging']>[0]): void { this.staged = s; }
+  /** Houses, bulbs and lamps, as bright as the hour and the scene allow. */
+  private get glow(): number { return this.night * (this.staged?.dim ?? 1); }
   house(id: Id): HouseView | undefined { this.syncHouses(); return this.houses.get(id)?.view; }
   focus(house: Id | null, cut: CutMode = 'open', level?: 0 | 1): void {
     this.syncHouses();
@@ -255,19 +269,19 @@ export class WorldView implements WorldService {
 
   /* ---------- Light ---------- */
   private light(dt: number): void {
-    const clock = this.game.store.state.clock.minute;
+    const clock = this.asIf ?? this.game.store.state.clock.minute;
     this.minute = this.frozen ? clock : followMinute(this.minute, clock, dt);
     const d = daylightAt(this.minute, this.day);
-    this.night = d.night; nightUniform.value = d.night;
+    this.night = d.night; nightUniform.value = this.glow;
     this.sun.color.copy(d.sun); this.sun.intensity = d.sunPower;
     this.fill.color.copy(d.sky); this.fill.groundColor.copy(d.ground); this.fill.intensity = d.fill;
     this.renderer.toneMappingExposure = d.exposure;
-    this.sky.set(d); this.water.set(d); this.harbour.setNight(d.night);
+    this.sky.set(d); this.water.set(d); this.harbour.setNight(this.glow, d, this.rig.camera, this.staged?.dim);
     this.scene.environmentIntensity = d.env;
     this.envAge += dt;
     const turned = Math.abs(this.minute - this.envMinute);
     if (turned > 60 && this.frozen || turned > 4 && this.envAge > 1.5) { this.scene.environment = this.sky.bakeEnvironment(); this.envMinute = this.minute; this.envAge = 0; }
-    this.placeShadow(); this.placeLamps(d.night);
+    this.placeShadow(); this.placeLamps(this.glow);
   }
   /** The shadow picture covers the house in focus while it is in view, otherwise the middle of the screen. */
   private placeShadow(): void {
@@ -288,6 +302,8 @@ export class WorldView implements WorldService {
   /** Few real lights, moved to wherever the camera looks: one in the open house, the rest on the nearest poles. */
   private placeLamps(night: number): void {
     const lit = Math.min(1, Math.max(0, (night - 0.35) / 0.45)), t = this.rig.shot.target, m = this.focused.id && this.focused.cut === 'open' ? this.houses.get(this.focused.id) : undefined;
+    const set = this.staged?.lamps;
+    if (set) { this.lamps.forEach((l, i) => { const p = set[i]; if (p) l.position.set(p.x, p.y, p.z); l.intensity = p ? lit * (this.staged?.power ?? 19) : 0; }); return; }
     const poles = [...this.harbour.lamps].sort((a, b) => Math.hypot(a.x - t[0], a.z - t[2]) - Math.hypot(b.x - t[0], b.z - t[2]));
     this.lamps.forEach((l, i) => {
       if (i === 0 && m) { l.position.set(m.rest.x + m.house.raft.w / 2, DECK_H + 2.6, m.rest.z + m.house.raft.d * 0.45); l.intensity = lit * 26; }
@@ -321,7 +337,7 @@ export class WorldView implements WorldService {
     if (this.stage) { r.shadowMap.autoUpdate = true; r.render(this.stage.scene, this.stage.camera); return; }
     this.light(dt);
     const cam = this.rig.camera;
-    for (const { view } of this.houses.values()) view.update(dt, cam, this.night);
+    for (const { view } of this.houses.values()) view.update(dt, cam, this.glow);
     this.clearView();
     const size = r.getDrawingBufferSize(buffer);
     this.frame++;
@@ -330,7 +346,13 @@ export class WorldView implements WorldService {
     // Below high, shadows and reflections take turns; nobody walks fast enough to show it.
     const every = this.quality === 'high' || dt === 0;
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = every || this.frame % 2 === 0;
-    if (every || this.frame % 2) this.water.reflect(r, this.scene, cam, size.x, size.y);
+    // Between sun and moon nothing casts a shadow worth drawing.
+    if (this.day.sunPower < 0.2 && this.sun.shadow.map) r.shadowMap.needsUpdate = false;
+    if (every || this.frame % 2) {
+      const skip = this.staged?.unmirrored?.filter((o) => o.visible) ?? []; for (const o of skip) o.visible = false;
+      this.water.reflect(r, this.scene, cam, size.x, size.y);
+      for (const o of skip) o.visible = true;
+    }
     if (this.occlusion) this.occlusion.render(r, this.scene, cam, size.x, size.y); else r.render(this.scene, cam);
   }
   /** From down at eye height the house in front would fill the picture, so while it is in the way it is not drawn. */
@@ -355,6 +377,11 @@ export class WorldView implements WorldService {
     for (const m of this.houses.values()) m.view.dispose();
     this.sky.dispose(); this.water.dispose(); this.harbour.dispose(); this.occlusion?.dispose(); this.renderer.dispose(); this.renderer.domElement.remove();
   }
+}
+/** A raft's origin when its middle is at a point. */
+function middleAt(p: { x: number; z: number; rot: number }, raft: { w: number; d: number }, y: number): { x: number; y: number; z: number; rot: number } {
+  const c = Math.cos(p.rot), s = Math.sin(p.rot), hw = raft.w / 2, hd = raft.d / 2;
+  return { x: p.x - (c * hw + s * hd), y, z: p.z - (-s * hw + c * hd), rot: p.rot };
 }
 const turn = new Quaternion(), lean = new Euler(), mid = new Vector3(), buffer = new Vector2(), block = new Box3(), sight = new Ray(), aim = new Vector3();
 function remembered(): number | null {

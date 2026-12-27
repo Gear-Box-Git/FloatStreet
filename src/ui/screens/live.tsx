@@ -8,6 +8,7 @@ import { mayEdit } from '@/build/rules';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
+import { openPanel, tapRows } from '../extend';
 import { Gift, gift } from '../gift';
 import { Guide, guideRing, guideTip } from '../guide';
 import { Icon } from '../icons';
@@ -25,7 +26,7 @@ export function Live() {
   const s = state.value, h = s.houses[s.player.house], up = layout.value === 'upright', bottom = useCover<HTMLElement>(up ? 'bottom' : null), top = useCover<HTMLElement>(up ? 'top' : null);
   useEffect(() => { if (!viewing.value) viewing.value = s.player.house; }, []);
   useEffect(() => game.services.find('world')?.addGestures({ priority: 5, tap: (p, hit) => {
-    const known = (hit.kind === 'actor' && hit.id) || (hit.kind === 'item' && usesOf(hit).length) || (['floor', 'deck', 'item', 'jetty'].includes(hit.kind) && (hit.local || hit.kind === 'jetty')) || (hit.kind === 'flag' && hit.house);
+    const known = (hit.kind === 'actor' && hit.id) || (hit.kind === 'item' && usesOf(hit).length) || (['floor', 'deck', 'item', 'jetty'].includes(hit.kind) && (hit.local || hit.kind === 'jetty')) || (hit.kind === 'flag' && hit.house) || tapRows.all().some((t) => t.knows?.(hit));
     spot.value = known ? { hit, x: p.x, y: p.y } : null;
     if (known) tap('select');
     return !!known;
@@ -80,13 +81,14 @@ function Clock() {
 
 function PersonCard({ id }: { id: Id }) {
   void slowTick.value;
-  const r = state.value.residents[id], f = moodFlag(r), doing = game.actors.get(id)?.doing, ref = useDismiss(() => { card.value = null; }, true, '.crew');
+  const r = state.value.residents[id], f = moodFlag(r), doing = game.actors.get(id)?.doing ?? game.services.find('sim')?.absent(id)?.doing, ref = useDismiss(() => { card.value = null; }, true, '.crew');
   return <section class="person card" ref={ref} aria-label={`About ${r.name}`}>
     <h2>{r.name}<FlagTag flag={f} /></h2><p>{doing || FLAGS[f].label.replace(/^./, (c) => c.toUpperCase())}</p>
     {NEED_IDS.map((n) => { const v = r.needs[n], w = needWords(n, v); return <div class="need" key={n}><span><b>{w.name}</b>{w.word}</span><div class={`progress ${v < 35 ? 'low' : ''}`} role="img" aria-label={`${w.name}: ${w.word}`}><i style={{ width: `${Math.max(4, v)}%` }} /></div></div>; })}
     {r.quirks.length > 0 && <div class="quirks">{r.quirks.map((q) => { const k = quirkOf(q); return <span key={q} title={k.text}>{k.name}</span>; })}</div>}
     <Btn class="chip" icon="tee" size={20} onClick={() => game.setMode('dress', { resident: id })}>Change clothes</Btn>
     <Btn class="chip" icon="person" size={20} onClick={() => game.setMode('create', { resident: id })}>Face, body and quirks</Btn>
+    <Btn class="chip more" icon="person" size={20} onClick={() => { card.value = null; openPanel('person', { resident: id }); }}>More about {r.name}</Btn>
   </section>;
 }
 
@@ -111,14 +113,15 @@ function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     </>;
   } else if (hit.kind === 'flag' && hit.house) {
     title = s.houses[hit.house]?.name ?? ''; rows = <p class="note">{sim?.flagReason(hit.house) || 'All quiet.'}</p>;
-  } else {
+  } else if (!['floor', 'deck', 'item', 'jetty'].includes(hit.kind)) title = tapRows.all().map((t) => t.knows?.(hit)).find((t) => t) ?? '';
+  else {
     const it = itemOf(hit), p = hit.local ?? hit.point;
     title = it ? items.find(it.def)?.name ?? '' : '';
     rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id, hit.house))} />)}
       <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
       {it && hit.house && mayEdit(s, hit.house) && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', { house: hit.house!, ...(it.at.kind === 'room' ? { room: it.at.id } : {}) }); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
   }
-  return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}</div></div>;
+  return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}{tapRows.all().map((t) => <t.view key={t.id} hit={hit} me={me.id} close={close} />)}</div></div>;
 }
 const USE_ICON: Record<string, string> = { sit: 'armchair', 'sit-relax': 'armchair', sleep: 'bed', cook: 'pot', eat: 'pot', drink: 'mug', wash: 'bath', read: 'book', type: 'table', garden: 'plant', dance: 'star', 'work-hands': 'hammer' };
 
@@ -130,6 +133,20 @@ export const listenForSpeech = (): (() => void) => game.bus.on('resident.says', 
   said.value = [...said.value.filter((b) => b.who !== resident), { id, who: resident, text }].slice(-4);
   setTimeout(() => { said.value = said.value.filter((b) => b.id !== id); }, 2600 + text.length * 60);
 });
+/** Where the cards and buttons are. Asked for a few times a second, since measuring every one of them each frame would cost more than drawing the bubbles. */
+let cards: DOMRect[] = [], measured = 0;
+function clearOf(x: number, y: number, w: number, h: number): { x: number; y: number } {
+  const now = performance.now();
+  if (now - measured > 200) { measured = now; cards = [...document.querySelectorAll('.ui .card, .ui .dock, .hud-top .portrait, .ln-visiting .portrait')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height); }
+  // Twice, because getting out from under one card can slide it under the next.
+  for (let pass = 0; pass < 2; pass++) for (const r of cards) {
+    if (x >= r.right + 6 || x + w <= r.left - 6 || y >= r.bottom + 6 || y + h <= r.top - 6) continue;
+    const ways = [{ x: r.left - w - 8, y }, { x: r.right + 8, y }, { x, y: r.bottom + 8 }, { x, y: r.top - h - 8 }].filter((p) => p.x >= 8 && p.x + w <= innerWidth - 8 && p.y >= 8 && p.y + h <= innerHeight - 8);
+    const best = ways.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (best) ({ x, y } = best);
+  }
+  return { x, y };
+}
 export const Bubbles = () => <div class="bubbles">{said.value.map((b) => <Bubble key={b.id} id={b.id} who={b.who} text={b.text} />)}</div>;
 interface Box { x: number; y: number; w: number; h: number }
 /** Where each bubble has settled, oldest first, so two people talking do not talk over each other. */
@@ -138,13 +155,10 @@ const boxes = new Map<number, Box>();
 const ceiling = () => (document.querySelector('.hud-top')?.getBoundingClientRect().bottom ?? 0) + 8;
 const clash = (a: Box, b: Box) => a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && a.y < b.y + b.h + 6 && b.y < a.y + a.h + 6;
 function settle(box: Box, id: number): void {
-  // Out from under the cards at the side: beside them if there is room, or else below.
-  const cards = [...document.querySelectorAll('.hud-side > .card')].map((c) => c.getBoundingClientRect()), first = cards[0], last = cards.at(-1);
-  const card = first && last && { x: first.x, y: first.y, width: Math.max(...cards.map((c) => c.width)), height: last.bottom - first.y, right: Math.max(...cards.map((c) => c.right)), bottom: last.bottom };
-  if (card && clash(box, { x: card.x, y: card.y, w: card.width, h: card.height })) { if (card.right + box.w + 22 < innerWidth) box.x = card.right + 10; else box.y = card.bottom + 8; }
+  Object.assign(box, clearOf(box.x, box.y, box.w, box.h));
   for (const [other, b] of boxes) if (other < id && clash(box, b)) {
-    const above = { ...box, y: b.y - box.h - 8 };
-    box.y = above.y > ceiling() && !(card && clash(above, { x: card.x, y: card.y, w: card.width, h: card.height })) ? above.y : b.y + b.h + 8;
+    const above = b.y - box.h - 8, up = above > ceiling() ? clearOf(box.x, above, box.w, box.h) : null;
+    Object.assign(box, up && up.y === above && up.x === box.x ? up : clearOf(box.x, b.y + b.h + 8, box.w, box.h));
   }
   boxes.set(id, box);
 }

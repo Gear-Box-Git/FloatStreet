@@ -19,6 +19,7 @@ TypeScript, Three.js (WebGL 2) for the harbour, Preact for the interface, Vite t
 | `build` | Layout, placement rules, build and decorate commands and tools. |
 | `characters` | Bodies, faces, hair, clothes on bodies, animation, dressing-room stage. |
 | `sim` | Clock, needs, flags, walking, what people choose to do. |
+| `life` | The street around the house: neighbours' homes, moorings and towing, visits and gatherings, cats, work and hobbies, growing older, Lantern Night. |
 | `quests` | Quest runner and conversations. |
 | `ui` | Everything drawn in HTML. |
 | `audio` `save` `net` | Sound and music, saves, friends. |
@@ -28,6 +29,14 @@ TypeScript, Three.js (WebGL 2) for the harbour, Preact for the interface, Vite t
 Metres. In a house, x runs right, z runs towards the front, y is up from the deck, and the origin is the back-left corner of the raft. Rooms sit on a 1 m grid. A room keeps its furniture in its own unturned space, which is why a finished room can be picked up with everything in it. Raised rooms stand 0.54 m up, on three steps.
 
 `deriveLayout(house)` turns rooms into walls, doorways and floors. The renderer, the nav grid and the tools all read that one result, so what you see is what people can walk through.
+
+## Life on the street
+Each folder in `src/life` is one part with a `LifePart` in its `index.ts`. `src/life/index.ts` starts them in order, and most leave a service behind (`moorings`, `company`, `cats`, `work`, `evening`).
+- **What people do** is added with `habits.add` (`sim/habits.ts`). A habit can offer things to choose from, insist on something, or look in once a minute. It never edits the brain.
+- **Where people may stand** on the jetties and the quay is `sim/places.ts`. Claim a place before you walk to it, so two people never share a spot. The quay itself is laid out in `world/quay.ts`, which both the picture and the walking read.
+- **Somebody who is busy** has `mind.visit` set. Look at it before you send them anywhere.
+- **Screens** live in `src/ui/life`. `ui/extend.ts` is how they join in without editing anybody's screen: whole modes, panels, rows on the card when something is tapped, and pieces of the HUD. A HUD piece with a `low` number joins the stack in the bottom corner, lowest number first, so pieces never cover each other.
+- **Lantern Night** is `life/lantern`. `evening.ts` is the script of the night and works with no screen, `scene.ts` draws it, `people.ts` moves the cast. The count and the lanterns come from the `lantern` service in `net`, alone or with friends. Neighbours make 40 less one for each player, so everybody's lantern matters and nobody is ever stuck.
 
 ## Building rules
 `build/rules.ts` answers "may this go here?" with null or one plain sentence, `build/aim.ts` turns a finger into a place, and `build/tools` draws the crane and handles. All commands go through the same rules.
@@ -41,6 +50,8 @@ Metres. In a house, x runs right, z runs towards the front, y is up from the dec
 A `Drawer` adds primitives to a `Kit`. The kit merges them into one mesh per surface with colours in the vertices, and prints are a mask with an ink colour in the vertices. A room's furniture is merged again by surface, so a full house is tens of draw calls. UVs are in metres.
 
 Printed parts show the print at its own size in metres. For a picture or a plate, set `geometry.userData.fit = true` and give UVs from 0 to 1: one whole drawing fills them. `printSlot` says which colour is the ink, and `printOn` what lies under it. Players' own prints are in `art/drawn` (dots, stamps, commands) and `ui/prints` (the print table). A wall or floor style takes prints when its shape has `print: true`. A lamp calls `k.anchor('light', ...)` to glow after dark.
+
+Scenery that never moves goes through `whole()` (`world/whole.ts`): one mesh for everything, cut into lengths so what is off screen costs nothing. Closed houses do the same, and drop their smallest parts with distance (`thinOut` in `house/mesher.ts`). Anything smaller than about 17 pixels is not worth its triangles.
 
 Budgets on a mid-range tablet (30 fps floor, 60 target): 200 draw calls, 350k triangles on screen, most furniture under 3k triangles, a resident under 14k, 2048 shadow map. The house you are in is full detail. Others use `setCut('closed')` and simple residents.
 

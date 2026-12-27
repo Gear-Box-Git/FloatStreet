@@ -79,11 +79,31 @@ const I: Record<string, preact.ComponentChildren> = {
   hat: <path d="M2.8 17.6c5.4 2.4 13 2.4 18.4 0M6 16.4l1-8.2c.2-1.6 1.4-2.6 3-2.6h4c1.6 0 2.8 1 3 2.6l1 8.2M6.5 12.8c3.4 1.2 7.6 1.2 11 0" />,
   shoe: <path d="M3 7.6v9.8h17.8v-1.6c0-2-1.3-3-3.2-3.4-3-.6-4.8-2.2-6.2-4.8-2.4 1.6-5.8 1.6-8.4 0zM12 11.4l1.8-1.2M14.4 13l1.5-1.3" />,
   glasses: <><circle cx="6.8" cy="13.6" r="3.8" /><circle cx="17.2" cy="13.6" r="3.8" /><path d="M10.6 12.8c.9-.7 1.9-.7 2.8 0M3 12.6l1.8-6M21 12.6l-1.8-6" /></>,
+  anchor: <><circle cx="12" cy="4.9" r="2.1" /><path d="M12 7v13.4M8.2 10.4h7.6M3.8 13.2c.4 4.4 3.6 7.2 8.2 7.2s7.8-2.8 8.2-7.2M3.8 13.2l-1.6 2M3.8 13.2l2.2 1.4M20.2 13.2l1.6 2M20.2 13.2 18 14.6" /></>,
+  swap: <path d="M4 8.4h14.4M14.6 4.6l3.8 3.8-3.8 3.8M20 15.8H5.6M9.4 12l-3.8 3.8 3.8 3.8" />,
+  tug: <><path d="M2.6 14.4h18.8l-2 4.8H5.4zM6.4 14.2V9.6h6.4v4.6M9 9.6V6.4h3.8v3.2M15.4 14.2V7.4h2.6v6.8" /></>,
   scarf: <path d="M6.4 4.6c3.4 2.2 7.8 2.2 11.2 0l1.2 4c-4 2.8-9.6 2.8-13.6 0zM13 10.6l4.8 8.6-3.6 1.8-4-10.2" />,
   hair: <path d="M5.6 20.4c-2.4-5-2.6-9.4-.8-12.4C6.2 5.2 8.8 3.6 12 3.6s5.8 1.6 7.2 4.4c1.8 3 1.6 7.4-.8 12.4M7.8 12c3 0 5.8-1.2 7.2-3.6.4 1.8 1 2.8 1.8 3.6" />,
+  music: <><path d="M9 17.6V5.4l10.4-2v12.2M9 9.2l10.4-2" /><circle cx="6.4" cy="17.8" r="2.6" /><circle cx="16.8" cy="15.8" r="2.6" /></>,
+  bunting: <path d="M2.6 5.2c6 3.4 12.8 3.4 18.8 0M4.6 6.4l1.8 6 3-4.8M10 7.7l2 6.3 2-6.3M14.6 7.6l3 4.8 1.8-6M5 19.6h14" />,
+  guests: <><circle cx="8.4" cy="8.4" r="3.4" /><path d="M2.4 19.6a6 6 0 0 1 12 0M15.4 5.2a3.4 3.4 0 0 1 0 6.4M17.4 14.2a6 6 0 0 1 4.2 5.4" /></>,
+  // Work, hobbies and growing up.
+  bun: <><path d="M3.6 14.2c0-4.8 3.8-8.4 8.4-8.4s8.4 3.6 8.4 8.4c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" /><path d="M5.4 18.8h13.2M8.6 10.4l1.4 1.2M12.6 8.8l1.2 1.4M15.6 11.4l.9 1.1" /></>,
+  letter: <><rect x="3.2" y="5.8" width="17.6" height="12.6" rx="2" /><path d="m4 7.4 8 6.2 8-6.2" /></>,
+  boat: <path d="M3 15.4h18l-2.4 4.2H5.6zM11.4 3.6v9.2M11.4 3.6c3.8 1.8 6 5 6.6 9.2h-6.6M8.8 7.2 5.4 12.8h3.4" />,
+  net: <path d="M4.4 4.4c0 6 .4 10.8 7.6 15.4 7.2-4.6 7.6-9.4 7.6-15.4zM8.2 4.4c.2 6 1.4 10.8 3.8 15.4M15.8 4.4c-.2 6-1.4 10.8-3.8 15.4M4.8 9.4h14.4M6.6 14h10.8" />,
+  needle: <><path d="M20 4 7 17M20 4c.6 1.6-.2 3-1.6 3.6" /><path d="M7 17c-2 2-3.6 2.6-3.6 1.2S6.4 14 9.6 15.6s5.8 4 10.8 1.6" /></>,
+  note: <><path d="M9 17.4V5.6l10-2v11.8M9 9.2l10-2" /><ellipse cx="6.4" cy="17.6" rx="2.6" ry="2.1" /><ellipse cx="16.4" cy="15.6" rx="2.6" ry="2.1" /></>,
+  fish: <><path d="M3.4 12c2.4-3.8 5.4-5.4 8.6-5.4 2.6 0 4.6 1.4 6 3.2l2.8-2.2v8.8L18 14.2c-1.4 1.8-3.4 3.2-6 3.2-3.2 0-6.2-1.6-8.6-5.4z" /><circle cx="8.2" cy="11" r=".6" fill="currentColor" /></>,
+  spyglass: <path d="m3.4 14.6 2.4 4.8 5-2.5-2.4-4.8zM8.4 12.1l2.4 4.8 6-3-2.4-4.8zM14.4 9.1l2.4 4.8 4-2L18.4 7z" />,
+  swim: <><path d="M3 15.6c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0M3 19.8c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /><circle cx="17.2" cy="8" r="2.2" /><path d="m5.4 12.4 5-4.8 5 4.6" /></>,
+  cake: <><path d="M4.6 20v-6.2a1.8 1.8 0 0 1 1.8-1.8h11.2a1.8 1.8 0 0 1 1.8 1.8V20M3 20h18M4.6 15.6c1.2 1.4 2.6 1.4 3.7 0s2.5-1.4 3.7 0 2.6 1.4 3.7 0 2.5-1.4 3.7 0" /><path d="M12 12V8.6M12 6.2c-1-1.2-.4-2 0-3 .4 1 1 1.8 0 3z" /></>,
+  lemon: <><path d="M5.6 18.4c-3-3-2.4-8.2 1-11.4 2.6-2.4 6.6-3 9.6-1.6l2.4-.8-.6 2.6c1.2 3 .6 6.8-1.8 9.2-3.2 3.4-7.6 5-10.6 2z" /><path d="M9 9.6c1-1 2.2-1.5 3.4-1.6" /></>,
+  suitcase: <><rect x="3.2" y="7.8" width="17.6" height="11.8" rx="2.2" /><path d="M8.6 7.8V5.6a1.6 1.6 0 0 1 1.6-1.6h3.6a1.6 1.6 0 0 1 1.6 1.6v2.2M7.4 7.8v11.8M16.6 7.8v11.8" /></>,
+  paw: <><path d="M12 12.4c-2.9 0-5.4 2.6-5.4 5 0 1.7 1.3 2.7 2.8 2.7 1 0 1.7-.5 2.6-.5s1.6.5 2.6.5c1.5 0 2.8-1 2.8-2.7 0-2.4-2.5-5-5.4-5z" /><path d="M4.7 11.2v.1M9.2 6.3v.1M14.8 6.3v.1M19.3 11.2v.1" stroke-width="4" /></>,
 };
 /** Other areas may name icons in their own words. */
-const ALIAS: Record<string, string> = { build: 'hammer', decorate: 'armchair', dress: 'tee', harbour: 'map', store: 'box', paint: 'brush', duplicate: 'copy', check: 'tick', shells: 'shell', talk: 'chat', bye: 'back', move: 'armchair', night: 'moon', cake: 'mug', tea: 'mug', fish: 'ball', gift: 'box', quest: 'flag' };
+const ALIAS: Record<string, string> = { build: 'hammer', decorate: 'armchair', dress: 'tee', harbour: 'map', store: 'box', paint: 'brush', duplicate: 'copy', check: 'tick', shells: 'shell', talk: 'chat', bye: 'back', move: 'armchair', night: 'moon', tea: 'mug', gift: 'box', quest: 'flag' };
 
 export function Icon({ name, size = 24, class: c }: { name: string; size?: number; class?: string }) {
   const art = I[name] ?? I[ALIAS[name]] ?? I.star;

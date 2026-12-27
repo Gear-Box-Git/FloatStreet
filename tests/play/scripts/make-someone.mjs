@@ -4,8 +4,9 @@ export default async (t) => {
   const wait = (ms = 250) => t.page.waitForTimeout(ms), tab = async (name) => { await t.page.getByRole('tab', { name, exact: true }).tap(); await wait(); await t.step(0.6); };
   const me = () => t.page.evaluate(() => { const g = window.game; return g.store.state.residents[g.mode.args.resident ?? g.store.state.player.active]; });
   const pullable = (id) => t.page.evaluate((which) => { const f = window.game.services.get('dressing').face(), s = f.spots.filter((q) => q.id === which).at(-1); return { ...s, tall: f.tall }; }, id);
+  const before = await t.state((s) => Object.keys(s.residents).length);
   await t.tap('Someone new'); await t.step(1); await t.shot('somebody');
-  t.same(await t.state((s) => Object.keys(s.residents).length), 4, 'one more person');
+  t.same(await t.state((s) => Object.keys(s.residents).length), before + 1, 'one more person');
 
   const name = t.page.locator('.create .name input'); await name.fill('Juniper'); await name.press('Enter'); t.same((await me()).name, 'Juniper', 'their name');
   await name.fill('  '); await name.press('Enter'); t.same((await me()).name, 'Juniper', 'a blank name is ignored'); t.same(await name.inputValue(), 'Juniper', 'and put back');
@@ -34,5 +35,5 @@ export default async (t) => {
   t.same(await t.state((s) => { const r = s.residents[s.player.active]; return [r.name, r.home, r.bonds.mara.met]; }), ['Juniper', 'home', true], 'moved in');
 
   await t.tap('Someone new'); await t.step(1); await t.page.keyboard.press('Escape'); await wait(); await t.shot('goodbye'); await t.page.getByRole('button', { name: 'Say goodbye' }).tap(); await t.step(1);
-  t.same(await t.state((s) => [Object.keys(s.residents).length, s.residents[s.player.active].home]), [4, 'home'], 'nobody extra stays'); t.same(await t.state((s) => s.residents[s.player.active].name), 'Juniper', 'and we are back with who we were');
+  t.same(await t.state((s) => [Object.keys(s.residents).length, s.residents[s.player.active].home]), [before + 1, 'home'], 'nobody extra stays'); t.same(await t.state((s) => s.residents[s.player.active].name), 'Juniper', 'and we are back with who we were');
 };
