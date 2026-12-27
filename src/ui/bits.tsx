@@ -93,29 +93,40 @@ export function Modal({ title, onClose, children, class: c }: { title: string; o
 }
 
 /* ---------- Pictures ---------- */
-/** Keeps the old picture up until the new one is ready, so recolouring never flickers. */
-function usePicture(key: string, make: () => Promise<string> | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+/**
+ * Keeps the old picture up until the new one is ready, so recolouring never flickers. Only pictures in
+ * view are asked for, and one that scrolls away or changes again before its turn is never drawn.
+ */
+function usePicture(key: string, make: (wanted: () => boolean) => Promise<string> | undefined) {
+  const [url, setUrl] = useState<string | null>(null), [near, setNear] = useState(false), ref = useRef<HTMLSpanElement>(null), shown = useRef('');
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const io = new IntersectionObserver((e) => setNear(e[e.length - 1].isIntersecting), { rootMargin: '120px', scrollMargin: '120px' } as IntersectionObserverInit);
+    io.observe(ref.current!); return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near || shown.current === key) return;
     let live = true;
-    make()?.then((u) => { if (live) setUrl(u); }, () => { /* the drawn stand-in stays */ });
-    return () => { live = false; };
-  }, [key]);
-  return url;
+    const ask = () => make(() => live)?.then((u) => { if (live) { shown.current = key; setUrl(u); } }, () => { /* the drawn stand-in stays */ });
+    // A tile that already has a picture can wait for the finger to settle on a colour.
+    const wait = setTimeout(ask, shown.current ? 180 : 0);
+    return () => { live = false; clearTimeout(wait); };
+  }, [key, near]);
+  return { url, ref };
 }
 const STAND_IN: Record<string, string> = { item: 'armchair', room: 'home', roof: 'roof', porch: 'roof', siding: 'wall', wall: 'wall', floor: 'floor', deck: 'floor', hull: 'ball', railing: 'fence', flag: 'flag', window: 'window', door: 'door', access: 'ramp', hair: 'hair', beard: 'hair', hat: 'hat', top: 'tee', legs: 'hanger', dress: 'hanger', coat: 'tee', shoes: 'shoe', glasses: 'glasses', scarf: 'scarf', wheelchair: 'wheelchair', cane: 'walk', hearing: 'person' };
 export function Thumb({ kind, def, look }: { kind: string; def: string; look: Look }) {
-  const url = usePicture(stamped(`${kind}:${def}:${JSON.stringify(look)}`), () => {
+  const { url, ref } = usePicture(stamped(`${kind}:${def}:${JSON.stringify(look)}`), (wanted) => {
     const t = game.services.find('thumbs');
-    return kind === 'item' ? t?.item(def, look) : kind === 'room' ? t?.room(def) : t?.style(kind, def, look);
+    return kind === 'item' ? t?.item(def, look, wanted) : kind === 'room' ? t?.room(def, wanted) : t?.style(kind, def, look, wanted);
   });
-  return url ? <img class="thumb" src={url} alt="" draggable={false} /> : <span class="thumb stand-in" style={{ '--a': hexOf(look.c[0]), '--b': hexOf(look.c[1]) }}><Icon name={STAND_IN[kind] ?? 'box'} size={34} /></span>;
+  return <span class="thumb-box" ref={ref}>{url ? <img class="thumb" src={url} alt="" draggable={false} /> : <span class="thumb stand-in" style={{ '--a': hexOf(look.c[0]), '--b': hexOf(look.c[1]) }}><Icon name={STAND_IN[kind] ?? 'box'} size={34} /></span>}</span>;
 }
 
 export function Portrait({ r }: { r: Resident }) {
   const { spot: _s, needs: _n, bonds: _b, ...looks } = r;
-  const url = usePicture(stamped(JSON.stringify(looks)), () => game.services.find('thumbs')?.portrait(r));
-  return <span class="portrait" style={{ background: hexOf(r.tint) }}>{url ? <img src={url} alt="" draggable={false} /> : <Face r={r} />}</span>;
+  const { url, ref } = usePicture(stamped(JSON.stringify(looks)), (wanted) => game.services.find('thumbs')?.portrait(r, wanted));
+  return <span class="portrait" ref={ref} style={{ background: hexOf(r.tint) }}>{url ? <img src={url} alt="" draggable={false} /> : <Face r={r} />}</span>;
 }
 /** A simple drawn head for the moment before the real picture arrives. */
 function Face({ r }: { r: Resident }) {

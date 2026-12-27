@@ -1,4 +1,5 @@
 import { B } from '@/characters/geom/rig';
+import { cobble, lace, sew } from '@/characters/geom/cobbler';
 import { blendW, type W } from '@/characters/geom/buf';
 import { garments, type Ink, type Tailor } from '@/characters/geom/tailor';
 import { curve, num, step, type V3 } from '@/characters/geom/vec';
@@ -64,9 +65,13 @@ garments.add(
     socks(t, t.s('sock'), 0.0, 'chalk');
   } },
   { id: 'shoes-boots', cut(t) {
-    const h = num(0.03, 0.14, t.s('height'));
-    pair(t, { sole: 0.026, top: h, toe: 0.014, wide: 1.1, heel: 0.012, surface: 'plastic', vamp: 0.01 }, (_side, _s, on, w) => {
-      for (let i = 0; i < 5; i++) t.cord([1.0, 1.3, 1.57, 1.84, 2.14].map((a) => on(0.35 + i * 0.75, a, 0.0035)), 0.003, w, { colour: 2, surface: 'plastic' }, 4, 4);
+    const h = num(0.045, 0.16, t.s('height')), stay: Ink = { colour: 0, shade: -0.1 }, half = (v: number) => num(0.5, 0.36, step(0.6, 1.6, v));
+    cobble(t, { sole: 0.018, rise: 0.012, toe: 0.19, wide: 1.13, box: 0.047, mouth: { z: 0.036, front: 0.1, back: 0.084, side: 0.09, wide: 0.036 }, shaft: h, slack: [0.009, 0.007], welt: 0.005 }, (b) => {
+      // Toe cap, tongue between two eyelet stays, and a padded collar.
+      sew(t, b, [-1.15, 1.15], (q) => [0.02, num(0.36, 0.52, Math.sin(q * Math.PI))], 0.0016, stay, 10, 2);
+      sew(t, b, (v) => [-half(v), half(v)], [0.7, 1.97], 0.001, { colour: 0, shade: -0.32 }, 4, 5);
+      for (const s of [1, -1]) sew(t, b, (v) => [s * (half(v) - 0.05), s * (half(v) + 0.32)], [0.66, 1.98], 0.0028, stay, 2, 5);
+      sew(t, b, [Math.PI - 0.3, Math.PI + 0.3], [0.05, 1.95], 0.0018, stay, 2, 5); lace(t, b, 0.8, 1.86, 4, half, { colour: 2 });
     });
   } },
 );
