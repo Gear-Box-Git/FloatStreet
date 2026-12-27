@@ -17,7 +17,7 @@ const wearScarf = (who: Id | null) => (game: Game): void => {
       const r = s.residents[id]; if (!r) return;
       // In what they usually wear as well, so it is not left behind when they next change.
       const day = r.wearing === 'sleep' ? 'everyday' : r.wearing;
-      for (const o of new Set([day, 'everyday'] as const)) (r.outfits[o] ??= structuredClone(r.outfits.everyday ?? {})).scarf ??= { def: def.id, look: structuredClone(SCARF) };
+      for (const o of new Set([day, 'everyday'] as const)) (r.outfits[o] ??= JSON.parse(JSON.stringify(r.outfits.everyday ?? {}))).scarf ??= { def: def.id, look: structuredClone(SCARF) };
     },
   });
 };

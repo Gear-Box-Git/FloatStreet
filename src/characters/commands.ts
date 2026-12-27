@@ -1,15 +1,18 @@
 import { defineCommand, reject } from '@/core/store';
-import type { ClothingLayer, GameState, Resident, WornPiece } from '@/core/types';
+import type { ClothingLayer, GameState, Occasion, Resident, WornPiece } from '@/core/types';
 import { aids, clothing, hairs, quirks, type Customisable } from '@/data/defs';
 import { covering, HOUSEFUL } from './contracts';
 
 const who = (s: GameState, id: string) => s.residents[id];
 const gone = () => reject('They are not in the harbour just now');
-/** A new head covering goes with every outfit they have saved, and so do its colours. A hat is only for the outfit it was put on. */
-function carry(r: Resident, now: WornPiece | null): void {
-  const was = r.outfits.everyday?.hat, before = covering(was?.def), after = covering(now?.def); if (!before && !after) return;
+/**
+ * A head covering is worn all day. Putting one on, in any outfit, puts it on in all of them. Changing or taking off the
+ * everyday one does the same wherever that one is worn; doing so in another outfit is only for that outfit.
+ */
+function carry(r: Resident, on: Occasion, now: WornPiece | null): void {
+  const was = (r.outfits[on] ?? r.outfits.everyday)?.hat, before = covering(was?.def), after = covering(now?.def); if (before ? on !== 'everyday' : !after) return;
   for (const [k, o] of Object.entries(r.outfits)) {
-    if (k === 'everyday' || !o || (before ? o.hat?.def !== was!.def : !!o.hat)) continue;
+    if (k === on || !o || (before ? o.hat?.def !== was!.def : covering(o.hat?.def))) continue;
     if (after) o.hat = structuredClone(now!); else delete o.hat;
   }
 }
@@ -22,7 +25,7 @@ defineCommand('resident.outfits', { undo: true }, (s, a) => {
 });
 defineCommand('resident.wear', { undo: true }, (s, a) => {
   const r = who(s, a.resident); if (!r) return gone();
-  if (a.layer === 'hat' && a.occasion === 'everyday') carry(r, a.piece);
+  if (a.layer === 'hat') carry(r, a.occasion, a.piece);
   const outfit = (r.outfits[a.occasion] ??= JSON.parse(JSON.stringify(r.outfits.everyday ?? {})));
   if (!a.piece) { delete outfit[a.layer]; return; }
   const def = clothing.find(a.piece.def); if (!def || def.layer !== a.layer) return reject('That does not go there');

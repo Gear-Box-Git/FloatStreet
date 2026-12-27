@@ -15,7 +15,7 @@ import { LAYER_NAMES, LAYERS, outfitOf } from '../lib/wardrobe';
 import { framePerson, useCover } from '../stage';
 import { EditBar, Scroll } from '../tray';
 import { dockEdge, useFreshHistory } from './build';
-import { OccasionMenu, Pieces, worn, type Sort } from './dress';
+import { OccasionMenu, Pieces, useDayClothes, worn, type Sort } from './dress';
 
 type Tab = 'about' | 'body' | 'face' | 'hair' | 'clothes' | 'aids' | 'quirks';
 const TABS: { id: Tab; name: string }[] = [{ id: 'about', name: 'About' }, { id: 'body', name: 'Body' }, { id: 'face', name: 'Face' }, { id: 'hair', name: 'Hair' }, { id: 'clothes', name: 'Clothes' }, { id: 'aids', name: 'Aids' }, { id: 'quirks', name: 'Quirks' }];
@@ -37,7 +37,7 @@ export const roomForMore = (): boolean => Object.values(state.value.residents).f
 
 export function Create() {
   const s = state.value, r = s.residents[mode.value.args.resident ?? s.player.active] ?? s.residents[s.player.active], fresh = !!mode.value.args.fresh, t = tab.value, ref = useCover<HTMLElement>(dockEdge()), [sure, setSure] = useState(false);
-  useFreshHistory();
+  useFreshHistory(); useDayClothes(r.id);
   useEffect(() => { game.services.find('dressing')?.focus(FOCUS[t]); pulling.value = null; }, [t]);
   // Nothing in the way of the part in hand. A head covering frames the face without hiding it, so it stays on there.
   const veiled = covering(outfitOf(r).hat?.def);
@@ -45,7 +45,7 @@ export function Create() {
   // Going back from somebody half made asks first, so nobody moves in by accident.
   useEffect(() => (fresh ? pushBack(() => setSure(true)) : undefined), [fresh]);
   useFacePull(r);
-  const leave = () => { if (r.wearing === 'sleep' && game.actors.get(r.id)?.anim !== 'sleep') act('resident.occasion', { resident: r.id, occasion: 'everyday' }); game.store.clearHistory(); game.setMode('live'); framePerson(r.id); };
+  const leave = () => { game.store.clearHistory(); game.setMode('live'); framePerson(r.id); };
   const never = () => {
     const before = mode.value.args.fresh; game.setMode('live'); if (!act('resident.remove', { resident: r.id })) return;
     if (state.value.residents[before]) act('player.active', { resident: before }); game.store.clearHistory();
@@ -55,6 +55,7 @@ export function Create() {
     {t === 'face' && <FaceSpots />}
     <section class="dock panel wardrobe create card" ref={ref} aria-label={`Making ${r.name}`}>
       <div class="line"><Tabs label="What to change" tabs={TABS} value={t} onPick={(id) => { tab.value = id; }} /></div>
+      {t === 'clothes' && <div class="when"><OccasionMenu r={r} align="start" /></div>}
       <Scroll reset={`${t}:${t === 'hair' ? hairSort.value : t === 'clothes' ? layer.value : ''}`}>
         {t === 'about' ? <About r={r} fresh={fresh} onGoodbye={fresh || (made(r) && housemates(r) > 1) ? () => setSure(true) : undefined} /> : t === 'body' ? <BodyTab r={r} /> : t === 'face' ? <FaceTab r={r} /> : t === 'hair' ? <HairTab r={r} /> : t === 'clothes' ? <ClothesTab r={r} /> : t === 'aids' ? <AidsTab r={r} /> : <QuirksTab r={r} />}
       </Scroll>
@@ -139,7 +140,6 @@ const SHELVES: ClothingLayer[] = [...LAYERS.outfit, ...LAYERS.shoes, ...LAYERS.h
 function ClothesTab({ r }: { r: Resident }) {
   const k = layer.value, of = worn(r, k);
   return <>
-    <div class="line"><OccasionMenu r={r} /></div>
     <Tabs label="Sort of clothes" tabs={SHELVES.map((id) => ({ id, name: LAYER_NAMES[id] }))} value={k} onPick={(id) => { layer.value = id; }} />
     <Strip r={r} sort={k} />
     {of && <><Customiser of={of} order={['shape', 'prints', 'parts', 'colours']} /><Surprise s={of} wide /></>}
@@ -196,7 +196,8 @@ function useFacePull(r: Resident): void {
         if (!held) {
           const l = Math.hypot(dx, dy); if (l < 5) return;
           // Several parts share a spot, such as chin length and chin forward. The way the finger sets off says which.
-          const [best] = near.map((q) => { const reach = Math.hypot(...q.pull), along = Math.abs(q.pull[0] * dx + q.pull[1] * dy) / l / reach; return { q, reach, along, score: along - q.far * 7 }; }).filter((b) => b.along > 0.6).sort((a, b) => b.score - a.score);
+          // Only the nearest may be a little way off; a neighbour has to be under the finger.
+          const close = Math.min(...near.map((q) => q.far)), [best] = near.map((q) => { const reach = Math.hypot(...q.pull), along = Math.abs(q.pull[0] * dx + q.pull[1] * dy) / l / reach; return { q, reach, along, score: along - q.far * 7 }; }).filter((b) => b.along > 0.6 && (b.q.far === close || b.score > 0.35)).sort((a, b) => b.score - a.score);
           // Nothing here goes that way, so they meant to turn the head.
           if (!best) { turning = true; return; }
           const { q, reach } = best; held = { id: q.id, pull: q.pull, reach, from: who.current.body.face[q.id] ?? 0.5 }; pulling.value = q.id; tap('select');

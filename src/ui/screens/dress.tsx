@@ -24,7 +24,7 @@ const sort = signal<Partial<Record<DressTab, Sort>>>({});
 
 export function Dress() {
   const s = state.value, r = s.residents[mode.value.args.resident ?? s.player.active] ?? s.residents[s.player.active], stage = game.services.find('dressing'), t = tab.value, ref = useCover<HTMLElement>(dockEdge());
-  useFreshHistory();
+  useFreshHistory(); useDayClothes(r.id);
   useEffect(() => { stage?.focus(FOCUS[t]); stage?.bare(t === 'hair' ? ['hat'] : []); }, [t, r.id]);
   useEffect(() => { sort.value = {}; tab.value = TABS.find((q) => q.id === mode.value.args.tab)?.id ?? 'outfit'; }, [r.id]);
   // Drag the picture to turn them; tap a piece to open its colours.
@@ -61,9 +61,13 @@ export function Dress() {
   </>;
 }
 
+/** Pyjamas can be designed at noon, but nobody at home stays in them. However the screen is left, they put back on what they usually wear. */
+export function useDayClothes(id: string): void {
+  useEffect(() => () => { const s = state.value, r = s.residents[id]; if (r?.wearing === 'sleep' && s.houses[r.home]?.owner === 'player' && game.actors.get(id)?.anim !== 'sleep') act('resident.occasion', { resident: id, occasion: 'everyday' }); }, [id]);
+}
 /** Which outfit is being put together, and when they wear it. */
-export function OccasionMenu({ r }: { r: Resident }) {
-  return <Menu class="chip card" label={`Dressed for ${OCCASIONS[r.wearing].name.toLowerCase()}. Change`} align="centre" trigger={<><Icon name={OCCASIONS[r.wearing].icon} size={18} />{OCCASIONS[r.wearing].name}<Icon name="down" size={16} /></>}>
+export function OccasionMenu({ r, align = 'centre' }: { r: Resident; align?: 'start' | 'centre' }) {
+  return <Menu class="chip card" label={`Dressed for ${OCCASIONS[r.wearing].name.toLowerCase()}. Change`} align={align} trigger={<><Icon name={OCCASIONS[r.wearing].icon} size={18} />{OCCASIONS[r.wearing].name}<Icon name="down" size={16} /></>}>
       {(close) => (Object.keys(OCCASIONS) as Occasion[]).map((k) => <MenuRow key={k} icon={OCCASIONS[k].icon} name={OCCASIONS[k].name} note={OCCASIONS[k].when} on={k === r.wearing} onClick={() => { changeOccasion(r, k); close(); }} />)}</Menu>;
 }
 

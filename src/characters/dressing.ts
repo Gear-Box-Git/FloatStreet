@@ -75,9 +75,10 @@ export class Dressing implements DressingRoom {
     return this.bared.to;
   }
   private enter(): void {
+    if (!this.open) this.off = []; // before anything is drawn
     const { services } = this.game, world = services.find('world'), art = services.find('art'), r = this.resident(); if (!world || !art || !r) return;
     if (!this.scene) { this.scene = dressingScene(art); const gen = new PMREMGenerator(world.renderer); this.scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture; this.scene.environmentIntensity = 0.3; gen.dispose(); }
-    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.off = []; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
+    this.change(r, true); if (!this.open) { this.open = true; this.fresh = true; this.yaw = this.wantYaw = 0.18; this.on = 'whole'; world.showStage({ scene: this.scene, camera: this.camera, update: (dt) => this.update(dt) }); }
   }
   private leave(): void { this.open = false; this.game.services.find('world')?.showStage(null); this.person?.dispose(); this.mirrored?.removeFromParent(); this.person = this.mirrored = null; this.who = null; this.key = ''; }
 

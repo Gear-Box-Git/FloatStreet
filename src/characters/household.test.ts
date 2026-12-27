@@ -44,10 +44,16 @@ describe('somebody new', () => {
     expect(store.dispatch('resident.remove', { resident: 'ellis' }).ok).toBe(true); expect(store.dispatch('resident.remove', { resident: 'mara' }).ok).toBe(false); expect(store.dispatch('resident.remove', { resident: 'oda' }).ok).toBe(false);
   });
   it('takes a new head covering into every outfit, and leaves other hats alone', () => {
-    const hijab = (c: string) => ({ def: 'hat-hijab', look: { c: [c, c, c] as [string, string, string], print: null, shape: {} } }), wear = (occasion: 'everyday' | 'sleep' | 'swim', piece: ReturnType<typeof hijab> | null) => store.dispatch('resident.wear', { resident: 'p1', occasion, layer: 'hat', piece }), hat = (o: 'sleep' | 'swim') => store.state.residents.p1.outfits[o]?.hat;
+    const hijab = (c: string) => ({ def: 'hat-hijab', look: { c: [c, c, c] as [string, string, string], print: null, shape: {} } }), wear = (occasion: 'everyday' | 'sleep' | 'swim' | 'work' | 'cold', piece: ReturnType<typeof hijab> | null) => store.dispatch('resident.wear', { resident: 'p1', occasion, layer: 'hat', piece }), hat = (o: 'sleep' | 'swim' | 'cold') => store.state.residents.p1.outfits[o]?.hat;
     const r = make(1); delete r.outfits.everyday!.hat; r.outfits.sleep = startOutfit(r, 'sleep'); r.outfits.swim = startOutfit(r, 'swim'); store.dispatch('resident.add', { resident: r });
     wear('everyday', { ...hijab('sun'), def: 'hat-beanie' }); expect(hat('sleep')).toBeUndefined(); wear('everyday', hijab('teal')); expect([hat('sleep')?.def, hat('swim')?.look.c[0]]).toEqual(['hat-hijab', 'teal']);
     wear('sleep', null); wear('everyday', hijab('rose')); expect(hat('sleep')).toBeUndefined(); expect(hat('swim')?.look.c[0]).toBe('rose'); wear('everyday', null); expect(hat('swim')).toBeUndefined();
+  });
+  it('takes a head covering everywhere from any outfit, over an ordinary hat', () => {
+    const piece = (def: string) => ({ def, look: { c: ['teal', 'teal', 'teal'] as [string, string, string], print: null, shape: {} } }), wear = (occasion: 'work' | 'sleep', def: string | null) => store.dispatch('resident.wear', { resident: 'p1', occasion, layer: 'hat', piece: def ? piece(def) : null });
+    const r = make(1); delete r.outfits.everyday!.hat; for (const o of ['sleep', 'cold'] as const) r.outfits[o] = startOutfit(r, o); r.outfits.work = structuredClone(r.outfits.everyday!); store.dispatch('resident.add', { resident: r });
+    const hats = () => ['everyday', 'sleep', 'cold', 'work'].map((o) => store.state.residents.p1.outfits[o as 'work']?.hat?.def); expect(hats()).toEqual([undefined, undefined, 'hat-bobble', undefined]);
+    wear('work', 'hat-hijab'); expect(hats()).toEqual(Array(4).fill('hat-hijab')); wear('sleep', null); expect(hats()).toEqual(['hat-hijab', undefined, 'hat-hijab', 'hat-hijab']);
   });
   it('can be swapped for somebody else, outfits and all', () => {
     store.dispatch('resident.add', { resident: make(1) }); const them = make(2, 'p1');
