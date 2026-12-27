@@ -6,6 +6,7 @@ import { PEOPLE } from '@/content/people/starters';
 import { PLINTH } from '@/build/contracts';
 import { settle } from '@/life/homes/settle';
 import { SAVE_VERSION } from '@/save/migrate';
+import { startOutfit } from '@/ui/lib/wardrobe';
 import '@/content';
 
 export { SAVE_VERSION };
@@ -56,7 +57,7 @@ export function newGame(seed = 20260101, name = 'Player'): GameState {
   };
   for (const h of [starterHouse(), odaHouse()]) s.houses[h.id] = h;
   const live = (id: string, home: Id, x: number, z: number, y = 0, heading = 0) => {
-    const r = structuredClone(PEOPLE[id]); r.home = home; r.spot = { house: home, x, z, y, heading }; s.residents[id] = r;
+    const r = structuredClone(PEOPLE[id]); r.home = home; r.spot = { house: home, x, z, y, heading }; if (home === 'home') r.outfits.sleep = startOutfit(r, 'sleep'); s.residents[id] = r;
   };
   live('mara', 'home', 6.8, 10.2); live('ellis', 'home', 3.5, 7.6);
   live('oda', 'oda-house', 7.2, 8.8, 0, -0.6);

@@ -9,7 +9,7 @@ export default async (t) => {
   await page.locator('.wardrobe [data-colour=marigold]').tap(); await m.settle(0.8); await t.shot('dress');
   for (const tab of ['Hat', 'Shoes', 'Hair']) { await t.tap(tab); await m.settle(1); await m.pictures(); await pick(); await t.shot(tab.toLowerCase()); }
   t.ok((await mara()).outfits.everyday.hat, 'a hat'); t.ok((await mara()).hair.def !== 'hair-afro', 'a new cut');
-  await page.locator('.occasion button').first().tap(); await t.wait(150); await page.getByText('Party', { exact: true }).tap(); await m.settle(); t.same((await mara()).wearing, 'party', 'occasion');
+  await page.locator('.occasion button').first().tap(); await t.wait(150); await page.getByRole('button', { name: /^Party/ }).tap(); await m.settle(); t.same((await mara()).wearing, 'party', 'occasion');
   await m.carry([0.35 * page.viewportSize().width, 0.35 * page.viewportSize().height], [0.55 * page.viewportSize().width, 0.35 * page.viewportSize().height]); await t.shot('turned');
   await t.tap('Outfit'); await t.tap('Surprise me'); await m.pictures(); await t.shot('surprise');
   await m.finish(); await m.settle(1); await t.shot('after');

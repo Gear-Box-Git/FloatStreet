@@ -1,5 +1,6 @@
 import type { Actor, Game } from '@/core/game';
-import type { FlagId, House, Id } from '@/core/types';
+import type { FlagId, House, Id, Occasion } from '@/core/types';
+import { changes } from './changing';
 import { hash, rng } from '@/core/util';
 import { approach, chat, useItem, wave, worldOf } from './acts';
 import { bedtime, chores, decide } from './brain';
@@ -89,7 +90,7 @@ export class Sim implements SimService, Ctx {
   /** Match the people on the map to the save, for a new game or a loaded one. */
   private wakeAll(): void {
     for (const id of [...this.minds.keys()]) this.leave(id);
-    this.away.clear(); this.slots.clear(); this.street.reset();
+    this.away.clear(); this.lastCall.clear(); this.slots.clear(); this.street.reset();
     this.time = Math.max(this.time, this.game.store.state.clock.day * DAY + this.minute());
     for (const id of Object.keys(this.game.store.state.residents)) this.arrive(id);
     this.readFlags();
@@ -233,7 +234,13 @@ export class Sim implements SimService, Ctx {
     for (const id of Object.keys(s.residents)) if (!this.minds.has(id) && !this.away.has(id)) this.arrive(id);
     for (const [id, m] of this.minds) { const r = s.residents[id]; if (!r) this.leave(id); else { m.wheels = isWheels(r); m.fx = effectsOf(r.quirks); } }
     this.readFlags();
+    if (this.game.mode.id === 'live') this.change();
     if (s.clock.speed && this.game.mode.id === 'live') this.waves();
+  }
+  private lastCall = new Map<Id, Occasion>();
+  private change(): void {
+    const due = changes(this.game.store.state, this.minds.values(), this.lastCall); if (!due.length) return;
+    this.game.store.dispatch('sim.write', { apply: (s) => { for (const { id, to } of due) s.residents[id].wearing = to; } });
   }
   /** Wave to people going by, each to each, now and then. */
   private waves(): void {
