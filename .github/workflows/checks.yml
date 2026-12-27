@@ -3,6 +3,8 @@ on:
   pull_request:
   push: { branches: [main] }
 permissions: { contents: read }
+# A newer push makes the older run pointless. Runs on main always finish.
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
   checks:
     runs-on: ubuntu-latest
