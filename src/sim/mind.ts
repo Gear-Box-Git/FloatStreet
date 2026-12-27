@@ -42,6 +42,8 @@ export interface Mind {
   v: number; moving: boolean;
   /** How fast they were going when told to go somewhere else, and when, so that they can walk on without stopping first. */
   coast: { v: number; at: number } | null;
+  /** What they were sitting or lying on when called away, until they get up from it. */
+  rest: { using: NonNullable<Actor['using']>; anim: Actor['anim'] } | null;
   /** Walking animation, 'carry' when their hands are full. */
   gait: string;
   /** Has gone off the edge of the map and should be taken away. */
@@ -53,7 +55,7 @@ export const isWheels = (r: Resident): boolean => r.aids.some((a) => a.def.inclu
 export function newMind(r: Resident, actor: Actor): Mind {
   return {
     id: r.id, actor, wheels: isWheels(r), fx: effectsOf(r.quirks), script: null, aside: null, kind: 'auto', settle: null, gain: {}, chatGain: 0, perch: null, claim: null, chat: null,
-    light: true, asleep: false, pause: 0.5, done: {}, recent: new Map(), visit: null, greeted: new Map(), v: 0, moving: false, coast: null, gait: 'walk', gone: false, nav: null, stuck: 0,
+    light: true, asleep: false, pause: 0.5, done: {}, recent: new Map(), visit: null, greeted: new Map(), v: 0, moving: false, coast: null, rest: null, gait: 'walk', gone: false, nav: null, stuck: 0,
   };
 }
 

@@ -157,6 +157,7 @@ export class Sim implements SimService, Ctx {
     const { script, aside, settle } = m;
     m.script = null; m.aside = null; m.settle = null; m.kind = 'auto';
     if (m.v > 0.1) m.coast = { v: m.v, at: this.time };
+    if (m.perch && m.actor.using) m.rest = { using: m.actor.using, anim: m.actor.anim };
     aside?.return(false); script?.return(false);
     Object.assign(m, { gain: {}, light: true, asleep: false, gait: 'walk', v: 0, moving: false, pause: 0 });
     m.actor.speed = 0; m.actor.anim = 'idle'; m.actor.using = null;

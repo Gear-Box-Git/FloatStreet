@@ -107,6 +107,13 @@ describe('finding their feet', () => {
     return faults;
   };
   for (const [name, frame] of Object.entries(FRAMES)) it(`nobody shakes, slides or jumps at an edge, ${name}`, async () => { expect(await fuss(frame, 400)).toEqual([]); }, 60000);
+  it('sits up before getting out of bed, even when called away', async () => {
+    const p = await play(harbour()), h = p.s.houses.home, bed = Object.values(h.items).find((i) => /bed/.test(i.def))!, a = p.game.actors.get('mara')!;
+    void p.sim.use('mara', bed.id, 'side0'); expect(await p.run(60, () => a.anim === 'sleep')).toBe(true);
+    const lay = { x: a.x, z: a.z }; void p.sim.goTo('mara', 'home', { x: 1, y: 0, z: 9.5 }); let sat = 0;
+    for (let i = 0; i < 90 && Math.hypot(a.x - lay.x, a.z - lay.z) < 0.02; i++) { p.game.tick(1 / 30); if (a.anim === 'sit-stretch') sat += 1 / 30; }
+    expect(sat).toBeGreaterThan(0.7); expect(await p.run(60, () => Math.hypot(a.x - 1, a.z - 9.5) < 0.4)).toBe(true);
+  }, 60000);
   it('leaves out a corner that is a step behind', () => {
     expect(straighten([{ x: 0, z: 0 }, { x: 0.9, z: 0 }, { x: -4, z: 0 }])).toHaveLength(2); expect(straighten([{ x: 0, z: 0 }, { x: 5, z: 0 }, { x: 5, z: 5 }])).toHaveLength(3); expect(straighten([{ x: 0, z: 0 }, { x: 5, z: 0 }, { x: 0, z: 0 }])).toHaveLength(3);
   });

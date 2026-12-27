@@ -119,21 +119,24 @@ export function* sidle(m: Mind, to: NavPoint): Script {
   const way = angleTo(m.actor, to), far = Math.hypot(to.x - m.actor.x, to.z - m.actor.z);
   if (far < 0.05) return true;
   yield* face(m, way);
-  return yield* shift(m, to, way, Math.max(0.5, far / 0.85));
+  const seconds = Math.max(0.5, far / 0.85); m.actor.speed = far / seconds;
+  try { return yield* shift(m, to, way, seconds); } finally { m.actor.speed = 0; }
 }
 export function* standUp(c: Ctx, m: Mind): Script {
-  const p = m.perch;
-  m.asleep = false;
+  const p = m.perch, rest = m.rest;
+  m.asleep = false; m.rest = null;
   if (!p) return true;
+  // Called away in the middle of it, they are still sitting or lying there, so that is where they get up from.
+  if (rest && !m.actor.using && houseOf(c, m.actor.house)?.items[rest.using.item]) Object.assign(m.actor, rest);
   // Nobody rises from a bed like a plank: sit up first.
   if (m.actor.using && m.actor.anim === 'sleep') { m.actor.anim = 'sit-stretch'; yield* wait(0.9); }
-  const sat = !!m.actor.using && m.actor.anim !== 'sit-stretch';
+  const sat = !!m.actor.using, inBed = sat && m.actor.anim === 'sit-stretch';
   m.actor.using = null; m.actor.anim = 'idle';
   const nav = navFor(c, m);
   // The way they sat down may have a cupboard on it now.
   const to = nav && nav.clearance(p, m.wheels) < -0.02 ? nav.nearest(p, m.wheels, 2.5) ?? p : p;
   const far = Math.hypot(to.x - m.actor.x, to.z - m.actor.z);
-  if (sat && far > STEP_IN) { yield* shift(m, { ...edgeOf(m.actor, m.actor.heading), y: to.y }, m.actor.heading, 0.65); yield* sidle(m, to); }
+  if (far > STEP_IN && !inBed) { if (sat) yield* shift(m, { ...edgeOf(m.actor, m.actor.heading), y: to.y }, m.actor.heading, 0.65); yield* sidle(m, to); }
   else yield* shift(m, to, m.actor.heading, Math.max(0.65, far / 1.1));
   // Only now: someone interrupted half way still needs to finish getting up.
   m.perch = null;
