@@ -49,7 +49,8 @@ function inside(sh: Shader, u: CutUniforms, cut: boolean): void {
   sh.fragmentShader = swap(swap(sh.fragmentShader, 'common', `#include <common>\n${warmPars}`), 'emissivemap_fragment', warmLight);
 }
 
-const PANE_COLOUR = `
+/** Wants vInk, vPane, vColor and houseNight; leaves the light in `paneLight`. */
+export const PANE_COLOUR = `
   // vInk.x: 1 = seen from outdoors, 0 = from the room. vInk.y: this window's own brightness after dark.
   vec3 paneView = normalize(vViewPosition);
   vec3 paneUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

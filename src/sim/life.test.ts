@@ -96,7 +96,7 @@ describe('orders', () => {
     const pairs: string[] = [];
     await p.run(60, () => { const [m, e] = ['mara', 'ellis'].map((i) => at(p, i)!); if (/talk|listen/.test(m.anim)) { pairs.push(`${m.anim}/${e.anim}`); } return ok !== null; });
     expect(ok).toBe(true); expect(pairs.some((x) => x.startsWith('talk'))).toBe(true); expect(pairs.some((x) => x.startsWith('listen'))).toBe(true);
-    expect(p.said.filter((l) => !l.startsWith('oda')).slice(0, 3)).toEqual(['mara: Is the kettle on?', 'ellis: It’s always on.', 'mara: That’s why I asked.']);
+    expect(p.said.filter((l) => /^(mara|ellis)/.test(l)).slice(0, 3)).toEqual(['mara: Is the kettle on?', 'ellis: It’s always on.', 'mara: That’s why I asked.']);
     expect(p.s.residents.mara.bonds.ellis.like).toBeGreaterThan(60);
   });
   it('holds people for a scene and lets them go', async () => {
@@ -170,7 +170,7 @@ async function soak(p: Play, days: number) {
     for (const a of p.game.actors.values()) {
       const t = turns.get(a.id) ?? { h: a.heading, way: 0, flips: 0 }, d = a.heading - t.h, way = Math.abs(d) > 0.02 ? Math.sign(d) : 0;
       t.flips = way && t.way && way !== t.way ? t.flips + 1 : way === 0 ? Math.max(0, t.flips - 0.2) : t.flips * 0.9; t.h = a.heading; t.way = way || t.way; turns.set(a.id, t);
-      if (t.flips > 5) { faults.push(`${time()} ${a.id} is twitching while ${a.doing}`); t.flips = 0; }
+      if (t.flips > 5) { faults.push(`${time()} ${a.id} is twitching while ${a.doing} at ${a.house} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); t.flips = 0; }
       if (![a.x, a.y, a.z, a.heading].every(Number.isFinite)) faults.push(`${a.id} is nowhere`);
     }
     if (now === last) { continue; }
@@ -183,9 +183,10 @@ async function soak(p: Play, days: number) {
       const s = still.get(a.id);
       if (!s || Math.hypot(s.x - a.x, s.z - a.z) > 0.05 || s.doing !== a.doing) still.set(a.id, { x: a.x, z: a.z, since: now, doing: a.doing });
       else if (now - s.since > (/sleep/i.test(a.doing + a.anim) ? 660 : 150)) { faults.push(`${time()} ${a.id} stuck: ${a.doing} at ${a.house} ${a.x.toFixed(1)},${a.z.toFixed(1)}`); s.since = now; }
-      if (a.house && !a.using && a.speed === 0 && navOf(p.s.houses[a.house]).clearance(a, a.id === 'oda') < -0.12) { const n = (inside.get(a.id) ?? 0) + 1; inside.set(a.id, n); if (n === 4) faults.push(`${time()} ${a.id} is inside something: ${a.doing} ${a.x.toFixed(2)},${a.z.toFixed(2)}`); } else inside.delete(a.id);
+      const climbing = a.y > 0.1 && a.y < 2.7 && Object.values(p.s.houses[a.house ?? '']?.rooms ?? {}).some((r) => r.level === 1);
+      if (a.house && !a.using && !climbing && a.speed === 0 && navOf(p.s.houses[a.house]).clearance(a, a.id === 'oda') < -0.12) { const n = (inside.get(a.id) ?? 0) + 1; inside.set(a.id, n); if (n === 4) faults.push(`${time()} ${a.id} is inside something: ${a.doing} ${a.x.toFixed(2)},${a.z.toFixed(2)}`); } else inside.delete(a.id);
       for (const b of list) if (a.id < b.id && a.house === b.house) {
-        const k = `${a.id}+${b.id}`, near = Math.hypot(a.x - b.x, a.z - b.z) < 0.35 && a.anim !== 'hug';
+        const k = `${a.id}+${b.id}`, near = Math.hypot(a.x - b.x, a.z - b.z) < 0.35 && Math.abs(a.y - b.y) < 1 && a.anim !== 'hug';
         over.set(k, near ? (over.get(k) ?? 0) + 1 : 0);
         if (over.get(k) === 6) faults.push(`${time()} ${k} are standing in one spot: ${a.doing} / ${b.doing}`);
       }

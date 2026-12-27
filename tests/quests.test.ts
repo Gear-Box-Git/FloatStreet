@@ -153,7 +153,7 @@ describe('every branch, played', () => {
     for (const v of q.visitors ?? []) expect(p.s.facts[`visit.${v}`]).toBeUndefined();
     expect(p.game.mode.id).toBe('live'); expect([...p.game.actors.values()].every((x) => !x.held)).toBe(true);
     // The guest goes home in their own time.
-    if (q.visitors) expect(await p.run(260, () => q.visitors!.every((v) => !p.game.actors.has(v)))).toBe(true);
+    if (q.visitors) expect(await p.run(260, () => q.visitors!.every((v) => p.game.actors.get(v)?.house === p.s.residents[v].home))).toBe(true);
   }, 30000);
 
   it('covered every answer, and every line can be heard', () => {

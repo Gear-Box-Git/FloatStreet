@@ -19,6 +19,9 @@ const hoists = new Map<Id, number>();
 export function setHoist(houseId: Id, height: number): void { hoists.set(houseId, Math.min(1, Math.max(0, height))); }
 export const hoistHeight = (houseId: Id): number => hoists.get(houseId) ?? 0;
 
+/** Furniture of opened houses. From the water you only see walls and rails, so its mirror can leave these out. */
+export const indoors = new Set<{ visible: boolean }>();
+
 interface Piece { deps: unknown[]; mesher: Mesher; ids: Set<Id> }
 type RoomItems = { floor: PlacedItem[]; hung: PlacedItem[] };
 const NORMAL: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
@@ -104,12 +107,12 @@ export class BuiltHouse implements HouseView {
   /* ---------- Building only what is needed ---------- */
   private refresh(): void {
     const { house, layout } = this.shape(), x = house.exterior, sorted = this.sorted(house), show = new Set<string>();
-    const need = (name: string, deps: unknown[], build: (m: Mesher) => void, inside = false, cuttable = false) => {
+    const need = (name: string, deps: unknown[], build: (m: Mesher) => void, inside = false, cuttable = false, merged = false) => {
       show.add(name);
       const hit = this.pieces.get(name);
       if (hit && same(hit.deps, deps)) { hit.mesher.group.visible = true; return; }
-      hit?.mesher.dispose();
-      const mesher = new Mesher(this.art, inside ? this.indoor : null, cuttable), ids = new Set<Id>();
+      if (hit) { indoors.delete(hit.mesher.group); hit.mesher.dispose(); }
+      const mesher = new Mesher(this.art, inside ? this.indoor : null, cuttable, merged), ids = new Set<Id>();
       this.drawnIds = ids;
       build(mesher);
       this.group.add(mesher.finish());
@@ -117,11 +120,20 @@ export class BuiltHouse implements HouseView {
       for (const id of this.hidden) if (ids.has(id)) mesher.hide(id, true);
     };
     const open = this.cut === 'open', level: 0 | 1 = open && this.level === 1 && Object.values(house.rooms).some((r) => r.level === 1) ? 1 : 0;
-    need('raft', [house.rooms, house.raft, house.access, x.deck, x.deckLook, x.hullLook, x.railing, x.railingLook], (m) => { buildRaft(m, house); drawPole(m, house); });
-    need('access', [house.access], (m) => buildAccess(m, house));
-    need('deck', sorted.deck, (m) => { for (const it of sorted.deck) this.item(m, it, null, 0); });
-    if (!open || level === 1) need(open ? 'shell under' : 'shell', [house.rooms, house.raft, house.access, x], (m) => buildShell(m, this.art, house, layout, open ? 'ground' : 'roof'));
-    if (!open && sorted.roof.length) { const t = storeysOf(house); need('roof items', [...sorted.roof, house.rooms], (m) => { for (const it of sorted.roof) this.item(m, it, null, (t.upper.empty ? t.groundTop : t.upperTop) + 0.09); }); }
+    const t = storeysOf(house), top = (it: PlacedItem) => (t.upper.has(Math.floor(it.x), Math.floor(it.z)) ? t.upperTop : t.groundTop) + 0.09;
+    const raft = (m: Mesher) => { buildRaft(m, house); drawPole(m, house); }, deck = (m: Mesher) => { for (const it of sorted.deck) this.item(m, it, null, 0); }, roof = (m: Mesher) => { for (const it of sorted.roof) this.item(m, it, null, top(it)); };
+    // Nobody is building at a neighbour's closed house, so all of it can be one mesh. The player's own
+    // stays in pieces, since only the piece being changed is made again.
+    if (!open && house.owner !== 'player') need('whole', [house.rooms, house.raft, house.access, x, ...sorted.deck, ...sorted.roof], (m) => { raft(m); buildAccess(m, house); deck(m); buildShell(m, this.art, house, layout, 'roof'); roof(m); }, false, false, true);
+    else {
+      need('raft', [house.rooms, house.raft, house.access, x.deck, x.deckLook, x.hullLook, x.railing, x.railingLook], raft);
+      need('access', [house.access], (m) => buildAccess(m, house));
+      need('deck', sorted.deck, deck);
+      if (!open || level === 1) need(open ? 'shell under' : 'shell', [house.rooms, house.raft, house.access, x], (m) => buildShell(m, this.art, house, layout, open ? 'ground' : 'roof'));
+      const low = sorted.roof.filter((it) => !t.upper.has(Math.floor(it.x), Math.floor(it.z)));
+      if (level === 1 && low.length) need('low terrace', [...low, house.rooms], (m) => { for (const it of low) this.item(m, it, null, top(it)); });
+      if (!open && sorted.roof.length) need('roof items', [...sorted.roof, house.rooms], roof);
+    }
     if (open) {
       const rooms = Object.values(house.rooms).filter((r) => r.level === level), hung = rooms.flatMap((r) => (sorted.byRoom.get(r.id)?.hung ?? []).map((it) => ({ it, r })));
       need(`inside ${level}`, [house.rooms, x.siding, x.sidingLook, ...hung.map((h) => h.it)], (m) => {
@@ -131,12 +143,13 @@ export class BuiltHouse implements HouseView {
       for (const r of rooms) {
         const list = sorted.byRoom.get(r.id)?.floor ?? [];
         need(`room ${r.id}`, [`${r.def} ${r.x} ${r.z} ${r.rot} ${r.level} ${r.raised}`, ...list], (m) => { for (const it of list) this.item(m, it, r, roomFloorY(r)); }, true);
+        indoors.add(this.pieces.get(`room ${r.id}`)!.mesher.group);
       }
     }
     for (const [name, p] of this.pieces) {
       if (show.has(name)) continue;
       p.mesher.group.visible = false;
-      if (name.startsWith('room ') && !house.rooms[name.slice(5)]) { p.mesher.dispose(); this.pieces.delete(name); }
+      if (name.startsWith('room ') && !house.rooms[name.slice(5)]) { indoors.delete(p.mesher.group); p.mesher.dispose(); this.pieces.delete(name); }
     }
     this.hoist(house);
     this.flag.move(house);
@@ -245,7 +258,7 @@ export class BuiltHouse implements HouseView {
   }
 
   dispose(): void {
-    for (const p of this.pieces.values()) p.mesher.dispose();
+    for (const p of this.pieces.values()) { indoors.delete(p.mesher.group); p.mesher.dispose(); }
     for (const g of this.lifts.values()) (g.userData.mesher as Mesher).dispose();
     this.pieces.clear(); this.lifts.clear(); this.flag.dispose(); this.indoor.dispose(); this.group.removeFromParent();
   }

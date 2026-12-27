@@ -212,6 +212,7 @@ export function buildInside(m: Mesher, art: ArtService, house: House, layout: Ho
   }
   for (const s of layout.stairs) if (house.rooms[s.from]?.level === level) drawStair(m, s);
   m.pick(null);
+  if (level === 1) for (const s of layout.stairs) drawWell(m, s, layout.floors.filter((f) => f.level === 1));
 }
 
 /** A floor or deck. Boards run left to right; the `turn` slider runs them front to back. */
@@ -236,6 +237,24 @@ const WAYS: Record<Side, V2> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 function stairWell(s: Stair): Rect {
   const [dx, dz] = WAYS[s.dir], ex = s.x + dx * s.run, ez = s.z + dz * s.run, h = s.width / 2;
   return { x: Math.min(s.x, ex) - (dx ? 0 : h), z: Math.min(s.z, ez) - (dz ? 0 : h), w: dx ? s.run : s.width, d: dz ? s.run : s.width };
+}
+/**
+ * Seen from upstairs: the flight going down between plain walls, since the rooms below are not drawn
+ * then, and a rail round every open side but the one people step off at.
+ */
+function drawWell(m: Mesher, s: Stair, floors: Rect[]): void {
+  drawStair(m, s);
+  const w = stairWell(s), y = s.y + s.rise, white = tone(WHITE), [x0, z0, x1, z1] = [w.x, w.z, w.x + w.w, w.z + w.d];
+  m.quad(TRIM, [x0, s.y + 0.01, z1], [x1, s.y + 0.01, z1], [x1, s.y + 0.01, z0], [x0, s.y + 0.01, z0], tone('oak', -0.3), FEEL.wood);
+  const sides: [Side, V2, V2][] = [['n', [x0, z0], [x1, z0]], ['s', [x1, z1], [x0, z1]], ['w', [x0, z1], [x0, z0]], ['e', [x1, z0], [x1, z1]]];
+  for (const [side, a, b] of sides) {
+    m.quad(TRIM, [a[0], s.y, a[1]], [b[0], s.y, b[1]], [b[0], y, b[1]], [a[0], y, a[1]], tone(WHITE, -0.12), FEEL.paint);
+    const [ox, oz] = WAYS[side], mx = (a[0] + b[0]) / 2 + ox * 0.25, mz = (a[1] + b[1]) / 2 + oz * 0.25;
+    if (side === s.dir || !floors.some((f) => mx > f.x && mx < f.x + f.w && mz > f.z && mz < f.z + f.d)) continue;
+    const at = (t: number, h: number): V3 => [a[0] + (b[0] - a[0]) * t + ox * 0.03, y + h, a[1] + (b[1] - a[1]) * t + oz * 0.03], n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.14));
+    for (let i = 0; i <= n; i++) { const post = i === 0 || i === n; m.beam(TRIM, at(i / n, 0), at(i / n, post ? 0.96 : 0.86), post ? 0.07 : 0.025, post ? 0.07 : 0.025, white, FEEL.paint); }
+    m.beam(TRIM, at(0, 0.88), at(1, 0.88), 0.06, 0.045, tone('oak'), FEEL.wood);
+  }
 }
 function drawStair(m: Mesher, s: Stair): void {
   const n = Math.round(s.rise / 0.187), [dx, dz] = WAYS[s.dir], h = s.width / 2, tread = tone('oak'), white = tone(WHITE);

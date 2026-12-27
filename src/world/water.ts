@@ -1,12 +1,15 @@
 import { Color, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Plane, PlaneGeometry, RepeatWrapping, RGBAFormat, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4, WebGLRenderTarget, type Scene, type WebGLRenderer } from 'three';
 import { rng } from '@/core/util';
 import type { Quality } from './contracts';
+import { indoors } from './house/view';
 import type { Daylight } from './daylight';
 import { SEA_RADIUS, SKY_GLSL, skyUniforms } from './sky';
 
-/** Most hulls the water shades and mirrors one by one. */
+/** Most hulls the water shades and mirrors one by one: the nearest ones, when there are more. */
 export const MAX_HULLS = 8;
-const MAX_WALKS = 4;
+const MAX_WALKS = 6;
+/** Above this the water has no mirror. */
+const MAP_HEIGHT = 85;
 
 /**
  * One tile of water: slopes in red and green, height in blue, and thin wandering lines of light in
@@ -96,6 +99,9 @@ void main() {
   // The body of the water: deep teal, bluer with distance, lighter where a ripple lifts.
   float lift = clamp(0.5 + height * 0.8, 0.0, 1.0), bay = exp(-max(min(hull, side + 1.0), 0.0) * 0.16);
   vec3 body = mix(uDeep, uShallow, clamp(0.55 * (1.0 - far) + 0.5 * bay + (lift - 0.5) * 0.5, 0.0, 1.0));
+  // Seen from high up, as on the harbour map, you look into it rather than across it: clear and bright round the jetties.
+  float above = smoothstep(0.66, 0.84, V.y);
+  body = mix(body, uShallow * mix(vec3(0.95, 1.22, 1.12), vec3(1.0), uNight) * (0.92 + 0.3 * (lift - 0.5)), above * (0.3 + 0.62 * exp(-max(side - 3.0, 0.0) * 0.055)));
   body *= mix(0.6, 1.0, shade);
   body *= 1.0 - 0.3 * exp(-max(hull, 0.0) * 2.2) - 0.25 * exp(-max(side, 0.0) * 1.1);
 
@@ -110,6 +116,7 @@ void main() {
   vec4 m = texture2D(uMirrorMap, uv + push) * 0.65 + texture2D(uMirrorMap, uv + push * 1.35) * 0.35;
   // Now and then a ripple tips far enough to show the sky instead, breaking pictures into bands.
   m *= 1.0 - 0.75 * smoothstep(0.52, 0.72, 0.5 + slope.y * 0.75 + height * 0.2) * smoothstep(0.75, 0.35, flatFacing);
+  m.a *= step(cameraPosition.y, ${MAP_HEIGHT.toFixed(1)});
   seen = m.a; mirror = mix(sky, m.rgb / max(m.a, 0.02), m.a);
 #elif MIRROR == 1
   // No second drawing of the scene: bounce the ray off a coloured box where each house stands.
@@ -146,7 +153,7 @@ void main() {
   colour += uSunCol * uSunPower * shade * pow(max(dot(N, H), 0.0), 420.0) * mix(1.1, 3.0, uNight);
 
   // Haze joins the sea to the foot of the hills.
-  colour = mix(colour, mix(uShore, uHorizon, 0.35), smoothstep(110.0, 640.0, dist) * 0.8);
+  colour = mix(colour, mix(uShore, uHorizon, 0.35), smoothstep(110.0, 640.0, dist) * 0.8 * (1.0 - above));
   gl_FragColor = vec4(colour, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -156,7 +163,7 @@ export interface Hull { x0: number; z0: number; x1: number; z1: number; tint: Co
 
 export class Water {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
-  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5; private odd = false;
+  private target: WebGLRenderTarget | null = null; private eye = new PerspectiveCamera(); private scale = 0.5; private odd = false; private stale = false;
   /** Things that should not be drawn twice: the water itself, glow sprites. */
   readonly unmirrored: { visible: boolean }[] = [];
 
@@ -165,7 +172,7 @@ export class Water {
       ...UniformsUtils.clone(UniformsLib.lights), ...skyUniforms, uRipple: { value: rippleTile() }, uMirrorMap: { value: null }, uMirror: { value: new Matrix4() },
       uDeep: { value: new Color() }, uShallow: { value: new Color() }, uShore: { value: new Color() }, uLamp: { value: new Color('#ffce8a').multiplyScalar(2.2) }, uTime: { value: 0 }, uSunPower: { value: 1 },
       uHulls: { value: Array.from({ length: MAX_HULLS }, () => new Vector4(0, 1e5, 1, 1)) }, uHullTint: { value: Array.from({ length: MAX_HULLS }, () => new Vector4()) },
-      uWalks: { value: walks.slice(0, MAX_WALKS).map((w) => new Vector4((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2, (w.z1 - w.z0) / 2)) },
+      uWalks: { value: Array.from({ length: MAX_WALKS }, (_, i) => { const w = walks[i]; return w ? new Vector4((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, (w.x1 - w.x0) / 2, (w.z1 - w.z0) / 2) : new Vector4(0, 1e5, 1, 1); }) },
     };
     const material = new ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, lights: true, defines: { MIRROR: 0 } });
     this.mesh = new Mesh(new PlaneGeometry(SEA_RADIUS * 2, SEA_RADIUS * 2).rotateX(-Math.PI / 2), material);
@@ -179,10 +186,17 @@ export class Water {
     this.scale = q === 'high' ? 0.5 : 0.3;
     if (mode === 1) { this.target?.dispose(); this.target = null; }
   }
-  setHulls(hulls: Hull[]): void {
+  private hulls: Hull[] = []; private shown = '';
+  setHulls(hulls: Hull[]): void { this.hulls = hulls; this.shown = ''; }
+  /** Keep the uniforms to the hulls nearest to where the camera looks. */
+  private pickHulls(camera: PerspectiveCamera): void {
+    const e = camera.matrixWorld.elements, t = Math.min(90, e[13] / Math.max(0.12, e[9])), x = e[12] - e[8] * t, z = e[14] - e[10] * t, key = `${Math.round(x / 6)},${Math.round(z / 6)}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    const far = (h: Hull) => Math.hypot((h.x0 + h.x1) / 2 - x, (h.z0 + h.z1) / 2 - z), list = this.hulls.length > MAX_HULLS ? [...this.hulls].sort((a, b) => far(a) - far(b)) : this.hulls;
     const u = this.mesh.material.uniforms;
     for (let i = 0; i < MAX_HULLS; i++) {
-      const h = hulls[i];
+      const h = list[i];
       if (h) { u.uHulls.value[i].set((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, (h.x1 - h.x0) / 2, (h.z1 - h.z0) / 2); u.uHullTint.value[i].set(h.tint.r, h.tint.g, h.tint.b, h.tall); }
       else { u.uHulls.value[i].set(0, 1e5, 1, 1); u.uHullTint.value[i].set(0, 0, 0, 0); }
     }
@@ -192,7 +206,11 @@ export class Water {
 
   /** Draw the scene upside down into a small picture. Skipped on alternate frames below high quality. */
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, width: number, height: number, everyFrame: boolean): void {
+    this.pickHulls(camera);
     if (this.mesh.material.defines.MIRROR !== 2) return;
+    // From map height the water shows its own colour, so there is nothing to draw twice.
+    if (camera.position.y > MAP_HEIGHT) { this.stale = true; return; }
+    if (this.stale) { this.stale = false; everyFrame = true; }
     this.odd = !this.odd;
     if (!everyFrame && this.odd && this.target) return;
     const w = Math.max(16, Math.round(width * this.scale)), h = Math.max(16, Math.round(height * this.scale));
@@ -207,7 +225,7 @@ export class Water {
     eye.projectionMatrix.elements[8] *= -1;
     this.mesh.material.uniforms.uMirror.value.copy(HALF).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse);
     clipBelow(eye, 0.02);
-    const hidden = this.unmirrored.filter((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
+    const hidden = [...this.unmirrored, ...indoors].filter((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
     const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const alpha = renderer.getClearAlpha(); renderer.getClearColor(kept); renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, eye);

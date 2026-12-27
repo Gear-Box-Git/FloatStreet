@@ -78,6 +78,8 @@ export interface WorldService {
    * The save still has it at its berth; pass null to put it back there.
    */
   adrift(house: Id, at: { x: number; z: number; rot: number } | null): void;
+  /** Moorings whose gangway and buoys somebody else draws for now. An empty list puts them all back. */
+  bare?(berths: readonly Id[]): void;
   /** Light the harbour as if it were this minute of the day, for scenes. null follows the clock again. */
   lightAs(minute: number | null): void;
   /** Draw one frame now; used by tests and screenshots. */
