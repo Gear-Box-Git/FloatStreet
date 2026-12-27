@@ -49,8 +49,9 @@ export class BuildTools implements BuildService {
     };
     let houses = game.store.state.houses;
     this.offs.push(
-      game.store.subscribe((s) => {
-        if (s.houses !== houses) { const before = houses; houses = s.houses; this.follow(before); }
+      game.store.subscribe((s, ch) => {
+        // Another save is not a room being moved: its people are already where they should be.
+        if (s.houses !== houses) { const before = houses; houses = s.houses; if (ch.type !== 'replace') this.follow(before); }
         if (this.picked && !this.exists(this.picked)) this.select(null);
         this.access?.refresh();
         this.changed();

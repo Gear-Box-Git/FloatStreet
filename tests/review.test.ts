@@ -1,5 +1,5 @@
 /** Bugs found by reading and by the soak, each kept as the shortest way to show it. */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { play } from './support/play';
 import { createGame } from '@/app/createGame';
 import { newGame } from '@/app/newGame';
@@ -16,7 +16,8 @@ describe('people', () => {
     const { raisedDoors } = await import('@/build/wayUp'), door = raisedDoors(p.s.houses.home)[0];
     p.house('home', (h) => { Object.assign(h.access.st, { x: door.x, z: door.z, dir: door.wall.side }); });
     const chair = Object.values(p.s.houses.home.items).find((i) => i.def === 'armchair')!.id, ellis = p.game.actors.get('ellis')!;
-    void p.sim.use('ellis', chair, 'seat');
+    await p.run(2); // The floor just rose under him; let him find his feet.
+    void p.sim.use('ellis', chair, 'sit');
     await p.run(60, () => ellis.using?.item === chair); expect(ellis.using?.item).toBe(chair); expect(ellis.y).toBeGreaterThan(0.4);
     p.house('home', (h) => { h.access = {}; });
     await p.run(5); expect(ellis.using?.item).toBe(chair);
@@ -53,4 +54,3 @@ describe('opening another save', () => {
     expect(left).toBe(0);
   });
 });
-void vi;
