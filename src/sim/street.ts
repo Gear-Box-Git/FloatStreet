@@ -170,6 +170,8 @@ function* settle(c: Ctx, m: Mind): Script {
 export class Street {
   private begun = new Map<string, number>();
   constructor(private c: Ctx) {}
+  /** Another save, another day: nobody has been anywhere yet. */
+  reset(): void { this.begun.clear(); }
 
   private out(): number { return [...this.c.minds.values()].filter((m) => !houseOf(this.c, resident(this.c, m.id)?.home ?? null)).length; }
   /** Once a game minute. */
