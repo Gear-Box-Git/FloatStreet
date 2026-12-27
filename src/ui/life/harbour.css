@@ -54,3 +54,4 @@
 .ui .hb-skip { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0 16px calc(var(--dock) + 8px + var(--sb)); } .ui .hb-skip:focus-visible { outline-offset: -8px; }
 .hb-skip .card { display: flex; align-items: center; gap: 15px; padding: 12px 22px 13px 18px; text-align: left; animation: rise .4s .5s both; } .hb-skip .icon { color: var(--teal); } .hb-skip b { display: block; font: 600 calc(20px * var(--f))/1.2 'Outfit Variable', sans-serif; } .upright .hb-skip b, .short .hb-skip b { font-size: calc(17px * var(--f)); }
 .calm .hb-chart, .calm .hb-skip .card { animation: none; } .calm .hb-rail i b { transition: none; }
+.ui .hb-friends { height: 56px; padding: 0 20px; background: var(--paper); border-radius: 16px; pointer-events: auto; } .upright .hb-friends, .short .hb-friends { height: 48px; border-radius: 13px; padding: 0 14px; }

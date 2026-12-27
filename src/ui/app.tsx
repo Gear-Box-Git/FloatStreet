@@ -5,11 +5,12 @@ import { Build } from './screens/build';
 import { Decorate } from './screens/decorate';
 import { Dress } from './screens/dress';
 import { Talk } from './screens/talk';
-import { Harbour } from './screens/harbour';
 import { Title } from './screens/title';
 import { SettingsCard } from './screens/settings';
 import { SavesCard } from './screens/saves';
+import { FriendsLayer } from './screens/friends';
 import { Toasts } from './toasts';
+import './friends.css';
 import { hudParts, panel, panels, screens } from './extend';
 import.meta.glob('./life/*.tsx', { eager: true });
 
@@ -20,10 +21,11 @@ export function App() {
   const talking = !!game.services.find('quests')?.talk();
   const Own = screens.find(m)?.view, card = panel.value, Panel = card && panels.find(card.id)?.view;
   return <div id="ui-root" class={`ui ${layout.value} ${s.bigText ? 'big' : ''} ${s.leftHanded ? 'left' : ''} ${s.reduceMotion ? 'calm' : ''}`}>
-    {talking ? <Talk /> : Own ? <Own /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'harbour' ? <Harbour /> : m === 'title' ? <Title /> : <Live />}
+    {talking ? <Talk /> : Own ? <Own /> : m === 'build' ? <Build /> : m === 'decorate' ? <Decorate /> : m === 'dress' ? <Dress /> : m === 'title' ? <Title /> : <Live />}
     {!talking && m === 'live' && <><Bubbles />{hudParts.all().map((p) => <p.view key={p.id} />)}</>}
     {card && Panel && <Panel key={`${card.id} ${JSON.stringify(card.args)}`} args={card.args} close={() => { panel.value = null; }} />}
     {overlay.value === 'settings' && <SettingsCard />}{overlay.value === 'saves' && <SavesCard />}
+    <FriendsLayer quiet={talking} />
     <Toasts />
   </div>;
 }

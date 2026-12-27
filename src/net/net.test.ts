@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { atAddress } from './nearby';
 import { newGame } from '@/app/newGame';
 import { newId, rng } from '@/core/util';
 import type { GameState } from '@/core/types';
@@ -47,6 +48,11 @@ describe('codes', () => {
     expect(unpack(`${code.slice(0, 60)}\n${code.slice(60)}`)).toEqual(t);
     expect(readSdp(writeSdp(t), 'offer', 4660)).toEqual(t);
     expect(code.length).toBeLessThan(260);
+  });
+  it('take a real address in place of a hidden one', () => {
+    const code = pack(readSdp(sdp, 'offer', 9)), at = (ip: string | null) => unpack(atAddress(code, ip)).at.map((a) => a.ip);
+    expect(at('192.168.1.77')).toEqual(['192.168.1.24', '192.168.1.77', '81.2.69.142']);
+    expect(atAddress(code, null)).toBe(code); expect(atAddress(code, 'somewhere.local')).toBe(code);
   });
   it('say so when they are cut short or wrong', () => {
     const code = pack(readSdp(sdp, 'offer', 1));

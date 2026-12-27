@@ -45,3 +45,5 @@
 .left .gather-pill { left: auto; right: calc(var(--edge) + var(--sr)); } .left .gather-pill.lift { bottom: calc(94px + var(--sb)); }
 .upright .gather-pill { bottom: calc(102px + var(--sb)); max-width: calc(100% - 2 * var(--edge)); } .upright .gather-pill.lift { bottom: calc(162px + var(--sb)); } .short .gather-pill { bottom: calc(12px + var(--sb)); max-width: min(38vw, 300px); min-height: 56px; }
 .calm .gather-pill { animation: none; }
+.ui .hud-round { position: absolute; z-index: 3; top: calc(153px + var(--st)); right: calc(var(--edge) + var(--sr)); width: 51px; height: 51px; background: var(--paper); border-radius: 13px; }
+.upright .hud-round, .short .hud-round { width: 48px; height: 48px; border-radius: 11px; top: calc(130px + var(--st)); } .short .hud-round { top: calc(124px + var(--st)); }
