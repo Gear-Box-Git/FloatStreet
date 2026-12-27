@@ -1,10 +1,12 @@
 name: Release
-# Push a tag such as v0.2.0 to build the app and draft a release with it. Run by hand to get just the file.
+# Push a tag such as v0.2.0 to build the app and draft a release with it. Run by hand to get just the file, or tick
+# the box to draft the release as well: publishing the draft then makes the tag.
 # Signing needs four repository secrets, listed in docs/RELEASING.md. Without them the app is signed
 # with a throwaway debug key, the file name says so, and the draft has to be signed with `npm run sign`.
 on:
   push: { tags: ['v*'] }
   workflow_dispatch:
+    inputs: { release: { description: 'Draft a release of the version in package.json', type: boolean, default: false } }
 permissions: { contents: write }
 concurrency: { group: 'release-${{ github.ref }}' }
 jobs:
@@ -44,10 +46,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: float-street-apk, path: builds/*.apk, if-no-files-found: error }
       - name: Draft the release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' || inputs.release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          title="Float Street ${GITHUB_REF_NAME#v}"
+          version=$(node -p "require('./package.json').version"); title="Float Street $version"
           # An app signed with another key can't install over the last one, and uninstalling loses the saves.
           if ls builds/*-debug-key.apk >/dev/null 2>&1; then title="$title (do not publish: needs signing)"; fi
-          gh release create "$GITHUB_REF_NAME" builds/*.apk --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "$title"
+          gh release create "v$version" builds/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --generate-notes --title "$title"
