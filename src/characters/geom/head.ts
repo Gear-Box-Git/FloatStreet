@@ -183,10 +183,11 @@ export function buildHead(body: Body, m: Measures, bs: BodySurf, mus: Muscles, s
   const raw = (p: V3, w: W, c: RGB) => { out.w.push(w); out.c.push(c); return out.p.push(p) - 1; };
   const seam = Array.from({ length: TC }, (_, i) => raw(bs.p[topRow[i]], bs.w[topRow[i]], base));
   const grid: number[][] = [];
+  // Straight up out of the collar first, then out to the jaw.
   for (const t of [0.3, 0.6, 0.85]) {
     const row: number[] = [];
     for (let c = 0; c < HC; c++) {
-      const a = headAngle(c), lo = top(a), hi = H.place(onSkull(s, 0, a)), q = mix(lo, hi, t), pinch = Math.sin(t * Math.PI) * 0.0035 * (1 + 0.4 * Math.cos(a));
+      const a = headAngle(c), lo = top(a), hi = H.place(onSkull(s, 0, a)), rise = t ** 1.6, q: V3 = [num(lo[0], hi[0], rise), num(lo[1], hi[1], t), num(lo[2], hi[2], rise)], pinch = Math.sin(t * Math.PI) * 0.0035 * (1 + 0.4 * Math.cos(a));
       const tendon = masc * 0.004 * bell(a, 0.45) * bell(t - 0.6, 0.5); // Adam's apple
       q[0] *= 1 - pinch / 0.055; q[2] += (Math.cos(a) > 0 ? -1 : 1) * pinch + tendon;
       row.push(raw(q, blendW([[B.chest, (1 - t) * 0.35], [B.neck, 1 - (1 - t) * 0.35]], HB, step(0.35, 1.25, t)), tint(base, [base[0] * 0.62, base[1] * 0.5, base[2] * 0.5], 0.35 * step(0.2, 1, t) * step(1.6, 0.4, Math.min(a, Math.PI * 2 - a)))));

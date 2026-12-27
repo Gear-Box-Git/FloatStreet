@@ -16,6 +16,12 @@ export const line = (front: number, back: number) => (a: number): number => num(
 const away = (p: V3, t: Tailor): V3 => { const c = t.head.place([0, 14, -0.8]); return [p[0] - c[0], 0, p[2] - c[2]]; };
 /** The head's outline at the hat line, pushed out by `out` cm and up by `up` cm. */
 export function rim(t: Tailor, a: number, y: number, out: number, up = 0): V3 { const p = t.head.skull(a, y, 0.004), k = t.head.scale, d = norm(away(p, t)); return [p[0] + d[0] * out * k, p[1] + up * k, p[2] + d[2] * out * k]; }
+/** How far out the side of the head is at this height and depth, in head centimetres. */
+export function flank(t: Tailor, y: number, z: number): number {
+  const o = t.head.place([0, 0, 0]), k = t.head.scale; let lo = 0.2, hi = 2.9, x = 0;
+  for (let i = 0; i < 14; i++) { const a = (lo + hi) / 2, p = t.head.skull(a, y); x = (p[0] - o[0]) / k; if ((p[2] - o[2]) / k > z) lo = a; else hi = a; }
+  return x;
+}
 /** A sheet whose pattern spreads from the last row (the top) outwards, as if one round piece of cloth were laid over the head. */
 export function dome(t: Tailor, pts: V3[][], ink: Ink): number[][] {
   const ids = sheet(t, pts, onHead, ink, t.head.place([0, 14, -0.8])), b = t.buf(ink), n = pts.length - 1, m = pts[0].length - 1, run = new Array<number>(m + 1).fill(0);
