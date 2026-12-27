@@ -78,12 +78,15 @@ export interface WorldService {
 }
 
 export interface ThumbService {
-  /** Data or blob URLs, cached. Drawn a few per frame so scrolling stays smooth. */
-  item(def: string, look: Look): Promise<string>;
-  room(def: string): Promise<string>;
-  portrait(r: Resident): Promise<string>;
+  /**
+   * Data or blob URLs, cached. Drawn one at a time so scrolling stays smooth. `wanted` is asked when a
+   * picture's turn comes: if nobody wants it any more the promise fails and nothing is drawn.
+   */
+  item(def: string, look: Look, wanted?: () => boolean): Promise<string>;
+  room(def: string, wanted?: () => boolean): Promise<string>;
+  portrait(r: Resident, wanted?: () => boolean): Promise<string>;
   /** Clothing, hair, roofs, windows and so on. */
-  style(kind: string, def: string, look: Look): Promise<string>;
+  style(kind: string, def: string, look: Look, wanted?: () => boolean): Promise<string>;
 }
 declare module '@/core/services' { interface ServiceMap { world: WorldService; thumbs: ThumbService } }
 
