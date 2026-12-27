@@ -31,6 +31,15 @@ const nearestWalk = (p: Pt) => {
   }
   return best;
 };
+/** Keeping to one side can put a corner a step behind them. Nobody goes back for it. */
+export function straighten<P extends Pt>(path: P[]): P[] {
+  const all = [...path];
+  for (let i = 1; i < all.length - 1;) {
+    const [a, p, b] = [all[i - 1], all[i], all[i + 1]], ax = p.x - a.x, az = p.z - a.z, bx = b.x - p.x, bz = b.z - p.z, la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+    if (Math.min(la, lb) < 1.2 && ax * bx + az * bz < -0.5 * la * lb) { all.splice(i, 1); i = Math.max(1, i - 1); } else i++;
+  }
+  return all;
+}
 /** Walk along the jetties between two world points. */
 export function jettyRoute(from: Pt, to: Pt): NavPoint[] {
   const a = nearestWalk(from), b = nearestWalk(to), pts: Pt[] = [from, a];
@@ -44,8 +53,9 @@ export function jettyRoute(from: Pt, to: Pt): NavPoint[] {
     const n = all[i + 1] ?? all[i - 1] ?? p, way = all[i + 1] ? 1 : -1, dx = (n.x - p.x) * way, dz = (n.z - p.z) * way;
     return Math.abs(dz) > Math.abs(dx) ? { x: p.x - Math.sign(dz) * LANE, z: p.z } : { x: p.x, z: p.z + Math.sign(dx) * LANE };
   });
+  const all = straighten([from, ...mid, to]);
   const out: NavPoint[] = [];
-  for (const p of [from, ...mid, to]) { const l = out.at(-1); if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 0.05) out.push({ x: p.x, z: p.z, y: JETTY_Y }); }
+  for (const p of all) { const l = out.at(-1); if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 0.05) out.push({ x: p.x, z: p.z, y: JETTY_Y }); }
   return out;
 }
 /** The jetty end of a house's gangway, in the world. */

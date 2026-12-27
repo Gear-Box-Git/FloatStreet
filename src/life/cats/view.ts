@@ -80,6 +80,7 @@ export class CatView {
   /** Tail up on the move; paws together on a rail. */
   setManner(hello: boolean, slim: boolean): void { this.ctx.hello = hello; this.ctx.slim = slim; }
   setSpeed(s: number): void { this.ctx.speed = s; }
+  private beats = [...beatOf(0)];
   lookAt(p: Vector3 | null): void { this.target = p; }
 
   update(dt: number): void {
@@ -123,12 +124,15 @@ export class CatView {
     const dx = o.position.x - l.x, dz = o.position.z - l.z, dh = Math.atan2(Math.sin(h - l.h), Math.cos(h - l.h)), dist = Math.hypot(dx, dz) / this.size;
     const fresh = !l.set || dist > 0.25; l.x = o.position.x; l.z = o.position.z; l.h = h; l.set = true;
     this.going += Math.sign((moving ? 1 : 0) - this.going) * Math.min(dt * 5, Math.abs((moving ? 1 : 0) - this.going));
-    const speed = Math.max(this.ctx.speed, 0.25), { length, down } = strideOf(speed), beats = beatOf(speed), ahead = length * down / 2, c = Math.cos(h), s = Math.sin(h);
+    const speed = Math.max(this.ctx.speed, 0.25), { length, down } = strideOf(speed), ahead = length * down / 2, c = Math.cos(h), s = Math.sin(h);
     if (this.going <= 0 || fresh) {
       this.feet.forEach((f, i) => { const x = this.pose[Q.paw + i * PAW] * this.size, z = this.pose[Q.paw + i * PAW + 2] * this.size; f.at.set(o.position.x + c * x + s * z, 0, o.position.z - s * x + c * z); f.lift.copy(f.at); f.up = false; });
       if (this.going <= 0) return;
     }
     this.way += (dist + Math.abs(dh) * 0.13) / length;
+    // From a walk to a trot each foot shifts its turn over a step or two. All at once, and the legs would skip.
+    beatOf(speed).forEach((b, i) => { const gap = b - this.beats[i]; this.beats[i] += (gap - Math.round(gap)) * Math.min(1, dt * 6); });
+    const { beats } = this;
     gait(this.pose, this.way, speed, this.going);
     this.feet.forEach((f, i) => {
       const t = this.way + beats[i], u = t - Math.floor(t), at = Q.paw + i * PAW, hx = HOME[i][0] * 0.8, hz = HOME[i][1];
