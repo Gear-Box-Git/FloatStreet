@@ -39,7 +39,11 @@ To sign on GitHub, add these repository secrets (Settings, Secrets and variables
 | `ANDROID_KEY_ALIAS` | `floatstreet` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` from `keystore.properties` |
 
-Without them a tag stops before it builds. Running the workflow by hand still works, and makes a `-debug-key` file for trying things.
+Without them GitHub still builds the app, but signs it with a throwaway key, and the draft's title says not to publish it. Finish it on the machine that has the key:
+
+1. Download the `-debug-key` file from the draft.
+2. `npm run sign -- float-street-0.3.0-debug-key.apk`. This signs it again with the real key, and stops if that isn't the key earlier releases used.
+3. Put the new file on the draft, delete the `-debug-key` one, fix the title and publish.
 
 ## For the Play Store
 Make a new upload key with `node tools/make-key.mjs ~/float-street-upload` and turn on Play App Signing, so Google keeps the real key and a lost upload key can be replaced. The store takes a bundle, not an APK: run `./gradlew bundleRelease` in `android/`. An app from the store can't update a sideloaded one unless both are signed with the same key, so choose that before giving the game to many people: Play App Signing lets you hand over an existing key.

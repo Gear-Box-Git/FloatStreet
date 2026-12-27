@@ -17,6 +17,7 @@
     "play": "node tests/play/run.mjs",
     "icon": "node tools/icon.mjs",
     "apk": "node tools/apk.mjs",
+    "sign": "node tools/sign-apk.mjs",
     "key": "node tools/make-key.mjs"
   },
   "dependencies": {

@@ -1,7 +1,7 @@
 name: Release
 # Push a tag such as v0.2.0 to build the app and draft a release with it. Run by hand to get just the file.
-# Signing needs four repository secrets, listed in docs/RELEASING.md. Without them a tag stops, and a run by hand
-# signs with a throwaway debug key and says so in the file name.
+# Signing needs four repository secrets, listed in docs/RELEASING.md. Without them the app is signed
+# with a throwaway debug key, the file name says so, and the draft has to be signed with `npm run sign`.
 on:
   push: { tags: ['v*'] }
   workflow_dispatch:
@@ -27,8 +27,6 @@ jobs:
         env: { KEYSTORE: '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' }
         run: |
           if [ -z "$KEYSTORE" ]; then
-            # A release signed with another key can't install over the last one, and uninstalling loses the saves.
-            if [ "$GITHUB_REF_TYPE" = tag ]; then echo "::error::A release needs the signing secrets in docs/RELEASING.md"; exit 1; fi
             echo "::warning::No signing secrets, so this build uses a debug key"; exit 0
           fi
           umask 077
@@ -48,4 +46,8 @@ jobs:
       - name: Draft the release
         if: github.ref_type == 'tag'
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" builds/*.apk --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "Float Street ${GITHUB_REF_NAME#v}"
+        run: |
+          title="Float Street ${GITHUB_REF_NAME#v}"
+          # An app signed with another key can't install over the last one, and uninstalling loses the saves.
+          if ls builds/*-debug-key.apk >/dev/null 2>&1; then title="$title (do not publish: needs signing)"; fi
+          gh release create "$GITHUB_REF_NAME" builds/*.apk --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "$title"
