@@ -2,6 +2,7 @@
  * Plays quests to their end, down every branch, through the real quest runner and the real sim.
  * Each file in src/content/quests has a test in tests/quests with the same name. See docs/QUESTS.md.
  */
+import { BERTHS } from '@/world/berths';
 import { describe, expect, it } from 'vitest';
 import { play, type Play } from './play';
 import { newGame } from '@/app/newGame';
@@ -32,6 +33,9 @@ export interface Way {
   then?: (p: Play) => void;
 }
 export type Ways = Record<string, Way[]>;
+
+// The harbour is getting these four berths. The projects' tests need not wait for them.
+for (const p of ['p1', 'p2', 'p3', 'p4']) BERTHS[p] ??= { ...BERTHS.b5, id: p };
 
 /** The street once every other quest is done, with this one up next. A Saturday, some weeks in. */
 export function readyFor(quest: string): GameState {

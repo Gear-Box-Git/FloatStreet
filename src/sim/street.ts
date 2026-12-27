@@ -177,9 +177,13 @@ export class Street {
     const c = this.c, s = c.game.store.state, { day, minute } = s.clock;
     for (const [key, house] of Object.entries(s.facts)) {
       if (!key.startsWith('visit.')) continue;
-      const id = key.slice(6), m = c.minds.get(id);
+      const id = key.slice(6), m = c.minds.get(id), lives = s.residents[id]?.home;
+      // Whoever lives there is in already, and the player's own household is called over once a day, not marched back.
+      if (lives === house) continue;
+      if (lives === s.player.house) { if (this.begun.get(`${key}:${house}`) === day || m?.asleep) continue; }
       if (typeof house !== 'string' || !s.houses[house] || minute < 450 || minute > 1230) continue;
       if ((m?.visit?.act === 'visit' && m.visit.house === house) || m?.kind === 'order' || m?.actor.held) continue;
+      this.begun.set(`${key}:${house}`, day);
       this.send(id, { id: key, who: [id], act: 'stay', from: 0, to: 1440, house: () => house, minutes: 1260 - minute }, house, 'visit');
     }
     // Once they have had their answer they stay for a chat, then make a move.
@@ -187,7 +191,7 @@ export class Street {
     if (c.game.mode.id !== 'live') return;
     for (const r of ROUTINES) {
       if (minute < r.from || minute >= r.to || (r.days && !r.days(day)) || (r.when && !r.when(s))) continue;
-      const lasting = !!r.when;
+      const lasting = !!r.when && r.act !== 'stroll';
       for (const [i, id] of r.who.entries()) {
         const key = `${r.id}:${id}`;
         // Guests come a little apart, not as a parade.

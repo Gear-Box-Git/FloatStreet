@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Id, Look } from '@/core/types';
+import { isSite } from '@/build/rules';
 import { items, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, MenuRow, Thumb } from './bits';
 import { buildTick, game, mode, onFrame, questTick, state, tap, toast } from './ctx';
@@ -33,6 +34,8 @@ export type Piece = { kind: 'room'; def: string; furnished: boolean } | { kind: 
  * scrolls, and the building tool takes over the same finger.
  */
 export function Tile({ name, price, picture, on, locked, drag, onPick, caption = true }: { name: string; price?: number | null; picture: ComponentChildren; on?: boolean; locked?: string; drag?: Piece; onPick: () => void; caption?: boolean }) {
+  // The street pays for what goes into its own buildings.
+  if (isSite(state.value, mode.value.args.house ?? '')) price = null;
   const from = useRef<{ x: number; y: number } | null>(null), dragged = useRef(false);
   const pull = (e: PointerEvent) => {
     const b = game.services.find('build'), p = from.current;

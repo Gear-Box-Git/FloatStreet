@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { roomFloorY, roomRect } from '@/build/layout';
 import type { Id } from '@/core/types';
 import { game } from './ctx';
+import { gift } from './gift';
 
 /* ---------- Which layout ---------- */
 /** tablet: sideways and roomy. upright: phones and tall windows. short: a phone on its side, or half a split screen. */
@@ -59,21 +60,31 @@ export function lookAtTalk(me: Id, other: Id): () => void {
   let yaw = 0.3;
   if (a && b) { const across = Math.atan2(b.z - a.z, a.x - b.x), near = [across, across + Math.PI].map((y) => ((y - 0.3 + Math.PI * 5) % turn) - Math.PI + 0.3).sort((p, q) => Math.abs(p - 0.3) - Math.abs(q - 0.3))[0]; yaw = Math.max(-0.45, Math.min(0.95, near)); }
   framePeople([me, other], { pitch: 0.17, room: layout.value === 'upright' ? 0.7 : 1.2, yaw });
-  return () => { const back = resting; void rig.go({ ...was, ...back }, seconds() && 0.8).then(() => { if (resting === back) resting = null; }); };
+  // Indoors, the walls have to come away again.
+  const h = a && viewing.value ? game.store.state.houses[viewing.value] : null, spot = game.actors.get(other), inside = h && spot?.house === h.id && Object.values(h.rooms).find((r) => { const q = roomRect(r); return spot.x > q.x && spot.x < q.x + q.w && spot.z > q.z && spot.z < q.z + q.d && Math.abs(spot.y - roomFloorY(r)) < 1; });
+  if (inside && shown === 'closed') { shown = 'open'; game.services.find('world')?.focus(h!.id, 'open', inside.level); }
+  const from = viewing.value;
+  return () => {
+    // The talk ended somewhere else, or with a present: show the whole place rather than wherever the camera was.
+    if (viewing.value && (viewing.value !== from || gift.value)) { frameHouse(viewing.value, shown); resting = null; return; }
+    const back = resting; void rig.go({ ...was, ...back }, seconds() && 0.8).then(() => { if (resting === back) resting = null; });
+  };
 }
 
 export const viewing = signal<Id | null>(null);
+/** Whether that house was last shown whole, or with its walls away. */
+let shown: 'open' | 'closed' = 'open';
 export function frameHouse(id: Id, cut: 'open' | 'closed' = 'open'): void {
   const w = game.services.find('world'), h = game.store.state.houses[id];
   if (!w || !h) return;
-  viewing.value = id;
+  viewing.value = id; shown = cut;
   w.focus(id, cut);
   const c = w.toWorld(id, h.raft.w / 2, 0.8, h.raft.d / 2); void w.rig.frame([c.x, c.y, c.z], [h.raft.w, cut === 'closed' ? 6 : 2.6, h.raft.d], { seconds: seconds(), ...resting });
 }
 export function frameRoom(house: Id, room: Id): void {
   const w = game.services.find('world'), r = game.store.state.houses[house]?.rooms[room];
   if (!w || !r) return;
-  viewing.value = house;
+  viewing.value = house; shown = 'open';
   w.focus(house, 'open', r.level);
   const q = roomRect(r);
   const c = w.toWorld(house, q.x + q.w / 2, roomFloorY(r) + 0.9, q.z + q.d / 2); void w.rig.frame([c.x, c.y, c.z], [q.w + 0.6, 2.4, q.d + 0.6], { seconds: seconds(), ...resting });
@@ -119,7 +130,15 @@ export function framePerson(id: Id): void {
 }
 /** Go along when somebody sets off next door. */
 export const followTrips = (): (() => void) => game.bus.on('quest.trip', ({ resident, house, part }) => {
-  if (part === 'arriving') { if (viewing.value !== house) frameHouse(house); else game.services.find('world')?.focus(house, 'open'); }
+  if (part === 'arriving') { if (viewing.value !== house) frameHouse(house); }
   else if (viewing.value !== house) framePerson(resident);
-  else frameHouse(house);
+  else frameHouse(house, shown);
+});
+/** Step back and look at what was made. In the middle of a talk, the talk simply carries on over there. */
+export const followShows = (): (() => void) => game.bus.on('quest.show', ({ house }) => {
+  const talk = game.services.find('quests')?.talk();
+  if (!talk) return frameHouse(house, 'closed');
+  viewing.value = house; shown = 'closed';
+  game.services.find('world')?.focus(house, 'closed');
+  lookAtTalk(game.store.state.player.active, talk.with);
 });

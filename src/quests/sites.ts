@@ -31,19 +31,21 @@ export const siteOf = (id: Id) => (s: Readonly<GameState>): House => s.houses[id
 export const toSite = (site: Id, who: Id[], step: string, ...notes: Effect[]): Effect[] => [{ do: 'site', site }, { do: 'gather', who, house: site }, ...notes, { do: 'step', step }];
 /**
  * Cut to the site, with everybody on its deck. Building takes seconds and the walk along the jetty does not, so without
- * this people praise the new roof while still standing on your deck. Anybody already over there is left alone.
+ * this people praise the new roof while still standing on your deck. Anybody already over there is left alone, unless they are standing in somebody.
  */
 export const cutTo = (site: Id, who: Id[]): Effect => ({
   do: 'run', fn: (game) => {
     const s = game.store.state, h = s.houses[site], sim = game.services.find('sim');
     if (!h || !sim) return;
-    const nav = navOf(h), stood = [...game.actors.values()].filter((a) => a.house === site).map((a) => ({ x: a.x, z: a.z }));
-    for (const id of new Set([...who, s.player.active])) {
-      if (!s.residents[id] || game.actors.get(id)?.house === site) continue;
+    const nav = navOf(h), cast = new Set([...who, s.player.active]), stood = [...game.actors].filter(([id, a]) => a.house === site && !cast.has(id)).map(([, a]) => ({ x: a.x, z: a.z }));
+    for (const id of cast) {
+      const here = game.actors.get(id);
+      if (!s.residents[id]) continue;
+      if (here?.house === site && stood.every((o) => Math.hypot(o.x - here.x, o.z - here.z) > 0.8)) { stood.push({ x: here.x, z: here.z }); continue; }
       const wheels = s.residents[id].aids.some((a) => a.def.includes('wheelchair')), land = nav.landing(wheels);
       const spot = land && nav.nearest({ x: h.raft.w - 2.6, z: h.raft.d - 1.3, y: 0 }, wheels, 6, nav.areaOf(land, wheels), (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && Math.hypot(x - land.x, z - land.z) > 1 && stood.every((o) => Math.hypot(o.x - x, o.z - z) > 1));
       if (spot) { sim.place(id, site, spot, Math.PI); stood.push(spot); }
     }
-    if (who.length) game.services.find('world')?.focus(site);
+    if (who.length) game.bus.emit('quest.show', { house: site });
   },
 });

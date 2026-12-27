@@ -125,6 +125,8 @@ declare module '@/core/services' { interface ServiceMap { quests: QuestService }
 declare module '@/core/events' {
   interface EventMap {
     /** A favour is finished, and this is the thank you. */
+    /** Look what they made: the whole building from outside, for a moment, before anybody says anything. */
+    'quest.show': { house: Id };
     'quest.gift': { from: Id; text: string };
     /** Somebody has set off next door for a talk, or is about to step aboard there. The camera goes along. */
     'quest.trip': { resident: Id; to: Id; house: Id; part: 'leaving' | 'arriving' };
@@ -152,6 +154,8 @@ declare module '@/core/store' {
     'quest.offer': { quest: string };
     'quest.begin': { quest: string };
     'quest.pin': { quest: string };
+    /** Hand over anything a finished quest gives now that it did not give when it was finished. */
+    'quest.catch-up': Record<string, never>;
     'quest.answer': { quest: string; answer: string };
     /** The parts of a step's effects that change the save, all at once. `key` stops gifts being given twice. */
     'quest.apply': { quest: string; key: string; effects: Effect[] };

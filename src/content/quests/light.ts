@@ -50,7 +50,7 @@ quests.add({
     { id: 'ask', phase: 0, task: 'See what Juno wants to know', talk: { with: 'juno', start: 'hello' }, marker: () => ({ resident: 'juno' }) },
     {
       id: 'up', phase: 1, task: 'Put a lamp room on top of the light', talk: { with: 'juno', start: 'again' }, tool: () => ({ mode: 'build', args: { house: SITE } }), marker: at('juno'),
-      goal: (g) => { const q = upTop(g); return checklist([[q.any, 'Set a room down on top of the one that’s there.'], [q.open, q.why ?? 'The stairs need some space.'], [!!q.seen, 'It needs a window, or the light can’t get out.']]); },
+      goal: (g) => { const q = upTop(g); return checklist([[q.any, 'Drag a room up onto the roof, and let go when it says so.'], [q.open, q.why ?? 'The stairs need some space.'], [!!q.seen, 'It needs a window, or the light can’t get out.']]); },
       then: [{ do: 'run', fn: (g) => { const r = upTop(g).seen; if (r) setVars(g, ONE, { room: rooms.get(r.def).name.toLowerCase(), bath: rooms.get(r.def).kind === 'bathroom' }); } }, { do: 'step', step: 'end' }, cutTo(SITE, CREW1)],
     },
     {

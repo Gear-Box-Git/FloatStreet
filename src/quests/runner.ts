@@ -2,6 +2,7 @@ import type { Game, ModeId } from '@/core/game';
 import type { GameState, Id, QuestState } from '@/core/types';
 import { navOf } from '@/sim/nav';
 import { quests, scenes, type Choice, type Effect, type Line, type QuestDef, type QuestService, type QuestStep, type SceneTools, type TalkNode } from './contracts';
+import { owed } from './commands';
 import { hasBerth } from './locks';
 
 type Talk = { quest: string; with: Id; /** Step it was begun in. */ step: string; node: TalkNode; line: number; /** Things to do once the talk is over. */ later: Effect[] };
@@ -22,16 +23,18 @@ export class Runner implements QuestService {
   private off: (() => void)[] = [];
   private stale = true; private since = 0; private life = 0; private cheered = new Set<string>();
   private scene: { quest: string; id: string; over: boolean; age: number } | null = null;
+  private behind = true; /** Seconds left to admire something before anybody speaks. */ private admiring = 0;
   private waits: { left: number; done: () => void }[] = [];
   private status = new Map<string, { done: boolean; progress?: number; hint?: string }>();
 
   constructor(private game: Game) {
     this.off.push(
       game.store.subscribe((_, ch) => {
-        if (ch.type === 'replace') { this.dropTalk(); if (this.scene) this.scene.over = true; this.scene = null; this.waits = []; this.status.clear(); this.life = 0; this.changed(); }
+        if (ch.type === 'replace') { this.dropTalk(); if (this.scene) this.scene.over = true; this.scene = null; this.waits = []; this.status.clear(); this.life = 0; this.behind = true; this.admiring = 0; this.changed(); }
         if (ch.type !== 'sim.write') this.stale = true;
       }),
       game.bus.on('mode.changed', () => { this.stale = true; }),
+      game.bus.on('quest.show', () => { if (!this.now) this.admiring = 3; }),
       game.bus.on('hour.passed', () => { this.stale = true; }),
     );
   }
@@ -62,14 +65,14 @@ export class Runner implements QuestService {
   }
   /**
    * One of each kind at a time, so there is a favour to do between the parts of a story, with a rest
-   * between offers. An offer that is left alone never goes away, but after two days another may join it.
+   * between offers. Nothing left alone ever goes away, but after a few days another of its kind may join it.
    */
   private offerNext(): void {
     const s = this.s, now = s.clock.day * 1440 + s.clock.minute, open = Object.entries(s.quests).flatMap(([id, q]) => (q.status !== 'done' && quests.has(id) ? [{ q, def: quests.get(id) }] : []));
     // Oda first. Everybody else can see she needs it.
     if (open.length >= 3 || open.some(({ q, def }) => def.id === FIRST && q.status === 'active')) return;
     if (now - Math.max(Number(s.facts['quests.last'] ?? -9999), Number(s.facts['quests.offered'] ?? -9999)) < PEACE || s.clock.minute < 480 || s.clock.minute > 1140) return;
-    const busy = new Set(open.filter(({ q }) => q.status === 'active' || s.clock.day - q.startedDay < 2).map(({ def }) => def.kind));
+    const busy = new Set(open.filter(({ q }) => s.clock.day - q.startedDay < (q.status === 'active' ? 5 : 2)).map(({ def }) => def.kind));
     // Nobody can wait on two decks at once.
     const engaged = new Set(open.flatMap(({ def }) => def.visitors ?? []));
     const next = quests.all().filter((d) => !s.quests[d.id] && !busy.has(d.kind) && !d.visitors?.some((v) => engaged.has(v)) && (!d.when || d.when(s)) && (d.kind !== 'project' || hasBerth(d)))
@@ -79,7 +82,10 @@ export class Runner implements QuestService {
 
   /* ---------- Every frame ---------- */
   update(dt: number): void {
-    this.life += dt; this.since += dt;
+    this.life += dt; this.since += dt; this.admiring -= dt;
+    if (this.behind) { this.behind = false; if (owed(this.s).length) this.game.store.dispatch('quest.catch-up', {}); }
+    // They have picked up a tool instead. The talk will keep.
+    if (this.walking && ['build', 'decorate', 'dress'].includes(this.game.mode.id)) { this.walking = null; this.changed(); }
     for (const w of [...this.waits]) if ((w.left -= dt) <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.done(); }
     if (this.scene) { this.scene.age += dt; if (this.scene.age > 90) this.endScene(this.scene); }
     if (this.walking) this.trip(this.walking, dt);
@@ -92,7 +98,7 @@ export class Runner implements QuestService {
   }
   /** Pick up scenes and talks that should start by themselves, including after a reload. */
   private resume(): void {
-    if (this.scene) return;
+    if (this.scene || this.admiring > 0) return;
     for (const [id, q] of this.active()) {
       if (typeof q.vars.scene === 'string') return this.playScene(id, q.vars.scene);
       const t = this.step(id)?.talk;
@@ -349,6 +355,8 @@ export class Runner implements QuestService {
     return { open: all.filter(([, q]) => q.status !== 'done').map(entry), done: all.filter(([, q]) => q.status === 'done').sort((a, b) => (b[1].doneDay ?? 0) - (a[1].doneDay ?? 0)).map(entry) };
   }
   private pinnedId(): string | null {
+    // While something is being acted out, that is what is going on, whatever they were following.
+    if (this.scene) return this.scene.quest;
     const open = Object.entries(this.s.quests).filter(([id, q]) => q.status !== 'done' && quests.has(id)), chosen = this.s.facts['quests.pin'];
     if (open.some(([id]) => id === chosen)) return String(chosen);
     return (open.filter(([, q]) => q.status === 'active').at(-1) ?? open.at(-1))?.[0] ?? null;
@@ -367,8 +375,8 @@ export class Runner implements QuestService {
   private afterwards(): ReturnType<QuestService['pinned']> {
     const now = this.s.clock.day * 1440 + this.s.clock.minute, last = this.s.facts['quests.last'];
     if (typeof last !== 'number' || now - last > PEACE * 3) return null;
-    const recent = Object.entries(this.s.quests).filter(([id, q]) => q.status === 'done' && quests.find(id)?.after && this.s.clock.day - (q.doneDay ?? 0) < 2).at(-1);
-    return recent ? { id: recent[0], ...quests.get(recent[0]).after!, progress: 1, dots: { done: 1, total: 1 } } : null;
+    const id = String(this.s.facts['quests.lastId'] ?? ''), after = this.s.quests[id]?.status === 'done' ? quests.find(id)?.after : undefined;
+    return after ? { id, ...after, progress: 1, dots: { done: 1, total: 1 } } : null;
   }
   follow(): boolean {
     const id = this.pinnedId(), step = id ? this.step(id) : undefined;

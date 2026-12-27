@@ -11,13 +11,12 @@ export default async (t) => {
     t.ok(p[0].house === p[1].house && Math.hypot(p[0].x - p[1].x, p[0].z - p[1].z) < 2.6, `Mara and Finn side by side: ${JSON.stringify(p)}`); t.ok(p.every((q) => q.seen), 'both of them in the picture');
   };
 
-  // Oda is home, so Finn is next. He is stood on the deck already, which saves watching him walk the jetty.
+  // Oda is home, so Finn is next. The card says he is on the deck, so he had better be.
   await t.page.evaluate(() => window.game.store.dispatch('sim.write', { apply: (s) => {
     s.quests['oda-front-step'] = { status: 'done', step: 'home', answer: 'ramp', vars: {}, startedDay: 5, doneDay: 5 }; Object.assign(s.facts, { 'oda.home': true, 'oda.fix': 'ramp' }); s.clock.minute = 600;
   } }));
   await t.skip(7.5);
   t.same((await quest()).status, 'offered', 'Finn’s favour');
-  await t.page.evaluate(() => window.game.services.get('sim').place('finn', 'home', { x: 8, y: 0, z: 10.5 }));
   const shells = await t.state((s) => s.shells);
   await t.see('The hideous scarf'); await t.tap('Talk to Finn'); await listen(); await together(); await t.shot('talk');
   await hearOut(); t.same(await t.page.locator('.choice').count(), 3, 'answers to choose from');
@@ -26,10 +25,10 @@ export default async (t) => {
   t.same((await quest()).hint, 'Pick Finn a hat.', 'first hint');
 
   await t.tap('Hat'); await t.tap('Beanie'); await t.skip(0.6);
-  t.ok(/scarf’s colours/.test((await quest()).hint), 'a hint about the colour');
-  await t.tap('.dock [aria-label="More colours"]'); await t.tap('[aria-label="Lilac"]'); await t.skip(0.6);
+  t.ok(/lilac, orange or lemon/.test((await quest()).hint), 'a hint about the colour');
+  await t.tap('.dock [aria-label="Lilac"]'); await t.skip(0.6);
   t.ok(/That works/.test((await quest()).hint), 'a lilac hat to do'); await t.see('That works.');
-  await t.tap('Close'); await t.step(0.1); await t.shot('hat');
+  await t.step(0.1); await t.shot('hat');
   await t.tap('Done'); await t.skip(1);
   t.same((await quest()).step, 'end', 'step after dressing him');
 

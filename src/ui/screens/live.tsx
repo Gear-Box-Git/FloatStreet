@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Hit } from '@/world/contracts';
 import type { Id } from '@/core/types';
 import type { QuestService } from '@/quests/contracts';
+import { mayEdit } from '@/build/rules';
 import { items } from '@/data/defs';
 import { Btn, FlagTag, MenuRow, Portrait, Segments, useDismiss } from '../bits';
 import { act, game, keys, onFrame, overlay, questTick, slowTick, state, tap, toast } from '../ctx';
@@ -31,6 +32,8 @@ export function Live() {
   useEffect(() => () => { spot.value = null; card.value = null; }, []);
   const quest = game.services.find('quests')?.pinned(), family = Object.values(s.residents).filter((r) => r.home === s.player.house);
   const acting = !!quest?.acting, away = !acting && viewing.value && viewing.value !== s.player.house;
+  // The tools open wherever they are looking, if they may change things there.
+  const at: Record<string, string> = viewing.value && mayEdit(s, viewing.value) ? { house: viewing.value } : {};
   const pick = (id: Id) => { if (s.player.active === id) { card.value = card.value === id ? null : id; return; } act('player.active', { resident: id }); if (card.value) card.value = id; framePerson(id); };
   return <>
     <header class="hud-top" ref={top}>
@@ -46,8 +49,8 @@ export function Live() {
     {away && guideTip() === null && !gift.value && <Btn class="go-home card" icon="home" size={22} onClick={() => frameHouse(s.player.house)}>Back home</Btn>}
     {gift.value ? <Gift /> : <Guide />}
     <nav class={`hud-main ${acting ? 'aside' : ''} ${guideRing() === 'main' ? 'ring' : ''}`} ref={bottom} aria-label="Main">
-      <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build')}>Build</Btn>
-      <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate')}>Decorate</Btn>
+      <Btn class="main card" icon="hammer" size={32} onClick={() => game.setMode('build', at)}>Build</Btn>
+      <Btn class="main card" icon="armchair" size={32} onClick={() => game.setMode('decorate', at)}>Decorate</Btn>
       <Btn class="main card" icon="tee" size={32} onClick={() => game.setMode('dress', { resident: s.player.active })}>Dress</Btn>
       <Btn class="main teal" icon="map" size={32} onClick={() => game.setMode('harbour')}>Harbour</Btn>
     </nav>
@@ -110,7 +113,7 @@ function TapMenu({ hit, x, y }: { hit: Hit; x: number; y: number }) {
     title = it ? items.find(it.def)?.name ?? '' : '';
     rows = <>{usesOf(hit).map((u) => <MenuRow key={u.id} icon={USE_ICON[u.anim] ?? 'walk'} name={u.label} onClick={() => order(sim?.use(me.id, it!.id, u.id, hit.house))} />)}
       <MenuRow icon="walk" name="Go here" onClick={() => order(sim?.goTo(me.id, hit.local ? hit.house ?? null : null, { x: p.x, y: p.y, z: p.z }))} />
-      {it && hit.house === s.player.house && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', it.at.kind === 'room' ? { room: it.at.id } : {}); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
+      {it && hit.house && mayEdit(s, hit.house) && <MenuRow icon="brush" name="Decorate" onClick={() => { close(); game.setMode('decorate', { house: hit.house!, ...(it.at.kind === 'room' ? { room: it.at.id } : {}) }); game.services.find('build')?.select({ kind: 'item', house: hit.house!, id: it.id }); }} />}</>;
   }
   return <div class="tap-menu" ref={at}><div class="card" ref={ref} role="group" aria-label={title || 'What to do here'}>{title && <h2>{title}</h2>}{rows}</div></div>;
 }
@@ -133,9 +136,13 @@ const ceiling = () => (document.querySelector('.hud-top')?.getBoundingClientRect
 const clash = (a: Box, b: Box) => a.x < b.x + b.w + 6 && b.x < a.x + a.w + 6 && a.y < b.y + b.h + 6 && b.y < a.y + a.h + 6;
 function settle(box: Box, id: number): void {
   // Out from under the cards at the side: beside them if there is room, or else below.
-  const card = document.querySelector('.hud-side > .card')?.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('.hud-side > .card')].map((c) => c.getBoundingClientRect()), first = cards[0], last = cards.at(-1);
+  const card = first && last && { x: first.x, y: first.y, width: Math.max(...cards.map((c) => c.width)), height: last.bottom - first.y, right: Math.max(...cards.map((c) => c.right)), bottom: last.bottom };
   if (card && clash(box, { x: card.x, y: card.y, w: card.width, h: card.height })) { if (card.right + box.w + 22 < innerWidth) box.x = card.right + 10; else box.y = card.bottom + 8; }
-  for (const [other, b] of boxes) if (other < id && clash(box, b)) box.y = b.y - box.h - 8 > ceiling() ? b.y - box.h - 8 : b.y + b.h + 8;
+  for (const [other, b] of boxes) if (other < id && clash(box, b)) {
+    const above = { ...box, y: b.y - box.h - 8 };
+    box.y = above.y > ceiling() && !(card && clash(above, { x: card.x, y: card.y, w: card.width, h: card.height })) ? above.y : b.y + b.h + 8;
+  }
   boxes.set(id, box);
 }
 function Bubble({ id, who, text }: { id: number; who: Id; text: string }) {

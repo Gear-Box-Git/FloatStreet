@@ -4,6 +4,7 @@ import { halfExtent } from '@/build/boxes';
 import { itemBox } from '@/build/layout';
 import { items } from '@/data/defs';
 import { look } from '@/data/palette';
+import { piece } from '@/content/people/starters';
 import { quests, scenes, type Effect, type SceneTools } from '@/quests/contracts';
 import { habits, smallTalk } from '@/quests/legacy';
 import {
@@ -420,6 +421,30 @@ function altar(h: House) {
   const me = nav.nearest({ x: (oda.x + finn.x) / 2, z: oda.z - 1.4, y: 0 }, false, 3, nav.areaOf(walk), (x, z) => out(x, z) && off(oda, x, z) && off(finn, x, z));
   return { oda, finn, me };
 }
+/** Everybody who can get here, spread along the deck behind the two of them. Whoever was up already keeps out of the way. */
+function guests(g: Game, h: House, at: NonNullable<ReturnType<typeof altar>>): void {
+  const s = g.store.state, sim = g.services.get('sim'), nav = navOf(h), walk = nav.landing(false), mid = (at.oda.x + at.finn.x) / 2;
+  if (!walk) return;
+  const taken: { x: number; z: number }[] = [at.oda, at.finn, ...(at.me ? [at.me] : [])], area = nav.areaOf(walk);
+  for (const [i, id] of ['pip', 'theo', 'noor', 'wren', 'mara', 'ellis', 'juno'].entries()) {
+    if (!s.residents[id] || id === s.player.active) continue;
+    // Left and right by turns, a little further out each time, so the middle stays clear.
+    const want = { x: mid + (i % 2 ? 1 : -1) * (1.7 + Math.floor(i / 2) * 0.9), z: at.oda.z - 1 - (i % 3) * 0.3, y: 0 };
+    const p = nav.nearest(want, false, 4, area, (x, z) => !nav.roomAt(x, z) && !nav.wayAt(x, z) && taken.every((o) => Math.hypot(o.x - x, o.z - z) > 0.8));
+    if (!p) continue;
+    taken.push(p); sim.hold(id, 'scene'); sim.place(id, h.id, p, Math.atan2(mid - p.x, at.oda.z - p.z));
+  }
+}
+/** Their best clothes on for it, and back in their ordinary ones after. */
+const BEST = {
+  finn: { top: piece('top-shirt', 'white', 'white', 'navy'), coat: piece('coat-blazer', 'navy', 'navy', 'sun'), legs: piece('legs-trousers', 'slate', 'slate', 'slate'), shoes: piece('shoes-loafers', 'bark', 'ink', 'ink') },
+  oda: { dress: piece('dress-tiered', 'sun', 'marigold', 'white'), shoes: piece('shoes-loafers', 'white', 'cream', 'ink'), glasses: piece('glasses-round', 'sun', 'sun', 'sun') },
+};
+const dressUp = (g: Game, on: boolean): void => {
+  // Whatever the player chose for them comes first. Failing that, they each had something at the back of a cupboard.
+  if (on) g.store.dispatch('sim.write', { apply: (s) => { for (const id of ['finn', 'oda'] as const) { const r = s.residents[id]; if (r && !Object.keys(r.outfits.party ?? {}).length) r.outfits.party = structuredClone(BEST[id]); } } });
+  for (const id of ['finn', 'oda']) if (g.store.state.residents[id]) g.store.dispatch('resident.occasion', { resident: id, occasion: on ? 'party' : 'everyday' });
+};
 type Said = [who: 'finn' | 'oda' | 'me', text: string][];
 const VOWS: Record<string, Said> = {
   match: [['finn', 'I wrote it all down. It’s gone in the sea.'], ['oda', 'Then say the short one.'], ['finn', 'Yes.'], ['oda', 'That’ll do. Yes.']],
@@ -431,8 +456,10 @@ scenes.add({
   async play(t: SceneTools) {
     const { game, wait, says } = t, sim = game.services.get('sim'), s = game.store.state, h = homeOf(s), me = s.player.active, at = altar(h), world = game.services.find('world');
     for (const id of ['oda', 'finn', me]) sim.hold(id, 'scene');
+    dressUp(game, true);
+    if (at) guests(game, h, at);
     if (at) {
-      if (world) { world.focus(h.id); const c = world.toWorld(h.id, (at.oda.x + at.finn.x) / 2, 0.9, at.oda.z); void world.rig.frame([c.x, c.y, c.z], [4, 2.4, 3], { seconds: 1.2 }); }
+      if (world) { world.focus(h.id); const c = world.toWorld(h.id, (at.oda.x + at.finn.x) / 2, 0.9, at.oda.z); void world.rig.frame([c.x, c.y, c.z], (world.rig.camera as { aspect?: number }).aspect! < 1 ? [2.6, 2.2, 1.6] : [4.4, 2.4, 3], { seconds: 1.2 }); }
       const go = [['oda', at.oda], ['finn', at.finn], ...(at.me ? [[me, at.me] as const] : [])] as [string, typeof at.oda][];
       // Nobody is late for this: anyone still on the way after a few seconds is simply there.
       await Promise.race([Promise.all(go.map(([id, p]) => sim.goTo(id, h.id, p))), wait(3.2)]);
@@ -449,10 +476,12 @@ scenes.add({
       if (a && !t.over) a.anim = 'idle';
     }
     for (const id of ['oda', 'finn', me]) { const a = game.actors.get(id); if (a && !t.over) a.anim = id === me ? 'cheer' : 'laugh'; }
+    for (const [id, a] of game.actors) if (a.held === 'scene' && !['oda', 'finn', me].includes(id) && !t.over) a.anim = 'cheer';
     await wait(1.4);
   },
   settle(game) {
     const sim = game.services.find('sim'), h = homeOf(game.store.state), at = altar(h);
+    dressUp(game, false);
     if (!sim) return;
     if (at) for (const id of ['oda', 'finn'] as const) if (game.actors.get(id)?.house !== h.id) sim.place(id, h.id, at[id]);
     for (const [id, a] of game.actors) if (a.held === 'scene') sim.hold(id, null);

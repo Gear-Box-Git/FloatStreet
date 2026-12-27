@@ -50,7 +50,7 @@ playQuest('tie-up-3', {
   ],
   sails: [
     { say: ['sails'], make: hands((p) => { dress(p, 'juno', 'coat', 'coat-reefer', 'navy'); dress(p, 'juno', 'scarf', 'scarf-knit', 'sun'); }), also: ['in the glass', 'Mara’s yellow', 'from Monday', 'ironed it'], before: lives('ferry', papers('smart')), then: ends('sails', '') },
-    { say: ['sails'], make: hands((p) => { dress(p, 'juno', 'coat', 'coat-reefer', 'teal'); dress(p, 'juno', 'hat', 'hat-beanie', 'plum'); dress(p, 'juno', 'top', 'top-jumper', 'white'); }), also: 'Oda’s plum', then: ends('sails', 'home') },
+    { say: ['sails'], make: hands((p) => { dress(p, 'juno', 'coat', 'coat-reefer', 'teal'); dress(p, 'juno', 'hat', 'hat-beanie', 'plum'); dress(p, 'juno', 'top', 'top-jumper', 'white'); }), also: 'Oda’s plum', then: ends('sails', '') },
   ],
   toss: [{ say: ['toss'], also: ['for the question', 'crossed out', 'halfway to the door'], before: lives('home', papers('finn')), then: ends('toss', 'home') }],
 }, lives('home', papers('swot')));

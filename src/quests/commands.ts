@@ -75,6 +75,9 @@ defineCommand('quest.begin', {}, (s, a) => {
   s.facts['quests.pin'] = a.quest;
 });
 defineCommand('quest.pin', {}, (s, a) => { if (!s.quests[a.quest] || s.quests[a.quest].status === 'done') return reject('That one is finished.'); s.facts['quests.pin'] = a.quest; });
+/** Unlocks a finished quest gives that this save has not got, because the save is older than the reward. */
+export const owed = (s: Readonly<GameState>): Extract<Effect, { do: 'unlock' }>[] => Object.entries(s.quests).flatMap(([id, q]) => (q.status === 'done' ? quests.find(id)?.rewards ?? [] : []).filter((e): e is Extract<Effect, { do: 'unlock' }> => e.do === 'unlock' && !s.unlocks[e.key]));
+defineCommand('quest.catch-up', {}, (s) => { for (const e of owed(s)) change(s, '', e); });
 defineCommand('quest.answer', {}, (s, a) => {
   const q = s.quests[a.quest], def = quests.find(a.quest);
   if (!q || !def?.answers.some((x) => x.id === a.answer)) return reject('That is not one of the answers.');
@@ -89,6 +92,7 @@ defineCommand('quest.finish', {}, (s, a) => {
   if (!q || !def || q.status === 'done') return reject('Already finished.');
   q.status = 'done'; q.doneDay = s.clock.day;
   applyAll(s, a.quest, 'rewards', def.rewards);
+  s.facts['quests.lastId'] = a.quest;
   s.facts['quests.last'] = s.clock.day * 1440 + s.clock.minute;
   // Someone with other business on the deck stays for that.
   const waited = new Set(Object.entries(s.quests).flatMap(([id, o]) => (o.status === 'done' ? [] : quests.find(id)?.visitors ?? [])));

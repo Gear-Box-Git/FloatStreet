@@ -258,6 +258,7 @@ defineCommand('item.add', { undo: true }, (s, a) => {
   if (!def || !goodLook(it.look)) return reject('That is not made yet.');
   if (h.items[it.id]) return reject('That is already here.');
   if (a.stored) {
+    if (isSite(s, a.house)) return reject('Keep that for home. There is plenty here to use.');
     if (s.storage[a.stored]?.def !== it.def) return reject('That is not in storage any more.');
     delete s.storage[a.stored];
   } else {

@@ -281,7 +281,11 @@ quests.add({
     { id: 'bye-ferry', lines: [{ who: 'juno', text: 'The captain’s keeping my hammock up. He says it isn’t sentiment. He’s ironed it.', mood: 'happy' }] },
     { id: 'bye-moved', lines: [{ who: 'juno', text: 'I slept in it last night, and nothing swung. The captain’s keeping the hammock for best. Right. Where do you keep the mugs?', mood: 'happy' }] },
   ],
-  rewards: [{ do: 'shells', amount: 240 }, { do: 'recipe', id: 'gift.tie-up', name: 'In pen', maker: 'Juno', look: look('navy', 'sun', 'white', 'knots') }],
+  rewards: [
+    // Gone to sea. Her room stays as it is, but nobody is in it.
+    { do: 'run', fn: (g) => { if (answerOf(g.store.state, THREE) === 'sails') g.store.dispatch('sim.write', { apply: (s) => { if (s.residents.juno) s.residents.juno.home = ''; } }); } },
+    { do: 'shells', amount: 240 }, { do: 'recipe', id: 'gift.tie-up', name: 'In pen', maker: 'Juno', look: look('navy', 'sun', 'white', 'knots') },
+  ],
   rewardText: 'A finish from Juno, called In pen. 240 shells.',
   after: { title: 'In pen', task: 'Juno’s navy and yellow is with your finishes. It ties up well.' },
 });

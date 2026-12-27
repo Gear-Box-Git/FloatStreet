@@ -19,6 +19,10 @@ sites.add({
     // A door each. With only one between them, stairs put up in the little room could shut it off.
     h.rooms[`${SITE}.fore`].openings[`${SITE}.door1`] = { side: 's', def: 'door-panel', t: 1.5, look: look('olive', 'pebble', 'pebble') };
     h.rooms[`${SITE}.aft`].openings[`${SITE}.door2`] = { side: 's', def: 'door-panel', t: 2, look: look('olive', 'pebble', 'pebble') };
+    // It is full of books, and they are all on the floor.
+    const pile = items.get('book-pile');
+    for (const [i, [room, x, z]] of ([['fore', 2.6, 2.5], ['fore', 0.4, 2.5], ['aft', 3.6, 2.5], ['aft', 3.55, 1.95], ['aft', 0.4, 2.6]] as const).entries())
+      h.items[`${SITE}.pile${i}`] = { id: `${SITE}.pile${i}`, def: pile.id, look: { ...structuredClone(pile.look), shape: { stack: 0.55 + (i % 3) * 0.22 } }, at: { kind: 'room', id: `${SITE}.${room}` }, x, z, y: 0, rot: i * 0.7 };
     return h;
   },
 });
@@ -108,7 +112,11 @@ quests.add({
       { who: 'ellis', text: 'I’ve counted what’s left. Two thousand and six. I’ve only read eight hundred of them, so it’s quite exciting.', mood: 'happy' },
     ] },
   ],
-  rewards: [{ do: 'shells', amount: 150 }],
+  rewards: [
+    // Shelved, dried or sold. Either way they are off the floor.
+    { do: 'run', fn: (g) => void g.store.dispatch('sim.write', { apply: (d) => { const l = d.houses[SITE]?.items ?? {}; for (const k of Object.keys(l)) if (k.startsWith(`${SITE}.pile`)) delete l[k]; } }) },
+    { do: 'shells', amount: 150 },
+  ],
   rewardText: '150 shells, pressed flat between pages.',
 });
 

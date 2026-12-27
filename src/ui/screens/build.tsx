@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { Id, House, Room } from '@/core/types';
 import { newId } from '@/core/util';
 import { cloneLook, items, openings, rooms, type Customisable } from '@/data/defs';
@@ -48,6 +48,10 @@ function Tray({ house: hid }: { house: Id }) {
     if (sel?.kind === 'wall') { tab.value = 'walls'; where.value = sel.id; }
     if (sel?.kind === 'exterior') { const p = sel.part.replace('Look', '') as ExteriorPart; exteriorPart.value = p; tab.value = p === 'roof' || p === 'porch' ? 'roofs' : p === 'siding' ? 'walls' : 'deck'; if (p === 'siding') where.value = 'outside'; }
   }, [selKey]);
+  // The house shuts for work on its outside, and opens at the right floor for work on a room.
+  const outside = t === 'roofs' || (t === 'walls' && (where.value === 'outside' || !h.rooms[where.value])), floor = h.rooms[sel && 'room' in sel ? sel.room : sel?.kind === 'room' ? sel.id : where.value]?.level ?? 0, seen = useRef(false);
+  useEffect(() => { if (outside || seen.current) frameHouse(hid, outside ? 'closed' : 'open'); seen.current = outside; }, [outside, hid]);
+  useEffect(() => { if (!outside) game.services.find('world')?.focus(hid, 'open', floor); }, [floor, outside, hid]);
   const { tiles, target, corner } = page(t, h, sel);
   return <>
     <EditBar icon="hammer" title="Build" onDone={leave} />
@@ -106,8 +110,10 @@ export function StyleTile({ target, d }: { target: Target; d: Customisable }) {
   const locked = isLocked(state.value, target.kind, d) ? d.locked : undefined, on = target.def.id === d.id;
   return <Tile name={d.name} price={on ? null : d.price} locked={locked} on={on} picture={<Thumb kind={target.kind} def={d.id} look={target.look} />} onPick={() => { if (!on && target.restyle) send(target.restyle(d.id)); }} />;
 }
+/** Two of a kind are told apart by the stairs. */
+export const roomName = (h: House, r: Room): string => { const n = rooms.get(r.def).name; return r.level > 0 && Object.values(h.rooms).some((o) => o.id !== r.id && o.def === r.def) ? `${n}, upstairs` : n; };
 function RoomPicker({ h, value, outside, onPick }: { h: House; value: Id; outside?: boolean; onPick: (id: Id) => void }) {
-  const name = (r?: Room) => (r ? rooms.get(r.def).name : 'Outside');
+  const name = (r?: Room) => (r ? roomName(h, r) : 'Outside');
   return <Menu class="chip where" label="Which wall" align="end" trigger={<><Icon name={value === 'outside' ? 'home' : 'wall'} size={20} />{name(h.rooms[value])}<Icon name="down" size={16} /></>}>
     {(close) => <>{outside && <MenuRow name="Outside" on={value === 'outside'} onClick={() => { onPick('outside'); close(); }} />}{Object.values(h.rooms).map((r) => <MenuRow key={r.id} name={name(r)} on={value === r.id} onClick={() => { onPick(r.id); close(); }} />)}</>}
   </Menu>;
@@ -148,14 +154,14 @@ function Helper({ title, icon, house, done, tip, says, children, target }: { tip
     <EditBar icon={icon} title={title} done={report?.ok ? done : 'Leave for now'} later={!report?.ok} onDone={() => { leave(); if (!report?.ok) toast('It will keep. Tap the card to carry on.'); }} />
     <section class="dock tray helper card" ref={ref} aria-label={title}>
       <Scroll>
-        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{(!report?.ok && says) || report?.text || 'Nobody has measured this yet.'}{(report?.ok || tip) && <small>{report?.ok ? `${target ? 'Change the colours' : 'Shuffle the rooms about'} if you like. ${owner(house)} will try it when you’re done.` : tip}</small>}</span></p>
+        <p class={`report ${report?.ok ? 'ok' : ''}`} role="status" aria-live="polite"><span class="badge"><Icon name={report?.ok ? 'tick' : 'wheelchair'} size={24} /></span><span class="grow">{(!report?.ok && says) || report?.text || 'Nobody has measured this yet.'}{(report?.ok || tip) && <small>{report?.ok ? `${target ? 'Change the colours' : 'Shuffle the rooms about'} if you like. ${owner(house) ? `${owner(house)} will try it when you’re done.` : 'It’s the street’s, so everyone will have a go.'}` : tip}</small>}</span></p>
         <div class="helper-cols">{children}{target && <div class="paint"><Customiser of={subject(target)} order={['parts', 'colours', 'prints', 'shape']} /><Surprise s={subject(target)} wide /></div>}</div>
       </Scroll>
     </section>
   </>;
 }
-const owner = (house: Id) => Object.values(state.value.residents).find((r) => r.home === house)?.name ?? 'Somebody';
-const placeName = (h: House) => possessive(owner(h.id));
+const owner = (house: Id) => Object.values(state.value.residents).find((r) => r.home === house)?.name;
+const placeName = (h: House) => possessive(owner(h.id) ?? h.name);
 
 function Access({ house: hid, kind }: { house: Id; kind: 'ramp' | 'hoist' }) {
   const h = state.value.houses[hid], b = game.services.find('build'), way = Object.values(h.access).find((a) => a.kind === kind);
