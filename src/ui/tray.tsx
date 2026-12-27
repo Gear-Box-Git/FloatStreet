@@ -5,6 +5,7 @@ import { items, type ItemCategory } from '@/data/defs';
 import { Btn, Menu, MenuRow, Thumb } from './bits';
 import { buildTick, game, onFrame, state, tap, toast } from './ctx';
 import { Icon } from './icons';
+import { tileDown, tileMove, tileUp } from './pull';
 import { layout, useCover } from './stage';
 import { isLocked, shells } from './lib/words';
 
@@ -22,22 +23,24 @@ export function EditBar({ icon, title, menu, onDone, done = 'Done', disabled, hi
 /* ---------- Tiles ---------- */
 export type Piece = { kind: 'room'; def: string; furnished: boolean } | { kind: 'item'; def: string; look?: Look; stored?: Id };
 /**
- * A picture tile. Tap it to place or choose. Pull it out of the tray, across the way the tray
- * scrolls, and the building tool takes over the same finger.
+ * A picture tile. Tap it to place or choose. Pull it out of the tray and the building tool takes
+ * over the same finger.
  */
 export function Tile({ name, price, picture, on, locked, drag, onPick, caption = true }: { name: string; price?: number | null; picture: ComponentChildren; on?: boolean; locked?: string; drag?: Piece; onPick: () => void; caption?: boolean }) {
-  const from = useRef<{ x: number; y: number } | null>(null), dragged = useRef(false);
-  const pull = (e: PointerEvent) => {
-    const b = game.services.find('build'), p = from.current;
-    if (!p || !drag || locked || !b) return;
-    const dx = Math.abs(e.clientX - p.x), dy = Math.abs(e.clientY - p.y), grid = !!(e.currentTarget as Element).closest('.grid');
-    if (grid ? dx < 10 || dx < dy : dy < 10 || dy < dx) return;
-    from.current = null; dragged.current = true;
-    (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
-    b.dragFromTray(drag, e.clientX, e.clientY, e.pointerId);
+  const dragged = useRef(false);
+  const move = (e: PointerEvent) => {
+    const b = game.services.find('build'), what = tileMove(e, !!drag && !locked && !!b);
+    if (!what) return;
+    dragged.current = true;
+    if (what === 'scroll') return;
+    const el = e.currentTarget as Element;
+    el.releasePointerCapture?.(e.pointerId);
+    // Ringed while the piece it came from is in the air.
+    document.querySelector('.tile.held')?.classList.remove('held'); el.classList.add('held');
+    b!.dragFromTray(drag!, e.clientX, e.clientY, e.pointerId);
   };
   return <button type="button" class={`tile ${drag ? 'pull' : ''}`} aria-pressed={!!on} aria-label={`${name}${locked ? `. Locked. ${locked}` : price ? `, ${price} shells` : ''}`}
-    onPointerDown={(e) => { from.current = { x: e.clientX, y: e.clientY }; dragged.current = false; }} onPointerMove={pull} onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}
+    onPointerDown={(e) => { dragged.current = false; if (drag) tileDown(e); }} onPointerMove={drag && move} onPointerUp={drag && tileUp} onPointerCancel={drag && tileUp}
     onClick={() => { if (dragged.current) return; if (locked) { tap('error'); toast(locked, 'lock'); } else { tap('select'); onPick(); } }}>
     <span class="pic">{picture}{locked ? <span class="tag"><Icon name="lock" size={14} /></span> : price != null && price > 0 && <span class="tag"><Icon name="shell" size={14} />{shells(price)}</span>}</span>
     {caption && <span class="cap">{name}</span>}
