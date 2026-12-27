@@ -96,9 +96,10 @@ const I: Record<string, preact.ComponentChildren> = {
   cake: <><path d="M4.6 20v-6.2a1.8 1.8 0 0 1 1.8-1.8h11.2a1.8 1.8 0 0 1 1.8 1.8V20M3 20h18M4.6 15.6c1.2 1.4 2.6 1.4 3.7 0s2.5-1.4 3.7 0 2.6 1.4 3.7 0 2.5-1.4 3.7 0" /><path d="M12 12V8.6M12 6.2c-1-1.2-.4-2 0-3 .4 1 1 1.8 0 3z" /></>,
   lemon: <><path d="M5.6 18.4c-3-3-2.4-8.2 1-11.4 2.6-2.4 6.6-3 9.6-1.6l2.4-.8-.6 2.6c1.2 3 .6 6.8-1.8 9.2-3.2 3.4-7.6 5-10.6 2z" /><path d="M9 9.6c1-1 2.2-1.5 3.4-1.6" /></>,
   suitcase: <><rect x="3.2" y="7.8" width="17.6" height="11.8" rx="2.2" /><path d="M8.6 7.8V5.6a1.6 1.6 0 0 1 1.6-1.6h3.6a1.6 1.6 0 0 1 1.6 1.6v2.2M7.4 7.8v11.8M16.6 7.8v11.8" /></>,
+  paw: <><path d="M12 12.4c-2.9 0-5.4 2.6-5.4 5 0 1.7 1.3 2.7 2.8 2.7 1 0 1.7-.5 2.6-.5s1.6.5 2.6.5c1.5 0 2.8-1 2.8-2.7 0-2.4-2.5-5-5.4-5z" /><path d="M4.7 11.2v.1M9.2 6.3v.1M14.8 6.3v.1M19.3 11.2v.1" stroke-width="4" /></>,
 };
 /** Other areas may name icons in their own words. */
-const ALIAS: Record<string, string> = { build: 'hammer', decorate: 'armchair', dress: 'tee', harbour: 'map', store: 'box', paint: 'brush', duplicate: 'copy', check: 'tick', shells: 'shell', talk: 'chat', bye: 'back', move: 'armchair', night: 'moon', cake: 'mug', tea: 'mug', fish: 'ball', gift: 'box', quest: 'flag' };
+const ALIAS: Record<string, string> = { build: 'hammer', decorate: 'armchair', dress: 'tee', harbour: 'map', store: 'box', paint: 'brush', duplicate: 'copy', check: 'tick', shells: 'shell', talk: 'chat', bye: 'back', move: 'armchair', night: 'moon', tea: 'mug', gift: 'box', quest: 'flag' };
 
 export function Icon({ name, size = 24, class: c }: { name: string; size?: number; class?: string }) {
   const art = I[name] ?? I[ALIAS[name]] ?? I.star;

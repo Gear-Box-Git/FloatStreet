@@ -69,6 +69,9 @@ export class BuiltHouse implements HouseView {
     this.refresh();
   }
 
+  /** Can something small on this floor be seen just now, or is there a roof over it? */
+  shows(level: 0 | 1): boolean { return this.cut === 'open' && level === this.level; }
+
   setHidden(id: Id, hidden: boolean): void {
     if (this.hidden.has(id) === hidden) return;
     if (hidden) this.hidden.add(id); else this.hidden.delete(id);
