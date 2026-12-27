@@ -2,14 +2,14 @@
  * The things people work at out of doors: the launch, the tea hut, nets, the band's crates and the
  * harbour's tubs. Small things share the painted surface, which keeps the whole quay to a few draws. Only loaded where there is something to look at them with.
  */
-import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial } from 'three';
 import type { ArtService, Kit, PartOptions } from '@/art/contracts';
 import { bush } from '@/art/parts';
 import { rng } from '@/core/util';
-import { look } from '@/data/palette';
 import { BAND, HUT, NETS, TUBS } from '@/content/jobs/sites';
 import { JETTY_Y as Y } from '@/world/berths';
 import type { WorldService } from '@/world/contracts';
+import { whole } from '@/world/whole';
 import type { Launch } from './contracts';
 
 const OAK: PartOptions = { surface: 'wood', colour: '#c08450' }, WHITE: PartOptions = { surface: 'paint', colour: '#f4f1e9' }, IRON: PartOptions = { surface: 'metal', colour: '#3a4349' }, BRASS: PartOptions = { surface: 'metal', colour: '#caa04a' }, ROPE: PartOptions = { surface: 'fabric', colour: '#d9c39a' };
@@ -134,15 +134,10 @@ function wake(): Mesh {
 export class Scenery {
   private still = new Group(); private launch = new Group(); private foam = wake(); private t = 0;
   constructor(private world: WorldService, art: ArtService) {
-    const make = (draw: (k: Kit) => void): Object3D => { const k = art.kit(look('oak', 'white', 'navy')); draw(k); return art.toObject(k.finish().parts); };
     // The near tub is its own piece, so the quay can be skipped when it is out of sight.
-    this.still.add(make((k) => { hut(k, HUT.x, HUT.z); nets(k, NETS.x, NETS.z); band(k, BAND.x, BAND.z); TUBS.slice(1).forEach(([x, z], i) => tub(k, x, z, i + 1)); }), make((k) => tub(k, ...TUBS[0], 0)));
-    // Only big plain shapes throw shadows worth having out here; the small stuff would triple the cost of drawing it.
-    const casts = new Set(['wood', 'siding', 'shingle', 'paint'].map((x) => art.material(x as 'wood')));
-    this.still.traverse((o) => { if (o instanceof Mesh && !casts.has(o.material as never)) o.castShadow = false; });
+    this.still.add(whole(art, (k) => { hut(k, HUT.x, HUT.z); nets(k, NETS.x, NETS.z); band(k, BAND.x, BAND.z); TUBS.slice(1).forEach(([x, z], i) => tub(k, x, z, i + 1)); }), whole(art, (k) => tub(k, ...TUBS[0], 0)));
     this.still.userData.pick = { kind: 'jetty' };
-    this.still.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
-    this.launch.add(make(boat)); this.launch.visible = this.foam.visible = false;
+    this.launch.add(whole(art, boat)); this.launch.visible = this.foam.visible = false;
     // The wake lies flat on the water while the boat above it nods.
     this.foam.position.y = 0.035;
     world.add(this.still); world.add(this.launch); world.add(this.foam);

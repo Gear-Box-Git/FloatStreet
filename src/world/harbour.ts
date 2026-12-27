@@ -1,15 +1,15 @@
-import { AdditiveBlending, Box3, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
+import { AdditiveBlending, Box3, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial, Vector3, type Camera, type Intersection, type Raycaster } from 'three';
 import type { ArtService, Kit, PartOptions } from '@/art/contracts';
 import type { House, Id } from '@/core/types';
 import { rng } from '@/core/util';
-import { look } from '@/data/palette';
 import { BERTHS, GANGWAY_W, GAP, JETTY_Y, MAX_RAFT, WALKWAYS, berthRect, isLocked, type Berth, type Walkway } from './berths';
 import type { Daylight } from './daylight';
 import { Far } from './far';
-import { Mesher } from './house/mesher';
 import { barrel, bench, bollard, crate, dinghy, ferryArch, lampPost, lobsterPot, noticeBoard, planter, ringStand, ropeCoil, shelter, stall, swag, wire } from './props';
+import { EYE_ONLY } from './layers';
 import { BENCHES, fenders, poles } from './quay';
 import { signs, type Sign } from './signs';
+import { whole } from './whole';
 
 const PLANKS = ['#c98d54', '#bd7d45', '#d49a62', '#b87a44', '#cb8a4c', '#c08450'];
 const POST: PartOptions = { surface: 'wood', colour: '#5a3524' };
@@ -25,7 +25,7 @@ export class Harbour {
   readonly halos: Points;
   /** Tops of the poles, where lamp light comes from after dark. */
   readonly lamps: Vector3[] = [];
-  private bulbs: InstancedMesh; private bulbInk = new MeshBasicMaterial({ color: '#fff' });
+  private bulbs: Points; private bulbInk = roundInk();
   private far: Far;
   /** Gangways, buoys and piles: made again when a house comes or goes. */
   private afloat: Group | null = null; private shown = '';
@@ -44,25 +44,18 @@ export class Harbour {
     }
     this.lamps.push(...posts);
     this.group.add(signs(boards), this.picker());
-    this.bulbs = new InstancedMesh(new IcosahedronGeometry(0.056, 0), this.bulbInk, at.length);
-    const m = new Matrix4(); at.forEach((p, i) => this.bulbs.setMatrixAt(i, m.makeTranslation(p)));
+    // Hundreds of tiny balls are never more than discs on screen, so they are drawn as discs.
+    this.bulbs = new Points(new BufferGeometry().setFromPoints(at), this.bulbInk);
     const dots = new BufferGeometry(); dots.setAttribute('position', new Float32BufferAttribute([...at, ...posts].flatMap((p) => [p.x, p.y, p.z]), 3));
     this.halos = new Points(dots, new PointsMaterial({ size: 0.95, map: softDot(), color: '#ffb766', transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }));
-    this.halos.visible = false; this.halos.raycast = () => {};
+    this.halos.visible = false; this.halos.layers.set(EYE_ONLY); this.halos.raycast = () => {};
     this.far = new Far(art);
     this.group.add(this.bulbs, this.halos, this.far.group);
     this.bulbs.raycast = () => {};
     this.setHouses([]);
   }
   /** Everything drawn here becomes one mesh. */
-  private build(draw: (k: Kit) => void): Group {
-    const k = this.art.kit(look('oak', 'white', 'navy')), m = new Mesher(this.art, null, false, true, 34), still = new Matrix4();
-    draw(k);
-    for (const p of k.finish().parts) m.part(p, still);
-    const g = m.finish();
-    g.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); });
-    return g;
-  }
+  private build(draw: (k: Kit) => void): Group { return whole(this.art, draw, 34); }
   /** Fingers go through a few boxes, which is quicker than thousands of planks and says which mooring was meant. */
   private picker(): Mesh {
     const o = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ visible: false })), at = new Vector3();
@@ -154,7 +147,7 @@ export class Harbour {
     dinghy(k, -38.6, south + 1.15, Math.PI / 2 + 0.05); dinghy(k, -34.4, south + 1.2, Math.PI / 2 - 0.08, '#e2623c', 2.6); dinghy(k, 12.4, south + 1.05, -Math.PI / 2 + 0.04, '#e9b93c');
     for (const [x, b] of [[-38.6, -37.7], [-34.4, -32.7], [12.4, 12.3]]) swag(k, [x + 1.1, 0.5, south + 1], [b, JETTY_Y + 0.2, south - 0.35], 0.12);
   }
-  dispose(): void { this.bulbs.dispose(); this.bulbInk.dispose(); (this.halos.material as PointsMaterial).map?.dispose(); this.far.dispose(); }
+  dispose(): void { this.bulbs.geometry.dispose(); this.bulbInk.dispose(); (this.halos.material as PointsMaterial).map?.dispose(); this.far.dispose(); }
 }
 const LIT = new Color('#ffd9a0').multiplyScalar(3.4);
 
@@ -262,6 +255,12 @@ function piles(k: Kit, b: Berth, boards: Sign[]): void {
   if (b.id !== 'p2') buoy(k, s > 0 ? q.x1 + 1 : q.x0 - 1, q.z1 + 0.3, '#3f6f63', '#f6f4ee');
   const x = b.jetty.x + s * 0.06, half = GANGWAY_W / 2 + 0.17; swag(k, [x, JETTY_Y + 0.42, b.z - half], [x, JETTY_Y + 0.42, b.z + half], 0.12, 0.028);
   board(k, b, b.id as Sign['id'], boards);
+}
+/** Little round lights. Three measures point sizes as if the lens were much wider than ours, hence the number. */
+function roundInk(): PointsMaterial {
+  const m = new PointsMaterial({ size: 0.44 });
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;'); };
+  return m;
 }
 function softDot(): CanvasTexture {
   const el = document.createElement('canvas'); el.width = el.height = 64;

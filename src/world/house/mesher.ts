@@ -1,9 +1,10 @@
-import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, Sphere, Vector3, type Ray } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, Frustum, Group, Matrix4, Mesh, Sphere, Vector3, type Ray } from 'three';
 import type { ArtService, Drawn, Surface } from '@/art/contracts';
 import { hexOf } from '@/data/palette';
 import { PANE, PLAIN } from './finishes';
-import { cutY, IndoorMaterials, outdoorMaterial, SHADE } from './materials';
+import { cutY, IndoorMaterials, outdoorMaterial, SHADE, STAND_IN } from './materials';
 import { layerFor, mergedMaterial } from './merged';
+import { EYE_ONLY, MIRROR_ONLY, SHADOW_ONLY } from '../layers';
 
 export type V3 = [number, number, number];
 export type V2 = [number, number];
@@ -279,8 +280,12 @@ export class Mesher {
     return this.shade([at(-hw, hd), at(hw, hd), at(hw, -hd), at(-hw, -hd)], [0, 0], [w / 2, d / 2], soft, strength);
   }
 
-  finish(): Group {
+  /** `standIn` says what the plain copy is for; without one, the meshes do everything themselves. */
+  finish(standIn?: 'shadow' | 'shadow and mirror'): Group {
     this.pick(null);
+    // A merged house already has a plain view of itself for those.
+    if (this.merged) standIn = undefined;
+    if (standIn) this.standIns(standIn !== 'shadow');
     for (const [key, b] of this.bufs) {
       if (!b.index.length) continue;
       const g = new BufferGeometry(), set = (name: string, a: Grow, k: number) => { if (a.n) g.setAttribute(name, new BufferAttribute(a.data.slice(0, a.n), k)); };
@@ -296,7 +301,8 @@ export class Mesher {
       if (key === MERGED && this.cell) { this.plain(b); for (const m of lengths(g, b, this.cell)) this.group.add(m); continue; }
       const mesh = new Mesh(g, key === MERGED ? mergedMaterial() : this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
       const clear = key === SHADE || key === `h:${PANE}` || /^a:(glass|glow|water)/.test(key);
-      mesh.castShadow = !clear; mesh.receiveShadow = key !== SHADE; mesh.name = key;
+      mesh.castShadow = !clear && !standIn; if (standIn) mesh.layers.set(EYE_ONLY);
+      mesh.receiveShadow = key !== SHADE; mesh.name = key;
       if (key === SHADE) mesh.renderOrder = 1;
       if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
       // Fingers go through HouseView's own picker, which knows how far the walls are down.
@@ -307,17 +313,52 @@ export class Mesher {
     return this.group;
   }
 
+  /**
+   * One plain mesh holding everything solid, for shadows and reflections: a single draw call each
+   * instead of one per surface. Panes and lamps cast no shadow, so they get a second one for the mirror.
+   */
+  private standIns(mirrored: boolean): void {
+    for (const lit of mirrored ? [false, true] : [false]) {
+      const from = [...this.bufs].filter(([key, b]) => b.index.length && key !== SHADE && !/^a:(glass|water)/.test(key) && lit === isLit(key));
+      const count = from.reduce((n, [, b]) => n + b.count, 0);
+      if (!count) continue;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3), cut = this.cuttable ? new Float32Array(count * 4) : null, index: number[] = [];
+      let at = 0;
+      for (const [key, b] of from) {
+        const n = b.count;
+        pos.set(b.pos.data.subarray(0, n * 3), at * 3); nor.set(b.nor.data.subarray(0, n * 3), at * 3); col.set(b.col.data.subarray(0, n * 3), at * 3); cut?.set(b.cut.data.subarray(0, n * 4), at * 4);
+        const copy: Copy = { lit, from: index.length, base: at };
+        for (const i of b.index) index.push(at + i);
+        this.copies.set(key, copy); at += n;
+      }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(pos, 3));
+      if (mirrored) { g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('color', new BufferAttribute(col, 3)); }
+      if (cut) g.setAttribute('cut', new BufferAttribute(cut, 4));
+      g.setIndex(new BufferAttribute(count > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1)); g.computeBoundingSphere();
+      const key = lit ? `${STAND_IN} lit` : STAND_IN, mesh = new Mesh(g, this.indoor ? this.indoor.get(key, this.cuttable) : outdoorMaterial(key, this.art));
+      mesh.name = key; mesh.castShadow = !lit; mesh.raycast = () => {};
+      mesh.layers.set(lit ? MIRROR_ONLY : SHADOW_ONLY); if (mirrored) mesh.layers.enable(MIRROR_ONLY);
+      if (this.cuttable && this.indoor) mesh.customDepthMaterial = this.indoor.depth;
+      this.meshes.set(key, mesh); this.group.add(mesh);
+    }
+  }
+  private copies = new Map<string, Copy>();
+
   /** Hide or show every triangle belonging to a thing. */
   hide(id: string, hidden: boolean): void {
     for (const [key, b] of this.bufs) {
       const mesh = this.meshes.get(key);
       if (!mesh) continue;
-      const index = mesh.geometry.index!;
+      const index = mesh.geometry.index!, copy = this.copies.get(key), plain = copy && this.meshes.get(copy.lit ? `${STAND_IN} lit` : STAND_IN)!.geometry.index!;
       for (const r of b.ranges) {
         if (r.pick.id !== id || r.pick.kind !== 'item' || hidden === !!r.saved) continue;
         if (key === MERGED) { r.saved = hidden ? new Uint32Array() : undefined; continue; }
         if (hidden) { r.saved = Uint32Array.from(index.array.slice(r.from, r.to)); index.array.fill(0, r.from, r.to); } else { index.array.set(r.saved!, r.from); r.saved = undefined; }
         index.needsUpdate = true;
+        if (!copy || !plain) continue;
+        for (let i = r.from; i < r.to; i++) plain.array[copy.from + i] = hidden ? 0 : copy.base + b.index[i];
+        plain.needsUpdate = true;
       }
       if (key === MERGED) order(mesh.geometry, b);
     }
@@ -350,6 +391,9 @@ export class Mesher {
   dispose(): void { for (const m of this.meshes.values()) m.geometry.dispose(); this.group.removeFromParent(); }
 }
 
+/** Where one surface's triangles went in a stand-in. */
+interface Copy { lit: boolean; from: number; base: number }
+const isLit = (key: string): boolean => key === `h:${PANE}` || key.startsWith('a:glow');
 /** Bevels and slivers, which end up less than a pixel wide across the water. */
 function isThin(p: ArrayLike<number>, u: number, v: number, w: number): boolean {
   const ax = p[v] - p[u], ay = p[v + 1] - p[u + 1], az = p[v + 2] - p[u + 2], bx = p[w] - p[u], by = p[w + 1] - p[u + 1], bz = p[w + 2] - p[u + 2];
@@ -404,8 +448,8 @@ function ranks(pos: Float32Array, index: Uint32Array, leafy: boolean): Ranks {
 /** Space for the triangles as they are and for the coarse ones. */
 const room = (b: Buf, n: number) => (b.count > 65535 ? new Uint32Array(n * 2) : new Uint16Array(n * 2));
 /** Past this many metres the smallest things go, and past the second only the coarse shape is left. The water's mirror and shadows only have the big pieces. */
-const SMALL_TO = 27, SHAPE_FROM = 50;
-const middle = new Vector3(), eyeAt = new Vector3();
+const SMALL_TO = 17, SHAPE_FROM = 36;
+const middle = new Vector3(), eyeAt = new Vector3(), sight = new Frustum(), through = new Matrix4(), around = new Box3();
 /** Lays the triangles out as coarse ones first, big pieces leading, then all of them with the small ones last, so each view is one stretch of the list. Hidden things are left out. */
 function order(g: BufferGeometry, b: Buf, only?: number[]): void {
   const out = g.index!.array, gone = b.ranges.filter((r) => r.saved), total = only?.length ?? b.rank.length;
@@ -425,8 +469,11 @@ function order(g: BufferGeometry, b: Buf, only?: number[]): void {
 }
 function thinOut(mesh: Mesh, b: Buf, only?: number[]): void {
   const g = mesh.geometry, show = (view: 0 | 1 | 2 | 3) => { [g.drawRange.start, g.drawRange.count] = g.userData.views[view]; };
+  if (!g.boundingBox) g.computeBoundingBox();
   order(g, b, only);
   mesh.onBeforeRender = (_r, _s, camera) => {
+    // Three only asks whether a ball around the house is in sight, and houses are far from round.
+    if (!sight.setFromProjectionMatrix(through.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(around.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld))) { g.setDrawRange(g.drawRange.start, 0); return; }
     const mirrored = (eyeAt.setFromMatrixPosition(camera.matrixWorld), eyeAt.y < 0), d = middle.copy(g.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).distanceTo(eyeAt) - g.boundingSphere!.radius * 0.6;
     show(mirrored ? 0 : d > SHAPE_FROM ? 1 : d > SMALL_TO ? 2 : 3);
   };
@@ -444,7 +491,7 @@ function lengths(g: BufferGeometry, b: Buf, cell: number): Mesh[] {
     for (const [name, a] of Object.entries(g.attributes)) part.setAttribute(name, a);
     for (const t of tris) for (let i = 0; i < 3; i++) box.expandByPoint(at.fromArray(p, b.index[t * 3 + i] * 3));
     part.setIndex(new BufferAttribute(room(b, tris.length * 3), 1));
-    part.boundingSphere = box.getBoundingSphere(new Sphere());
+    part.boundingSphere = box.getBoundingSphere(new Sphere()); part.boundingBox = box;
     const mesh = new Mesh(part, mergedMaterial());
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = MERGED; mesh.raycast = () => {};
     thinOut(mesh, b, tris);

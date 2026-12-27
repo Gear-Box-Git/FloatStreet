@@ -19,9 +19,6 @@ const hoists = new Map<Id, number>();
 export function setHoist(houseId: Id, height: number): void { hoists.set(houseId, Math.min(1, Math.max(0, height))); }
 export const hoistHeight = (houseId: Id): number => hoists.get(houseId) ?? 0;
 
-/** Furniture of opened houses. From the water you only see walls and rails, so its mirror can leave these out. */
-export const indoors = new Set<{ visible: boolean }>();
-
 interface Piece { deps: unknown[]; mesher: Mesher; ids: Set<Id> }
 type RoomItems = { floor: PlacedItem[]; hung: PlacedItem[] };
 const NORMAL: Record<Side, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
@@ -114,11 +111,11 @@ export class BuiltHouse implements HouseView {
       show.add(name);
       const hit = this.pieces.get(name);
       if (hit && same(hit.deps, deps)) { hit.mesher.group.visible = true; return; }
-      if (hit) { indoors.delete(hit.mesher.group); hit.mesher.dispose(); }
+      if (hit) { hit.mesher.dispose(); }
       const mesher = new Mesher(this.art, inside ? this.indoor : null, cuttable, merged), ids = new Set<Id>();
       this.drawnIds = ids;
       build(mesher);
-      this.group.add(mesher.finish());
+      this.group.add(mesher.finish(name.startsWith('room ') ? 'shadow' : 'shadow and mirror'));
       this.pieces.set(name, { deps, mesher, ids });
       for (const id of this.hidden) if (ids.has(id)) mesher.hide(id, true);
     };
@@ -146,13 +143,12 @@ export class BuiltHouse implements HouseView {
       for (const r of rooms) {
         const list = sorted.byRoom.get(r.id)?.floor ?? [];
         need(`room ${r.id}`, [`${r.def} ${r.x} ${r.z} ${r.rot} ${r.level} ${r.raised}`, ...list], (m) => { for (const it of list) this.item(m, it, r, roomFloorY(r)); }, true);
-        indoors.add(this.pieces.get(`room ${r.id}`)!.mesher.group);
       }
     }
     for (const [name, p] of this.pieces) {
       if (show.has(name)) continue;
       p.mesher.group.visible = false;
-      if (name.startsWith('room ') && !house.rooms[name.slice(5)]) { indoors.delete(p.mesher.group); p.mesher.dispose(); this.pieces.delete(name); }
+      if (name.startsWith('room ') && !house.rooms[name.slice(5)]) { p.mesher.dispose(); this.pieces.delete(name); }
     }
     this.hoist(house);
     this.flag.move(house);
@@ -164,7 +160,7 @@ export class BuiltHouse implements HouseView {
     for (const a of Object.values(house.access)) {
       if (a.kind !== 'hoist' || this.lifts.has(a.id)) continue;
       const g = new Group(), mesher = new Mesher(this.art, null);
-      buildHoistPlatform(mesher, a); g.add(mesher.finish()); g.userData = { access: a, mesher }; g.position.y = hoistHeight(this.id) * PLINTH;
+      buildHoistPlatform(mesher, a); g.add(mesher.finish('shadow and mirror')); g.userData = { access: a, mesher }; g.position.y = hoistHeight(this.id) * PLINTH;
       this.group.add(g); this.lifts.set(a.id, g);
     }
   }
@@ -261,7 +257,7 @@ export class BuiltHouse implements HouseView {
   }
 
   dispose(): void {
-    for (const p of this.pieces.values()) { indoors.delete(p.mesher.group); p.mesher.dispose(); }
+    for (const p of this.pieces.values()) { p.mesher.dispose(); }
     for (const g of this.lifts.values()) (g.userData.mesher as Mesher).dispose();
     this.pieces.clear(); this.lifts.clear(); this.flag.dispose(); this.indoor.dispose(); this.group.removeFromParent();
   }

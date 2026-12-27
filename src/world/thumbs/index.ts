@@ -9,7 +9,8 @@ import { thumbStyles, type ThumbService } from '../contracts';
 import { itemSet, roomSet, styleSet } from './scenes';
 
 interface Frame { w: number; h: number; yaw: number; pitch: number; /** Look only at this part of it. */ crop?: Box3; ground?: string; margin?: number }
-interface Job { key: string; make(): { object: Object3D; frame: Frame; tidy?(): void } | string; done(url: string): void; fail(e: unknown): void }
+interface Drawing { object: Object3D; frame: Frame; tidy?(): void }
+interface Job { key: string; make(): Drawing | string | Promise<Drawing>; done(url: string): void; fail(e: unknown): void }
 
 /**
  * Draws pictures for tiles and portraits. It has a small renderer of its own: the tiles are a
@@ -28,7 +29,7 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
   };
   const run = async (job: Job): Promise<void> => {
     try {
-      const made = job.make();
+      const made = await job.make();
       if (typeof made === 'string') return job.done(made);
       studio ??= new Studio();
       job.done(await studio.shoot(made.object, made.frame)); made.tidy?.();
@@ -43,10 +44,11 @@ export function createThumbs(art: ArtService, characters: () => CharacterService
     return p;
   };
 
-  const person = (r: Resident, frame: (crown: number) => Frame): ReturnType<Job['make']> => {
+  const person = async (r: Resident, frame: (crown: number) => Frame): Promise<Drawing> => {
     const service = characters();
     // The interface has its own drawn face for this moment, so say no and let it try again later.
     if (!service) throw new Error('Nobody to draw yet');
+    await service.prepare(r);
     const view = service.create(r);
     view.play('idle', 0); view.setMood('happy'); for (let i = 0; i < 4; i++) view.update(0.1);
     return { object: view.root, frame: frame(view.headHeight), tidy: () => view.dispose() };

@@ -1,16 +1,15 @@
-import { Group, Matrix4, type Object3D } from 'three';
+import { Group, Matrix4 } from 'three';
 import type { ArtService, Kit } from '@/art/contracts';
-import { look } from '@/data/palette';
 import { cloneLook } from '@/data/defs';
 import { rng } from '@/core/util';
 import { lanternShapes } from './contracts';
 import type { Fleet } from './fleet';
 import { TABLE } from './people';
+import { whole } from '@/world/whole';
 import { SLOPE, type Stage } from './rules';
 
 /** The things brought out for the evening: a low landing, the long table, and the lit houses on the far side of the water. */
 const PLANKS = ['#c98d54', '#bd7d45', '#d49a62', '#b87a44', '#cb8a4c'];
-const build = (art: ArtService, draw: (k: Kit) => void): Object3D => { const k = art.kit(look('oak', 'white', 'navy')); draw(k); const o = art.toObject(k.finish().parts); o.traverse((c) => { c.matrixAutoUpdate = false; c.updateMatrix(); }); return o; };
 
 /** Wide boards from the quay down to a hand's breadth above the water. Gentle enough for wheels. */
 function landing(k: Kit, st: Stage): void {
@@ -46,9 +45,9 @@ export function clutter(k: Kit, x: number, y: number, z: number): void {
 }
 /** The other side of the harbour: people who can see all this from their own windows. */
 function across(k: Kit, st: Stage): void {
-  const r = rng(17), LIT = '#ffd9a0', walls = ['#33425f', '#4d5273', '#2b3a58', '#46466a', '#3a4b69', '#565877'];
+  const r = rng(17), LIT = '#ffd9a0', walls = ['#4a5f86', '#d8c7a6', '#c2593a', '#7b93a8', '#c98a5a', '#56647f'];
   [-31, -19.5, -9.3, -1.0, 9.6, 19.8, 31].forEach((dx, i) => {
-    const x = st.x + dx + (r() - 0.5) * 2, z = st.back - 28 - r() * 7, w = 6.4 + r() * 1.6, d = 5.5, h = i % 3 === 1 ? 3.4 : 5.5, wall = walls[i % walls.length], front = z + d / 2;
+    const x = st.x + dx + (r() - 0.5) * 2, z = st.back - (i === 2 || i === 4 ? 19 : 28 + r() * 7), w = 6.4 + r() * 1.6, d = 5.5, h = i % 3 === 1 ? 3.4 : 5.5, wall = walls[i % walls.length], front = z + d / 2;
     k.box([w + 3, 0.7, d + 3], [x, 0.3, z + 0.6], { surface: 'paint', colour: '#1c2436', round: 0 }); k.box([w + 3.1, 0.1, d + 3.1], [x, 0.68, z + 0.6], { surface: 'paint', colour: '#8a6248', round: 0 });
     k.box([w, h, d], [x, 0.7 + h / 2, z], { surface: 'paint', colour: wall, round: 0 });
     const roof = 1.7 + r() * 0.7, y = 0.7 + h; k.extrude([[-w / 2 - 0.35, 0], [w / 2 + 0.35, 0], [0, roof]], d + 0.5, [x, y, z], { surface: 'paint', colour: '#23263c', round: 0 });
@@ -66,7 +65,7 @@ export class Set_ {
   readonly group = new Group();
   constructor(art: ArtService, readonly st: Stage) {
     this.group.name = 'lantern night';
-    this.group.add(build(art, (k) => landing(k, st)), build(art, (k) => { table(k, st.x + TABLE.x, st.floor, st.front + TABLE.z); clutter(k, st.x + TABLE.x, st.floor + TABLE.h, st.front + TABLE.z); }), build(art, (k) => across(k, st)));
+    this.group.add(whole(art, (k) => landing(k, st)), whole(art, (k) => { table(k, st.x + TABLE.x, st.floor, st.front + TABLE.z); clutter(k, st.x + TABLE.x, st.floor + TABLE.h, st.front + TABLE.z); }), whole(art, (k) => across(k, st)));
     this.group.children[0].userData.pick = { kind: 'jetty', id: 'quay' };
   }
   /** The far side is only dressed for the evening's own camera. */

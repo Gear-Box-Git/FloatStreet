@@ -16,7 +16,7 @@ import { Lines, starAt } from './stars';
 import { Workshop } from './workshop';
 
 /** Eight o'clock and a bit: the sky still violet, every window lit. */
-const DUSK_LIGHT = 20 * 60 + 13, LATER_LIGHT = 20 * 60 + 53;
+const DUSK_LIGHT = 20 * 60 + 2, LATER_LIGHT = 20 * 60 + 53;
 const WARM = new Color('#ffb870'), PLANK = new Color('#ff8428'), STAR = new Color();
 const ease = (t: number) => { const k = clamp(t); return k * k * (3 - 2 * k); };
 interface Ring { x: number; z: number; t: number; c: Color; size: number }

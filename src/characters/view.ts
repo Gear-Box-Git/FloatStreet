@@ -1,4 +1,4 @@
-import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type BufferGeometry, type Intersection, type Object3D, type Raycaster, type Skeleton } from 'three';
+import { CapsuleGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type Bone, type Intersection, type Object3D, type Raycaster, type Skeleton } from 'three';
 import type { ArtService, Surface } from '@/art/contracts';
 import type { Resident } from '@/core/types';
 import { hash } from '@/core/util';
@@ -7,26 +7,19 @@ import { CANE, knownAnim, pose, PROPS, type Ctx, type Posture, type Prop } from 
 import { Face } from './anim/face';
 import { Poser, type Side } from './anim/poser';
 import { CHAIR_SEAT } from './geom/chair';
-import { buildPerson, outfitOf, TAGS, type Built, type Tag } from './geom/person';
+import { TAGS, type Tag } from './geom/person';
 import { B, makeSkeleton, WHEEL, CASTER } from './geom/rig';
 import { simplify } from './geom/simple';
 import { step } from './geom/vec';
-import { peopleMaterial, type PeopleSurface } from './materials';
+import { farMaterial, peopleMaterial, type PeopleSurface } from './materials';
 import { makeProp } from './props';
-
-/* Finished people are shared: a portrait and the person on the deck are the same meshes. */
-interface Shared { built: Built; simple: BufferGeometry | null; users: number }
-const shelf = new Map<string, Shared>();
-export const looksKey = (r: Resident): string => JSON.stringify([r.body, r.hair, r.beard ?? 0, r.aids, outfitOf(r)]);
-function borrow(r: Resident, key: string): Shared {
-  let s = shelf.get(key); if (!s) s = { built: buildPerson(r), simple: null, users: 0 }; s.users++; shelf.delete(key); shelf.set(key, s);
-  for (const [k, x] of shelf) { if (shelf.size <= 16) break; if (x.users <= 0) { x.built.parts.forEach((p) => p.geometry.dispose()); x.simple?.dispose(); shelf.delete(k); } }
-  return s;
-}
-const giveBack = (key: string) => { const s = shelf.get(key); if (s) s.users--; };
+import { borrow, giveBack, looksKey, type Shared } from './workshop';
 
 const proxyG = new CapsuleGeometry(0.27, 1.15, 2, 8), proxyM = new MeshBasicMaterial({ visible: false });
 const v = new Vector3(), w = new Vector3(), q = new Quaternion(), noCast = () => {};
+
+/** Quick and one-sided: true only when nothing about them can have changed. */
+export const sameLooks = (a: Resident, b: Resident): boolean => a === b || (a.body === b.body && a.hair === b.hair && a.beard === b.beard && a.aids === b.aids && a.outfits === b.outfits && a.wearing === b.wearing);
 
 export class Person implements CharacterView {
   readonly root = new Group();
@@ -49,7 +42,9 @@ export class Person implements CharacterView {
   private get wheels(): boolean { return this.resident.aids.some((a) => a.def === 'aid-wheelchair'); }
 
   setResident(r: Resident): void {
-    this.resident = r; const key = looksKey(r); if (key === this.key) return;
+    const was = this.resident; this.resident = r;
+    // Needs change all the time and looks hardly ever, so do not spell out the looks to find that out.
+    if (was && sameLooks(was, r)) return; const key = looksKey(r); if (key === this.key) return;
     const old = this.key; this.shared = borrow(r, key); this.key = key; const { built } = this.shared, sameRig = this.poser && JSON.stringify(this.poser.m) === JSON.stringify(built.m);
     if (!sameRig) {
       this.body.clear(); this.skeleton?.dispose(); const s = makeSkeleton(built.rig); this.bones = s.bones; this.skeleton = s.skeleton; this.body.add(...s.roots);
@@ -80,9 +75,13 @@ export class Person implements CharacterView {
   lookAt(p: Vector3 | null): void { this.target = p; }
   setTalking(on: boolean): void { this.face.talking = on; }
   setSpeed(x: number): void { this.want = x; }
+  /** In the harbour the simple body casts the shadow and appears in the water while the camera sees the full one. */
+  standIn(layers: { eye: number; others: number[] }): void { this.split = layers; this.setDetail(this.level); }
+  private split: { eye: number; others: number[] } | null = null;
   setDetail(level: 0 | 1): void {
-    this.level = level; if (level && !this.low) { this.shared.simple ??= simplify(this.shared.built.parts, this.shared.built.m.chin[1]); this.low = new SkinnedMesh(this.shared.simple, this.art.material('paint')); this.dress(this.low); this.low.castShadow = true; }
-    for (const m of this.meshes) m.visible = !level; if (this.low) this.low.visible = !!level; this.props.visible = !level;
+    const { split } = this; this.level = level; if ((level || split) && !this.low) { this.shared.simple ??= simplify(this.shared.built.parts, this.shared.built.m.chin[1]); this.low = new SkinnedMesh(this.shared.simple, farMaterial()); this.dress(this.low); this.low.castShadow = true; }
+    for (const m of this.meshes) m.visible = !level; this.props.visible = !level;
+    if (split) { this.low!.layers.disableAll(); for (const l of level ? [0] : split.others) this.low!.layers.enable(l); for (const m of this.meshes) m.layers.set(split.eye); } else if (this.low) this.low.visible = !!level;
   }
   private holdProps(): void {
     this.props.clear(); const cane = this.resident.aids.find((a) => a.def === 'aid-cane'), list: [Prop, Side][] = [...(PROPS[this.anim] ?? [])]; if (cane && !list.length && this.posture === 'stand') list.push(['cane', 'R']);
