@@ -198,7 +198,8 @@ export class WorldView implements WorldService {
     this.syncHouses();
     const { origin, dir } = this.rig.ray(x, y), focal = this.height / 2 / Math.tan(this.rig.camera.fov * Math.PI / 360);
     this.scene.updateMatrixWorld();
-    const f = pickAlong(new Ray(origin, dir), this.scene.children, 14 / focal);
+    // Whoever is standing about should not be in the way of the furniture.
+    const f = pickAlong(new Ray(origin, dir), this.scene.children, 14 / focal, !/build|decorate/.test(this.game.mode.id));
     if (!f) return { kind: 'none', point: origin.addScaledVector(dir, 100) };
     const point = f.hit.point.clone();
     return { kind: f.tag.kind, id: f.tag.id, room: f.tag.room, house: f.house, point, local: f.house ? this.toHouse(f.house, point) : undefined };

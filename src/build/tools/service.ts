@@ -232,13 +232,13 @@ export class BuildTools implements BuildService {
   }
   private viewLevel(): 0 | 1 { return this.game.mode.args.level === '1' ? 1 : this.game.mode.args.room ? this.bench.house.rooms[this.game.mode.args.room]?.level ?? 0 : this.bench.level; }
 
-  placeForMe(what: TrayPiece): boolean {
+  placeForMe(what: TrayPiece, room?: Id): boolean {
     this.stopDrag();
     const s = this.game.store.state, h = this.bench.house, no = this.locked(what);
     if (no) { this.bench.say(no); return true; }
     const price = what.kind === 'room' ? roomPrice(what.def, what.furnished) : what.kind === 'item' ? (what.stored ? 0 : itemDefs.get(what.def).price) : openingDefs.get(what.def).price;
     if (s.shells < costFor(s, h.id, price)) { this.bench.say('You need a few more shells.'); return true; }
-    const near = this.roomInHand(), level = this.viewLevel();
+    const near = room ?? this.roomInHand(), level = room ? h.rooms[room]?.level ?? 0 : this.viewLevel();
     if (what.kind === 'room') {
       if (Object.keys(h.rooms).length >= h.raft.maxRooms) { report(this.bench, this.game.store.dispatch('room.add', { house: h.id, def: what.def, furnished: what.furnished, x: 0, z: 0, rot: 0, level: 0, raised: false })); return true; }
       const spot = findRoomSpot(h, what.def, what.furnished);
@@ -248,7 +248,7 @@ export class BuildTools implements BuildService {
     }
     if (what.kind === 'item') {
       const it = findItemSpot(h, this.fresh(what), near, level);
-      if (!it) return false;
+      if (!it || (room && !(it.at.kind === 'room' && it.at.id === room))) return false;
       new ItemDrag(this.bench, it, true, what.stored, null).placeAt(it);
       return true;
     }

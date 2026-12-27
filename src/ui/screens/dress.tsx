@@ -25,7 +25,7 @@ const sort = signal<Partial<Record<DressTab, Sort>>>({});
 export function Dress() {
   const s = state.value, r = s.residents[mode.value.args.resident ?? s.player.active] ?? s.residents[s.player.active], stage = game.services.find('dressing'), t = tab.value, ref = useCover<HTMLElement>(dockEdge());
   useFreshHistory();
-  useEffect(() => { stage?.focus(FOCUS[t]); }, [t]);
+  useEffect(() => { stage?.focus(FOCUS[t]); stage?.hatOff(t === 'hair'); }, [t, r.id]);
   useEffect(() => { sort.value = {}; tab.value = TABS.find((q) => q.id === mode.value.args.tab)?.id ?? 'outfit'; }, [r.id]);
   // Drag the picture to turn them; tap a piece to open its colours.
   useEffect(() => {

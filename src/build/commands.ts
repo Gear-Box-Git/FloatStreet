@@ -9,7 +9,7 @@ import type { BuildOutcome, RoomSpot } from './contracts';
 import { deriveLayout, houseToRoom, itemBox, roomRect, roomToHouse, stairBox, turnSide } from './layout';
 import { moveAlong } from './people';
 import { makeRoom } from './rooms';
-import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isSite, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingProblem, removeProblem, restingOn, roomPrice, roomProblem, isCurtain } from './rules';
+import { ACCESS_PRICE, costFor, doorsBlocked, doorways, isLent, isSite, isTerrace, isUnlocked, itemProblem, mayEdit, nearestSpot, openingBlocked, openingProblem, removeProblem, restingOn, roomPrice, roomProblem } from './rules';
 import { accessBoxes, accessObstacle, doorOf, groundGroups, raisedDoors, roomName } from './wayUp';
 
 const NOT_YOURS = 'This is not your house to change.';
@@ -240,9 +240,8 @@ defineCommand('opening.set', { undo: true }, (s, a) => {
     if (!was || was.def !== a.opening.def || was.t !== a.opening.t || was.side !== a.opening.side) {
       const bad = openingProblem(before, plain(h), a.room, a.id);
       if (bad) return reject(bad);
-      const block = Object.values(plain(h).items).find((it) => it.at.kind === 'room' && it.at.id === a.room && it.wall === a.opening!.side && itemDefs.has(it.def) && !isCurtain(itemDefs.get(it.def)) && itemProblem(plain(h), it) && !itemProblem(before, it));
-      if (block) return reject(`The ${itemName(block)} is hanging there.`);
-      if (def.kind === 'door' && doorsBlocked(plain(h)) > doorsBlocked(before)) return reject('Something is standing in front of it.');
+      const block = openingBlocked(before, plain(h), a.room, a.id);
+      if (block) return reject(block);
     }
   } else {
     if (!was) return reject('There is nothing there to take out.');
