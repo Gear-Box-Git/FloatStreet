@@ -110,17 +110,31 @@ export function* shift(m: Mind, to: NavPoint, heading: number, seconds = 0.55): 
   a.heading = heading;
   return true;
 }
+/** Further than this from where they stand to where they sit, and they walk the difference. */
+export const STEP_IN = 0.75;
+/** Just in front of a seat, with room to sit back. */
+export const edgeOf = (seat: { x: number; z: number }, facing: number): { x: number; z: number } => ({ x: seat.x + Math.sin(facing) * 0.36, z: seat.z + Math.cos(facing) * 0.36 });
+/** A few steps through somewhere too tight for the floor plan, such as between a sofa and its table. */
+export function* sidle(m: Mind, to: NavPoint): Script {
+  const way = angleTo(m.actor, to), far = Math.hypot(to.x - m.actor.x, to.z - m.actor.z);
+  if (far < 0.05) return true;
+  yield* face(m, way);
+  return yield* shift(m, to, way, Math.max(0.5, far / 0.85));
+}
 export function* standUp(c: Ctx, m: Mind): Script {
   const p = m.perch;
   m.asleep = false;
   if (!p) return true;
   // Nobody rises from a bed like a plank: sit up first.
   if (m.actor.using && m.actor.anim === 'sleep') { m.actor.anim = 'sit-stretch'; yield* wait(0.9); }
+  const sat = !!m.actor.using && m.actor.anim !== 'sit-stretch';
   m.actor.using = null; m.actor.anim = 'idle';
   const nav = navFor(c, m);
   // The way they sat down may have a cupboard on it now.
   const to = nav && nav.clearance(p, m.wheels) < -0.02 ? nav.nearest(p, m.wheels, 2.5) ?? p : p;
-  yield* shift(m, to, m.actor.heading, 0.65);
+  const far = Math.hypot(to.x - m.actor.x, to.z - m.actor.z);
+  if (sat && far > STEP_IN) { yield* shift(m, { ...edgeOf(m.actor, m.actor.heading), y: to.y }, m.actor.heading, 0.65); yield* sidle(m, to); }
+  else yield* shift(m, to, m.actor.heading, Math.max(0.65, far / 1.1));
   // Only now: someone interrupted half way still needs to finish getting up.
   m.perch = null;
   return true;

@@ -5,7 +5,7 @@ import type { NavPoint } from './contracts';
 import { mayFallOut, meeting, rowBetween, sorry, temper } from './feelings';
 import { FALLBACK_GREETINGS, GREETINGS, pairKey, PEACE, TOPICS, type Topic } from './lines';
 import { angleTo, houseOf, navFor, resident, roomFor, type Chat, type Ctx, type Mind, type Script } from './mind';
-import { face, freeSpot, PACE, shift, standUp, turnTowards, wait, walkTo } from './moves';
+import { edgeOf, face, freeSpot, PACE, shift, sidle, STEP_IN, standUp, turnTowards, wait, walkTo } from './moves';
 import { fromItem, type HouseNav, type ItemBox } from './nav';
 import type { Pastime } from './quirks';
 import { factor } from './quirks';
@@ -66,6 +66,8 @@ export function* useItem(c: Ctx, m: Mind, item: Id, useId: string, o: UseOptions
     const again = houseOf(c, m.actor.house)?.items[item];
     if (!box || !again || moved(placed, again) || occupied(c, m, st.at)) return false;
     const anim = o.anim ?? use.animFor?.(again.look.shape) ?? use.anim, settled = { using: { item, use: useId }, anim, doing: o.doing ?? doingWith(me, again, use, anim) };
+    // With a table in front of the sofa they come at it from the side: edge along to the seat first, then sit.
+    if (st.sits && anim !== 'sleep' && Math.hypot(st.at.x - st.stand.x, st.at.z - st.stand.z) > STEP_IN && !stepsIn(use)) { m.perch = { ...st.stand }; yield* sidle(m, { ...edgeOf(st.at, st.face), y: st.stand.y }); }
     yield* face(m, st.face);
     // Down they go as they step back, not once they are standing in the cushions. Into bed is by way of sitting up in it.
     if (st.sits) { m.perch = { ...st.stand }; Object.assign(m.actor, settled, anim === 'sleep' ? { anim: 'sit-stretch' } : {}); yield* shift(m, st.at, st.face, anim === 'sleep' ? 1.1 : 0.7); m.claim = { x: st.stand.x, z: st.stand.z }; }
